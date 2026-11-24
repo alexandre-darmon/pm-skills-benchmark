@@ -20,15 +20,36 @@ TELLS = [
 ]
 
 
+def name_tells(names) -> list[str]:
+    """Patterns for skill, plugin and agent names, only where they read as identifiers.
+
+    Many names are ordinary PM words (``pre-mortem``, ``user-stories``, ``ansoff-matrix``), so a
+    bare match would delete legitimate content from both arms. A name gives the arm away when it
+    is written as an identifier: in backticks, after a slash (``/create-prd``), after a plugin
+    prefix (``pm-execution:create-prd``) or as a file (``create-prd.md``).
+    """
+    out = []
+    for n in sorted({n for n in names if len(n) >= 4}, key=len, reverse=True):
+        e = re.escape(n)
+        out += [rf"`{e}`", rf"(?<![\w-])/{e}\b", rf"[\w-]:{e}\b", rf"\b{e}\.md\b"]
+    return out
+
+
 def blind(text: str, names: list[str] | tuple[str, ...] = ()) -> str:
     """``text`` with every sentence or line that carries a tell removed.
 
     ``names`` are skill, plugin and agent names from every arm, so a name from any repo is
-    dropped wherever it appears. Short or generic names (under 4 characters) are ignored.
+    caught wherever it appears as an identifier (see :func:`name_tells`).
     """
-    tells = list(TELLS) + [
-        rf"\b{re.escape(n)}\b" for n in sorted({n for n in names if len(n) >= 4}, key=len, reverse=True)
-    ]
+    tells = list(TELLS) + name_tells(names)
     pattern = re.compile(rf"[^.\n]*(?:{'|'.join(tells)})[^.\n]*[.\n]?", re.IGNORECASE)
     out = pattern.sub("", text)
     return re.sub(r"\n{3,}", "\n\n", out).strip() + "\n"
+
+
+def removed_share(text: str, names=()) -> float:
+    """Share of characters blinding removed: on baseline answers, which cannot hold a real tell,
+    this is the false-positive rate of the blinding."""
+    if not text.strip():
+        return 0.0
+    return max(0.0, 1 - len(blind(text, names).strip()) / len(text.strip()))

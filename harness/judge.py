@@ -299,7 +299,25 @@ def judge_edition(
     write_csv(out / "pairs.csv", pairs)
     write_csv(out / "rubric.csv", rubric_rows)
     write_csv(out / "judge_calls.csv", calls)
-    meta = {"model": model, "provider": provider(model), "blinded_names": names}
+    removed = {
+        arm: round(
+            sum(blind.removed_share(a, names) for items in tasks_.values() for _n, _m, a in items)
+            / max(1, sum(len(items) for items in tasks_.values())),
+            4,
+        )
+        for arm, tasks_ in runs.items()
+    }
+    if removed.get(BASELINE, 0) > 0.01:
+        print(
+            f"⚠ blinding removed {removed[BASELINE]:.1%} of baseline text, which holds no real tell: check blind.TELLS",
+            file=sys.stderr,
+        )
+    meta = {
+        "model": model,
+        "provider": provider(model),
+        "blinded_names": names,
+        "share_removed_by_blinding": removed,
+    }
     (out / "judge.json").write_text(json.dumps(meta, indent=2) + "\n")
     errors = sum(1 for c in calls if c["error"])
     if errors:

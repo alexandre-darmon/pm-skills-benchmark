@@ -154,14 +154,23 @@ def test_blind_removes_tells():
         "Run /create-prd again to refresh it.\n"
         "## Problem\n"
         "No-shows are at 11% against 6%.\n"
-        "The roadmap-planner output is below.\n"
     )
-    out = blind.blind(text, ["roadmap-planner", "okr"])
+    text += "Per `roadmap-planner`, sequence by risk.\nThe pm-execution:create-prd output follows.\n"
+    out = blind.blind(text, ["roadmap-planner", "create-prd", "okr"])
     assert "No-shows are at 11% against 6%." in out
     assert "## Problem" in out
-    for tell in ("Write tool", "skill", "references/", "/create-prd", "roadmap-planner"):
+    for tell in ("Write tool", "skill", "references/", "/create-prd", "roadmap-planner", "pm-execution"):
         assert tell not in out
-    assert "okr" not in blind.TELLS  # names under 4 characters are not used
+    assert blind.name_tells(["okr"]) == []  # names under 4 characters are not used
+
+
+def test_blind_keeps_names_used_as_ordinary_words():
+    # Skill names that are also PM vocabulary stay when written as words, not identifiers.
+    text = "Run a pre-mortem with the vets.\nWrite user-stories for the front desk.\n"
+    out = blind.blind(text, ["pre-mortem", "user-stories"])
+    assert out == text
+    assert blind.removed_share(text, ["pre-mortem"]) == 0.0
+    assert blind.removed_share("Use the skill.\nKeep this.\n") > 0.3
 
 
 def test_blind_keeps_ordinary_slashes():
