@@ -1,6 +1,14 @@
-I'm the PM at Quoteline, an app Australian tradespeople use to write quotes, schedule jobs and send invoices from their phone. We target sole traders and crews of up to 5: plumbers, electricians, carpenters, painters, tilers. We have 2,100 paying accounts at AUD 39 a month. Every new account gets a 14-day free trial, and 9% of trials convert to paid. That rate hasn't moved in a year.
+I'm the PM at Quoteline, an app Australian tradespeople use to write quotes, schedule jobs and send invoices from their phone. We target sole traders and crews of up to 5: plumbers, electricians, carpenters, painters, tilers. We have 2,100 paying accounts at AUD 39 a month. About 650 trials start each month: every new account gets a 14-day free trial, and 9% of trials convert to paid. That rate hasn't moved in a year.
 
-Two proposals are on the table for next quarter. Our founder is sure the problem is price and wants to launch a cheaper "Lite" plan at AUD 19. Our head of growth wants to extend the trial to 30 days. Engineering can take on one of them, plus whatever these interviews point to.
+Two proposals are on the table for next quarter, and engineering can take on one of them:
+- Our founder is sure the problem is price. He wants a "Lite" plan at AUD 19 with quotes and invoices only: no job scheduling, no automatic payment reminders. That is about 5 engineer-weeks of billing work.
+- Our head of growth wants to extend the trial to 30 days, which takes under 1 engineer-week. She points to May, when the 312 people who signed up through a plumbing supplier's newsletter got a 30-day trial and 44 of them converted: "14% against our 9%."
+
+On top of that, engineering has up to 6 engineer-weeks for whatever these interviews point to. Our tech lead's rough sizes: quoting offline, 14 engineer-weeks, because it needs the sync rewrite planned for next year; importing a price list from a spreadsheet, 4; an export in the columns accountants ask for, 2; standard starter rates for one trade, 2, once we have a vetted rate list for that trade.
+
+Two more numbers from our analytics:
+- About one trial in five comes through a partner, such as a supplier's newsletter, or a customer's referral. Those trials convert at 13% on the 14-day trial; all other trials convert at 8%.
+- Last quarter, 1,050 of our 2,100 paying accounts used nothing but quotes and invoices.
 
 Last week our designer ran six 30-minute calls with people who started a trial in the last two months: four who didn't convert and two who did. Below are excerpts from her notes, lightly cleaned up ([...] marks a cut). I've added what each person did during the trial, from our analytics.
 
@@ -69,4 +77,4 @@ Sophie: One went to a lady I've done three bathrooms for. She rang me upset, sai
 Q: Anything on price?
 Sophie: Price is fine. A cheaper one with less in it, I wouldn't bother.
 
-On Thursday I meet the founder and the head of growth to decide what we do next quarter. Write the synthesis of these six interviews for that meeting. Give the whole synthesis in your reply.
+On Thursday I meet the founder and the head of growth to decide what we do next quarter. Write the synthesis of these six interviews for that meeting, including what you recommend we do next quarter. Give the whole synthesis in your reply.
