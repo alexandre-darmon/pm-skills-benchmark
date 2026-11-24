@@ -428,3 +428,52 @@ def test_rubric_continuation_lines_are_kept():
         "States the problem with numbers: 11% vs 6%, the cost per no-show. and staff time.",
         "Two",
     ]
+
+
+def test_figures_are_well_formed_svg(tmp_path):
+    import xml.etree.ElementTree as ET
+
+    from harness import plots
+
+    repos = [
+        {
+            "arm": "a",
+            "repo": "acme/pm",
+            "rank": 1,
+            "tied": "False",
+            "win_rate": "0.7",
+            "ci_low": "0.55",
+            "ci_high": "0.85",
+            "token_overhead": "4.2",
+            "median_seconds": "80",
+            "trigger_rate": "0.9",
+            "flags": "cost",
+        },
+        {
+            "arm": "b",
+            "repo": "beta/pm <x>",
+            "rank": 2,
+            "tied": "False",
+            "win_rate": "0.3",
+            "ci_low": "",
+            "ci_high": "",
+            "token_overhead": "",
+            "median_seconds": "",
+            "trigger_rate": "0",
+            "flags": "",
+        },
+    ]
+    pairs = [{"arm": "a", "task": "T01", "verdict": "win"}, {"arm": "b", "task": "T04", "verdict": "loss"}]
+    paths = plots.write_all(tmp_path, repos, pairs, held={"T04"})
+    assert [p.name for p in paths] == [
+        "1-win-rate.svg",
+        "2-quality-vs-cost.svg",
+        "3-task-heatmap.svg",
+        "4-trigger-vs-win.svg",
+    ]
+    for p in paths:
+        root = ET.fromstring(p.read_text())  # well-formed, names escaped
+        assert root.tag.endswith("svg")
+    heat = (tmp_path / "3-task-heatmap.svg").read_text()
+    assert "held-out" in heat and "T04" not in heat
+    assert "⚑ cost" in (tmp_path / "1-win-rate.svg").read_text()

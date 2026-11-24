@@ -21,7 +21,7 @@ import json
 import re
 from pathlib import Path
 
-from . import stats, traces
+from . import plots, stats, traces
 from .data import BASELINE, ROOT, Contestant, Task, runs_root
 from .judge import judge_folder, kept, provider
 from .tables import read_csv, write_csv
@@ -470,7 +470,11 @@ def summarize(
     cost = eval_cost(hide(runs), hide(calls), hide(collect_reruns(edition, root)))
     jdir.mkdir(parents=True, exist_ok=True)
     write_csv(jdir / "eval_cost.csv", cost)
-    write_csv(jdir / "repos.csv", [{**r, "flags": ";".join(r["flags"])} for r in table1])
+    repo_rows = [{**r, "flags": ";".join(r["flags"])} for r in table1]
+    write_csv(jdir / "repos.csv", repo_rows)
+    plots.write_all(
+        jdir / "figures", repo_rows, pairs, held=held, guardrail=config.get("guardrails", {}).get("cost_multiplier", 3)
+    )
     md = markdown(
         edition,
         table1,
@@ -488,6 +492,9 @@ def summarize(
     headline = judge_model == config["judge"]["model"]
     if headline:
         (out / "summary.md").write_text(md, encoding="utf-8")
+        for fig in (jdir / "figures").glob("*.svg"):
+            (out / "figures").mkdir(exist_ok=True)
+            (out / "figures" / fig.name).write_text(fig.read_text(encoding="utf-8"), encoding="utf-8")
     if readme and headline:
         head = md.split("## Table 2")[0].split("## Table 1: per repo", 1)[-1]
         inject_readme(root / "README.md", head.strip() + "\n")
