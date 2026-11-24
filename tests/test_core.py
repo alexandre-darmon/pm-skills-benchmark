@@ -332,11 +332,27 @@ def test_blind_sandbox_meta_and_ordinary_skill_words():
 def test_interval_unit_follows_the_number_of_tasks():
     one = stats.win_rate({"T01": ["win", "loss", "tie"]}, draws=2000)
     assert one["interval_unit"] == "runs" and one["ci_low"] < one["win_rate"] < one["ci_high"]
-    assert one["beats_baseline"] == "tie"  # 3 runs of one task decide nothing
+    assert one["beats_baseline"] == "n/a (pilot)"  # fewer than 3 tasks: no verdict
+    assert stats.win_rate({"T01": ["win", "win", "win"]})["beats_baseline"] == "n/a (pilot)"
     single = stats.win_rate({"T01": ["win"]})
     assert single["interval_unit"] is None and single["beats_baseline"] == "n/a"
     many = stats.win_rate({f"T{i}": ["win", "tie"] for i in range(4)}, draws=500)
     assert many["interval_unit"] == "tasks"
+
+
+def test_equal_mixed_tasks_do_not_give_a_zero_width_interval():
+    # Every task at 2 wins and 1 loss is not certainty: runs are resampled within tasks.
+    wr = stats.win_rate({f"T{i:02d}": ["win", "loss", "win"] for i in range(1, 4)}, draws=4000)
+    assert wr["ci_high"] - wr["ci_low"] > 0.2
+    assert wr["beats_baseline"] == "tie"
+    twelve = stats.win_rate({f"T{i:02d}": ["win", "loss", "win"] for i in range(1, 13)}, draws=4000)
+    assert twelve["ci_low"] < twelve["win_rate"] < twelve["ci_high"]
+
+
+def test_pooled_rate_sits_inside_its_interval():
+    by_task = {f"A{i}": ["win", "win", "win"] for i in range(4)} | {f"B{i}": ["loss", None, None] for i in range(8)}
+    wr = stats.win_rate(by_task, draws=4000)
+    assert wr["ci_low"] <= wr["win_rate"] <= wr["ci_high"]
 
 
 @pytest.mark.parametrize(

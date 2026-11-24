@@ -165,11 +165,11 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
 
     out = summarize.summarize("test", [c], CONFIG, root=root, readme=True)
     assert (jdir / "summary.md").read_text() == (root / "results" / "test" / "summary.md").read_text()
-    assert out == {"repos": 1, "beats": 1}  # every pair a win: the whole interval is above 50 %
+    assert out == {"repos": 1, "beats": 0}  # 2 tasks: no verdict before 3 tasks, even with all wins
     assert "†" in (root / "results" / "test" / "summary.md").read_text()  # 2 tasks: the interval covers runs only
     md = (root / "results" / "test" / "summary.md").read_text()
-    assert "**1 of 1 repos beat Claude alone.**" in md
-    assert "| `acme/pm` | 100% [100, 100]† | yes | 6.0 | 2/2 | 100% | 100% |" in md
+    assert "**0 of 1 repos beat Claude alone.**" in md
+    assert "| `acme/pm` | 100% [100, 100]† | n/a (pilot) | 6.0 | 2/2 | 100% | 100% |" in md
     assert "1.5×" in md  # 30 s against 20 s
     assert "| plug:write-prd ×2 |" in md.replace("| `acme` | T01 | 2/2 ", "| ")
     assert "Judge USD (billed)" in md

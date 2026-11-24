@@ -55,17 +55,43 @@ def pair_verdict(first: str | None, second: str | None) -> str | None:
 MIN_TASKS_FOR_TASK_INTERVAL = 3
 
 
-def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=0.95) -> dict:
-    """Win rate with an interval, from per-task lists of verdicts.
+def two_stage_ci(points_by_task: list[list[float]], draws=10_000, level=0.95, seed=0):
+    """Percentile interval for the pooled rate sum(points) / count(points).
 
-    With at least ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks, runs of a task are averaged first (one
-    point per task) and tasks are resampled: the interval says how much the rate depends on
-    which tasks were written. With fewer tasks there is nothing to resample across, so the pairs
-    themselves are resampled and the interval only covers run-to-run noise (``interval_unit``
-    says which). With fewer than two scored pairs there is no interval and no verdict. Pairs
+    Each draw resamples tasks with replacement, then the runs within each drawn task: the interval
+    covers both which tasks were written and run-to-run noise, and it stays wide when every task
+    has the same mixed rate (2 wins and 1 loss everywhere is not certainty). The estimator is the
+    pooled rate of PRD 5.4, so the point estimate always sits inside its own interval in the
+    limit of many draws.
+    """
+    groups = [g for g in points_by_task if g]
+    if not groups:
+        return None, None
+    rng = random.Random(seed)
+    k = len(groups)
+    stats = []
+    for _ in range(draws):
+        total = count = 0.0
+        for _t in range(k):
+            g = groups[int(rng.random() * k)]
+            n = len(g)
+            total += sum(g[int(rng.random() * n)] for _ in range(n))
+            count += n
+        stats.append(total / count)
+    stats.sort()
+    tail = (1 - level) / 2
+    return stats[int(draws * tail)], stats[min(draws - 1, int(draws * (1 - tail)))]
+
+
+def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=0.95) -> dict:
+    """Win rate (wins + ½ ties) / scored pairs, with a two-stage bootstrap interval.
+
+    The verdict ``beats_baseline`` needs at least ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks: with
+    fewer, the interval only describes these few tasks and the verdict is ``n/a (pilot)``. Pairs
     without a verdict are left out and counted.
     """
-    per_task, counts, points_all = {}, {"win": 0, "tie": 0, "loss": 0, "errors": 0}, []
+    counts = {"win": 0, "tie": 0, "loss": 0, "errors": 0}
+    by_task = {}
     for task, verdicts in verdicts_by_task.items():
         points = []
         for v in verdicts:
@@ -75,29 +101,22 @@ def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=
                 counts[v] += 1
                 points.append(VERDICT_POINTS[v])
         if points:
-            per_task[task] = sum(points) / len(points)
-            points_all += points
+            by_task[task] = points
     scored = counts["win"] + counts["tie"] + counts["loss"]
     rate = (counts["win"] + counts["tie"] / 2) / scored if scored else None
-    if len(per_task) >= MIN_TASKS_FOR_TASK_INTERVAL:
-        unit, groups = "tasks", [list(per_task.values())]
-    elif len(points_all) >= 2:
-        unit, groups = "runs", [points_all]
-    else:
-        unit, groups = None, None
-    lo, hi = bootstrap_ci(groups, draws=draws, level=level) if groups else (None, None)
-    if lo is not None:  # the Rao-Wu stretch can step past the bounds of a rate
-        lo, hi = max(0.0, lo), min(1.0, hi)
+    lo, hi = two_stage_ci(list(by_task.values()), draws=draws, level=level) if scored >= 2 else (None, None)
+    enough = len(by_task) >= MIN_TASKS_FOR_TASK_INTERVAL
+    verdict = verdict_vs_baseline(lo, hi) if enough else ("n/a (pilot)" if lo is not None else "n/a")
     return {
         **counts,
         "pairs": scored,
         "win_rate": rate,
         "ci_low": lo,
         "ci_high": hi,
-        "interval_unit": unit,
-        "tasks_won": sum(1 for s in per_task.values() if s > 0.5),
-        "tasks_scored": len(per_task),
-        "beats_baseline": verdict_vs_baseline(lo, hi),
+        "interval_unit": "tasks" if enough else ("runs" if lo is not None else None),
+        "tasks_won": sum(1 for p in by_task.values() if sum(p) / len(p) > 0.5),
+        "tasks_scored": len(by_task),
+        "beats_baseline": verdict,
     }
 
 

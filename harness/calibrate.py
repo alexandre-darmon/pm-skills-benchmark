@@ -27,7 +27,11 @@ LABELS = ("win", "tie", "loss")
 def sample(edition: str, tasks: list[Task], model: str, *, n: int = 30, seed: int = 0, root: Path = ROOT) -> dict:
     """Draw ``n`` pairs that judge ``model`` decided; the sheet is stored with that judge's results."""
     out = judge_folder(edition, model, root) / "calibration"
-    pairs = [p for p in read_csv(judge_folder(edition, model, root) / "pairs.csv") if p.get("verdict")]
+    pairs = [
+        p
+        for p in read_csv(judge_folder(edition, model, root) / "pairs.csv")
+        if p.get("verdict") and p.get("judged", "True") == "True"  # only pairs a judge actually decided
+    ]
     if len(pairs) < n:
         raise SystemExit(f"only {len(pairs)} judged pairs in results/{edition}: run the judge first, or lower --n")
     rng = random.Random(seed)

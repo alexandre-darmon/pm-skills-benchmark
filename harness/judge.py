@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import blind, claude_judge, openrouter, stats, suites
+from . import blind, claude_judge, openrouter, run, stats, suites
 from .data import BASELINE, ROOT, Task
 from .tables import write_csv
 
@@ -88,13 +89,22 @@ def met(data: dict, n: int) -> list[bool]:
 # ── collecting kept runs ──────────────────────────────────────────────────────
 
 
-def kept(edition: str, root: Path = ROOT, tasks: dict[str, Task] | None = None, model: str | None = None) -> dict:
+def kept(
+    edition: str,
+    root: Path = ROOT,
+    tasks: dict[str, Task] | None = None,
+    model: str | None = None,
+    executor: dict | None = None,
+) -> dict:
     """``{arm: {task: [(run, meta, answer_text), ...]}}`` from runs/ and outputs/, runs in order.
 
     Failed runs (the agent's own timeout or turn cap) are included with an empty answer: they
-    are scored as losses. Runs made with another brief or another executor model than the
-    current ones are left out, with a warning: ``harness run`` moves them aside and reruns them.
+    are scored as losses. Runs made with another brief, executor model or executor settings than
+    the current ones are left out, with a warning: ``harness run`` moves them aside and reruns
+    them. The judge, the summary and calibration all read runs through this function, so they
+    always describe the same set.
     """
+    exec_fp = run.executor_fingerprint(executor) if executor else None
     out: dict = {}
     skipped = 0
     base = root / "runs" / edition
@@ -103,7 +113,12 @@ def kept(edition: str, root: Path = ROOT, tasks: dict[str, Task] | None = None, 
     for meta_file in files:
         meta = json.loads(meta_file.read_text())
         arm, task, n = meta_file.parent.parent.name, meta_file.parent.name, int(meta_file.stem)
-        if (hashes and meta.get("task_hash") != hashes.get(task)) or (model and meta.get("model") != model):
+        stale = (
+            (hashes and meta.get("task_hash") != hashes.get(task))
+            or (model and meta.get("model") != model)
+            or (exec_fp and meta.get("executor_fingerprint") not in (None, exec_fp))
+        )
+        if stale:
             skipped += 1
             continue
         if meta.get("status", "ok") not in ("ok", "failed"):
@@ -186,6 +201,17 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
                 continue
             # Run n of the repo meets run n of the baseline; extra runs on either side stay unpaired.
             for (n, m, mine), (bn, bm, theirs) in zip(items, base.get(task_id, []), strict=False):
+                if m.get("claude_version") != bm.get("claude_version"):
+                    out.append(
+                        {
+                            "kind": "skip",
+                            "arm": arm,
+                            "task": task_id,
+                            "run": n,
+                            "reason": f"Claude Code {m.get('claude_version')} vs baseline {bm.get('claude_version')}",
+                        }
+                    )
+                    continue
                 if failed(m) or failed(bm):
                     # A failed run loses to an answer; two failed runs tie. No judge call.
                     pick = {(True, False): ("B", "A"), (False, True): ("A", "B"), (True, True): ("tie", "tie")}
@@ -255,8 +281,12 @@ def run_jobs(
         key = cache_key(model, system, job["prompt"])
         path = cache_dir / f"{key}.json"
         if path.is_file():
-            reply = json.loads(path.read_text())
-            return {**job, **reply, "cached": True}
+            try:  # an unreadable or unusable cache entry is a miss, never a crash
+                reply = json.loads(path.read_text())
+                usable(job, reply["text"])
+                return {**job, **reply, "cached": True}
+            except (OSError, ValueError, KeyError, TypeError):
+                path.unlink(missing_ok=True)
         try:
             got = call(job["prompt"])
             reply = {
@@ -269,7 +299,9 @@ def run_jobs(
             }
             try:
                 usable(job, reply["text"])
-                path.write_text(json.dumps(reply) + "\n")
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(reply) + "\n")
+                os.replace(tmp, path)  # atomic: a crash never leaves a truncated entry
             except (ValueError, json.JSONDecodeError) as e:
                 reply["error"] = f"unusable reply: {e}"
         except openrouter.BilledError as e:
@@ -325,18 +357,21 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                 }
             )
         else:
-            picks.setdefault((j["arm"], j["task"], j["run"], j["baseline_run"]), {})[j["order"]] = value
+            entry = picks.setdefault((j["arm"], j["task"], j["run"], j["baseline_run"]), {"judged": "decided" not in j})
+            entry[j["order"]] = value
     pairs = []
-    for (arm, task, run, brun), p in sorted(picks.items()):
+    for (arm, task, n, brun), p in sorted(picks.items()):
         pairs.append(
             {
                 "arm": arm,
                 "task": task,
-                "run": run,
+                "run": n,
                 "baseline_run": brun,
                 "first": p.get("first"),
                 "second": p.get("second"),
                 "verdict": stats.pair_verdict(p.get("first"), p.get("second")),
+                # False when a failed run decided the pair: no judge saw it (calibration skips it).
+                "judged": p["judged"],
             }
         )
     return pairs, rubric_rows, calls
@@ -354,11 +389,15 @@ def judge_edition(
     judge_dir: Path = JUDGE_DIR,
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model)."""
-    runs = kept(edition, root, {t.id: t for t in tasks}, config["executor"].get("model"))
+    runs = kept(edition, root, {t.id: t for t in tasks}, config["executor"].get("model"), config["executor"])
     if BASELINE not in runs:
         raise SystemExit(f"no baseline runs in runs/{edition}: run the baseline arm first")
     names = blind_names(runs)
     todo = jobs(runs, {t.id: t for t in tasks}, names, judge_dir)
+    skipped = [j for j in todo if j["kind"] == "skip"]
+    todo = [j for j in todo if j["kind"] != "skip"]
+    for j in skipped:
+        print(f"⚠ {j['arm']}/{j['task']} run {j['run']} not paired: {j['reason']}", file=sys.stderr)
     jcfg = config["judge"]
     model = model or jcfg["model"]
     system = template("system.md", judge_dir)
