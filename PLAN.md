@@ -124,8 +124,8 @@ Consigne : travailler en autonomie jusqu'au run complet ; reprendre seul après 
 | P1 | Récupérer la réécriture des 12 tâches (briefs complexes, 10 critères dont un d'intégrité), vérifier qu'elles se chargent, commit | en cours (workflow) |
 | P2 | Revue adversariale du harness (4 dimensions) : corriger les défauts confirmés | en cours (workflow) |
 | P3 | Revue de code exhaustive (toutes les dimensions restantes, jusqu'à ne plus rien trouver) : corriger | à faire |
-| P4 | PM Index /100 dans la synthèse ; ajout incrémental de repos (seuls les nouveaux bras tournent) documenté et testé | à faire |
-| P5 | Visuels à la charte d'Alex (Geist, encre #0A0A0A, violet #8C52EE, fonds #F4F2F5, texte vectorisé comme ai-pm-skills) ; carte des tâches du rouge au vert, gris clair au centre | à faire |
+| P4 | PM Index /100 dans la synthèse ; ajout incrémental de repos (seuls les nouveaux bras tournent) documenté et testé | ✅ fait (`make add-repo ID=…`) |
+| P5 | Visuels à la charte d'Alex (Geist, encre #0A0A0A, violet #8C52EE, fonds #F4F2F5, texte vectorisé comme ai-pm-skills) ; carte des tâches du rouge au vert, gris clair au centre | ✅ fait (`make fonts`, bannière du README) |
 | P6 | Étalonnage : Claude seul + phuryn + deanpeters sur les 12 tâches × 3 runs ; juge Opus ; test-retest du juge sur un échantillon ; critères trop faciles, impossibles ou mal posés corrigés (la grille seule change : les runs restent valides) ; feuille de calibration humaine préparée pour Alex | à faire |
 | P7 | Run complet : les 8 autres repos × 12 tâches × 3 runs, jugement, synthèse, figures, README | à faire |
 | P8 | Rapport à Alex, désactivation de la tâche planifiée | à faire |
