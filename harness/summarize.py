@@ -149,6 +149,7 @@ def eval_cost(runs: list[dict], calls: list[dict]) -> list[dict]:
     for t in [*tasks, "TOTAL"]:
         rr = runs if t == "TOTAL" else [r for r in runs if r["task"] == t]
         cc = calls if t == "TOTAL" else [c for c in calls if c["task"] == t]
+        cc = [c for c in cc if str(c.get("no_call")) not in ("True", "true", "1")]  # failed runs: no call
         paid = cc  # each call is listed once; a cached reply keeps the cost billed when it was made
         rows.append(
             {

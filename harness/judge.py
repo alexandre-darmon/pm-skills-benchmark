@@ -23,7 +23,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import blind, claude_judge, openrouter, stats
+from . import blind, claude_judge, openrouter, stats, suites
 from .data import BASELINE, ROOT, Task
 from .tables import write_csv
 
@@ -87,18 +87,39 @@ def met(data: dict, n: int) -> list[bool]:
 # ── collecting kept runs ──────────────────────────────────────────────────────
 
 
-def kept(edition: str, root: Path = ROOT) -> dict:
-    """``{arm: {task: [(run, meta, answer_text), ...]}}`` from runs/ and outputs/, runs in order."""
+def kept(edition: str, root: Path = ROOT, tasks: dict[str, Task] | None = None, model: str | None = None) -> dict:
+    """``{arm: {task: [(run, meta, answer_text), ...]}}`` from runs/ and outputs/, runs in order.
+
+    Failed runs (the agent's own timeout or turn cap) are included with an empty answer: they
+    are scored as losses. Runs made with another brief or another executor model than the
+    current ones are left out, with a warning: ``harness run`` moves them aside and reruns them.
+    """
     out: dict = {}
+    skipped = 0
     base = root / "runs" / edition
-    for meta_file in sorted(base.glob("*/T*/*.json"), key=lambda p: (p.parent.parent.name, p.parent.name, int(p.stem))):
+    hashes = {t.id: suites.task_hash(t) for t in (tasks or {}).values()}
+    files = sorted(base.glob("*/T*/*.json"), key=lambda p: (p.parent.parent.name, p.parent.name, int(p.stem)))
+    for meta_file in files:
         meta = json.loads(meta_file.read_text())
-        if meta.get("error"):
-            continue
         arm, task, n = meta_file.parent.parent.name, meta_file.parent.name, int(meta_file.stem)
-        answer = (root / "outputs" / edition / arm / task / f"{n}.md").read_text(encoding="utf-8")
+        if (hashes and meta.get("task_hash") != hashes.get(task)) or (model and meta.get("model") != model):
+            skipped += 1
+            continue
+        if meta.get("status", "ok") not in ("ok", "failed"):
+            continue
+        answer_file = root / "outputs" / edition / arm / task / f"{n}.md"
+        answer = answer_file.read_text(encoding="utf-8") if answer_file.is_file() else ""
         out.setdefault(arm, {}).setdefault(task, []).append((n, meta, answer))
+    if skipped:
+        print(
+            f"⚠ {skipped} run(s) left out: made with another brief or executor model (rerun `harness run`)",
+            file=sys.stderr,
+        )
     return out
+
+
+def failed(meta: dict) -> bool:
+    return meta.get("status") == "failed"
 
 
 def blind_names(runs: dict) -> list[str]:
@@ -134,7 +155,19 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
             if task is None:
                 continue
             rubric = numbered(task.rubric)
-            for n, _meta, answer in items:
+            for n, meta, answer in items:
+                if failed(meta):
+                    out.append(
+                        {
+                            "kind": "rubric",
+                            "arm": arm,
+                            "task": task_id,
+                            "run": n,
+                            "decided": [False] * len(task.rubric),
+                            "n_criteria": len(task.rubric),
+                        }
+                    )
+                    continue
                 text = blind.blind(answer, names)
                 out.append(
                     {
@@ -151,7 +184,24 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
             if arm == BASELINE:
                 continue
             # Run n of the repo meets run n of the baseline; extra runs on either side stay unpaired.
-            for (n, _m, mine), (bn, _bm, theirs) in zip(items, base.get(task_id, []), strict=False):
+            for (n, m, mine), (bn, bm, theirs) in zip(items, base.get(task_id, []), strict=False):
+                if failed(m) or failed(bm):
+                    # A failed run loses to an answer; two failed runs tie. No judge call.
+                    pick = {(True, False): ("B", "A"), (False, True): ("A", "B"), (True, True): ("tie", "tie")}
+                    first, second = pick[(failed(m), failed(bm))]
+                    for order, value in (("first", first), ("second", second)):
+                        out.append(
+                            {
+                                "kind": "pairwise",
+                                "order": order,
+                                "arm": arm,
+                                "task": task_id,
+                                "run": n,
+                                "baseline_run": bn,
+                                "decided": value,
+                            }
+                        )
+                    continue
                 a, b = blind.blind(mine, names), blind.blind(theirs, names)
                 for order, (x, y) in (("first", (a, b)), ("second", (b, a))):
                     out.append(
@@ -177,6 +227,8 @@ def run_jobs(todo: list[dict], model: str, system: str, cache_dir: Path, *, work
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     def one(job):
+        if "decided" in job:  # a failed run: no judge call
+            return {**job, "text": "", "cost_usd": 0.0, "error": None, "cached": False}
         key = cache_key(model, system, job["prompt"])
         path = cache_dir / f"{key}.json"
         if path.is_file():
@@ -216,7 +268,9 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
     for j in done:
         error = j.get("error")
         value = None
-        if not error:
+        if "decided" in j:
+            value = j["decided"]
+        elif not error:
             try:
                 data = parse_json(j["text"])
                 value = winner(data) if j["kind"] == "pairwise" else met(data, j["n_criteria"])
@@ -232,6 +286,7 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                 "output_tokens": j.get("output_tokens"),
                 "cost_usd": j.get("cost_usd"),
                 "cached": j.get("cached"),
+                "no_call": "decided" in j,
                 "error": error,
             }
         )
@@ -276,7 +331,7 @@ def judge_edition(
     judge_dir: Path = JUDGE_DIR,
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model)."""
-    runs = kept(edition, root)
+    runs = kept(edition, root, {t.id: t for t in tasks}, config["executor"].get("model"))
     if BASELINE not in runs:
         raise SystemExit(f"no baseline runs in runs/{edition}: run the baseline arm first")
     names = blind_names(runs)
@@ -285,14 +340,15 @@ def judge_edition(
     model = model or jcfg["model"]
     system = template("system.md", judge_dir)
     out = judge_folder(edition, model, root)
-    cached = sum(1 for j in todo if (out / "cache" / f"{cache_key(model, system, j['prompt'])}.json").is_file())
+    todo_calls = [j for j in todo if "decided" not in j]
+    cached = sum(1 for j in todo_calls if (out / "cache" / f"{cache_key(model, system, j['prompt'])}.json").is_file())
     print(
-        f"{len(todo)} judge calls ({cached} cached) with {model}; "
-        f"{sum(len(j['prompt']) for j in todo) // 4:,} prompt tokens (rough)",
+        f"{len(todo_calls)} judge calls ({cached} cached) with {model}; "
+        f"{sum(len(j['prompt']) for j in todo_calls) // 4:,} prompt tokens (rough)",
         file=sys.stderr,
     )
     if dry_run:
-        return {"calls": len(todo), "cached": cached}
+        return {"calls": len(todo_calls), "cached": cached}
     call = call or default_call(model, system, jcfg.get("max_tokens", 4000))
     done = run_jobs(todo, model, system, out / "cache", workers=jcfg.get("concurrency", 4), call=call)
     pairs, rubric_rows, calls = read_replies(done)

@@ -89,6 +89,7 @@ def answers_for(host, case, i):
             "duration_ms": 20000,
         }
     return {
+        "init_plugins": ["bench-host", "plug"],
         "answer": f"Following the write-prd skill.\nBetter answer {i}. No-shows are 11%.",
         "skills": ["plug:write-prd"],
         "init_skills": ["dataviz", "plug:write-prd"],
@@ -107,12 +108,12 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     # Baseline: the first run hits a usage limit, so the arm stops and keeps 1 of 2 runs for T01.
     report = run.run_arm(None, tasks, "test", EXECUTOR, 2, cache=cache, build=build, root=root, call=call)
     assert report["T01"]["limit"] == 1 and report["stopped"] == "usage limit"
-    assert len(run.done_runs("test", "baseline", tasks[0], root)) == 1
+    assert len(run.done_runs("test", "baseline", tasks[0], root=root)) == 1
     # Rerun resumes: only the missing run for T01, then T12.
     report = run.run_arm(None, tasks, "test", EXECUTOR, 2, cache=cache, build=build, root=root, call=call)
     assert calls[1][calls[1].index("--runs") + 1] == "1"
     assert "--ablation" in calls[1] and calls[1][calls[1].index("--ablation") + 1] == "none"
-    assert len(run.done_runs("test", "baseline", tasks[1], root)) == 2
+    assert len(run.done_runs("test", "baseline", tasks[1], root=root)) == 2
     # A third call does nothing.
     n = len(calls)
     report = run.run_arm(None, tasks, "test", EXECUTOR, 2, cache=cache, build=build, root=root, call=call)
@@ -352,3 +353,158 @@ def test_summary_labels_claude_judge_cost_as_estimate(workspace, tmp_path, monke
     summarize.summarize("cj", [c], config, root=root)
     md = (root / "results" / "cj" / "judges" / "claude-opus-5-5" / "summary.md").read_text()
     assert "Judge USD (API-equiv.)" in md and "not money billed" in md
+
+
+# ── runner rules (PRD §5.2) ───────────────────────────────────────────────────
+
+
+def scripted_eval(tmp_path, script):
+    """A fake claude plugin eval whose runs follow ``script``: a list of (error, trace kwargs) per call."""
+    calls = []
+
+    def call(cmd, cwd=None):
+        calls.append(cmd)
+        case = cmd[cmd.index("--case") + 1]
+        raw = Path(cmd[cmd.index("--json") + 1])
+        runs = []
+        for i, (error, kw) in enumerate(script[len(calls) - 1]):
+            d = tmp_path / "tmp" / f"claude-eval-s{len(calls)}-{i}" / "out"
+            d.mkdir(parents=True)
+            (d / "trace.jsonl").write_text(trace_lines(**kw))
+            runs.append({"tracePath": str(d / "trace.jsonl"), "error": error, "costUsd": 0.1, "durationSeconds": 5})
+        raw.write_text(json.dumps({"claudeVersion": "2.1.331", "cases": [{"name": case, "arms": {"with": runs}}]}))
+
+    return call, calls
+
+
+OK = (None, {"answer": "fine"})
+
+
+def test_task_failure_is_kept_as_a_loss_and_infra_is_rerun(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    script = [
+        [
+            ("timed out after 600s", {"answer": "partial"}),
+            (None, {"is_error": True, "subtype": "error_during_execution", "answer": "boom"}),
+            OK,
+        ],
+        [OK],
+    ]
+    call, calls = scripted_eval(tmp_path, script)
+    rep = run.run_arm(None, [task], "r1", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    assert rep["T01"] == {"kept": 1, "failed": 1, "infra": 1, "limit": 0}
+    metas = sorted((root / "runs" / "r1" / "baseline" / "T01").glob("*.json"), key=lambda p: int(p.stem))
+    statuses = [json.loads(p.read_text())["status"] for p in metas]
+    assert statuses == ["failed", "ok"]
+    assert (root / "outputs" / "r1" / "baseline" / "T01" / "1.md").read_text() == ""  # a failed run has no answer
+    attempts = (root / "runs" / "r1" / "baseline" / "T01" / "attempts.jsonl").read_text().splitlines()
+    assert len(attempts) == 1 and json.loads(attempts[0])["kind"] == "infra"
+    # The next call asks only for the one missing run.
+    run.run_arm(None, [task], "r1", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    assert calls[1][calls[1].index("--runs") + 1] == "1"
+
+
+def test_repeated_infra_failures_end_as_a_failed_run(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    boom = ("hook crashed", {"answer": ""})
+    call, _ = scripted_eval(tmp_path, [[boom], [boom], [boom]])
+    for _ in range(3):
+        rep = run.run_arm(
+            None, [task], "r2", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call
+        )
+    assert rep["T01"]["failed"] == 1  # third time: scored, not retried forever
+
+
+def test_plugins_missing_from_init_are_rerun(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = scripted_eval(tmp_path, [[(None, {"answer": "x", "init_plugins": ["bench-host"]})]])
+    rep = run.run_arm(c, [task], "r3", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    assert rep["T01"]["infra"] == 1 and rep["T01"]["kept"] == 0
+    assert "plugins not loaded: plug" in (root / "runs" / "r3" / "acme" / "T01" / "attempts.jsonl").read_text()
+
+
+def test_usage_limit_from_api_status(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = scripted_eval(
+        tmp_path, [[(None, {"is_error": True, "subtype": "error", "answer": "x", "api_error_status": 429})]]
+    )
+    rep = run.run_arm(None, [task], "r4", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    assert rep["stopped"] == "usage limit" and rep["T01"]["limit"] == 1
+
+
+def test_stale_runs_are_set_aside_and_rerun(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, calls = scripted_eval(tmp_path, [[OK], [OK]])
+    run.run_arm(None, [task], "r5", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    other = {**EXECUTOR, "max_turns": 99}  # a setting the run depends on
+    run.run_arm(None, [task], "r5", other, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    assert len(calls) == 2
+    d = root / "runs" / "r5" / "baseline" / "T01"
+    assert [p.name for p in d.glob("*.json")] == ["1.json"]
+    [stale] = list((d / "stale").iterdir())
+    assert {p.name for p in stale.iterdir()} >= {"1.json", "1.jsonl", "1.answer.md"}
+
+
+def test_raw_result_from_a_previous_call_is_never_reread(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = scripted_eval(tmp_path, [[OK]])
+    run.run_arm(
+        None,
+        [task],
+        "r6",
+        EXECUTOR,
+        2,
+        cache=tmp_path / "c",
+        build=tmp_path / "b",
+        root=root,
+        call=lambda cmd, cwd=None: (call(cmd), None)[1],
+    )
+    rep = run.run_arm(
+        None,
+        [task],
+        "r6",
+        EXECUTOR,
+        2,
+        cache=tmp_path / "c",
+        build=tmp_path / "b",
+        root=root,
+        call=lambda cmd, cwd=None: None,
+    )  # writes nothing this time
+    assert rep["T01"]["error"] == "claude plugin eval wrote no result"
+    assert len(list((root / "runs" / "r6" / "baseline" / "T01").glob("*.json"))) == 1
+
+
+def test_failed_runs_are_losses_without_a_judge_call(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = scripted_eval(
+        tmp_path, [[OK], [("max_turns reached", {"answer": "", "init_plugins": ["bench-host", "plug"]})]]
+    )
+    run.run_arm(None, [task], "r7", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    run.run_arm(c, [task], "r7", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    seen = []
+
+    def fake(prompt):
+        seen.append(prompt)
+        return {"text": json.dumps({"met": [True] * 8}), "cost_usd": 0.01}
+
+    judge.judge_edition("r7", [task], CONFIG, root=root, call=fake, judge_dir=root / "judge")
+    jdir = root / "results" / "r7" / "judges" / "vendor--judge-1"
+    [pair] = read_csv(jdir / "pairs.csv")
+    assert pair["verdict"] == "loss"
+    assert len(seen) == 1  # only the baseline's rubric call
+    scores = {r["arm"]: r["score"] for r in read_csv(jdir / "rubric.csv")}
+    assert scores == {"acme": "0", "baseline": "8"}

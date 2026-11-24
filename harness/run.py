@@ -3,13 +3,24 @@
 For each (arm, task) still short of runs, one call:
 ``claude plugin eval <host> --ablation none --case <task> --runs <missing> --keep-temp ...``.
 Each run's trace is copied to ``runs/<edition>/<arm>/<task>/<n>.jsonl`` with a ``<n>.json``
-summary, and its final answer to ``outputs/<edition>/<arm>/<task>/<n>.md``. A run that failed
-or hit a usage limit is not kept: the next call reruns it. The baseline is one more arm,
-run once and compared with every repo. Re-running the command resumes where it stopped.
+summary, and its final answer to ``outputs/<edition>/<arm>/<task>/<n>.md``.
+
+What counts (PRD §5.2, §5.3):
+- A run ending normally is kept (``status: ok``).
+- A run ending on the agent's own failure (timeout, turn cap) is kept as ``status: failed`` and
+  scored as a loss, never retried.
+- A run ending on the infrastructure (usage or rate limit, API error, missing trace, the arm's
+  plugins absent from system/init) is not kept: it is logged in ``attempts.jsonl`` and rerun.
+  A usage limit stops the command so it can be resumed later. After ``MAX_INFRA_ATTEMPTS``
+  unexplained failures of the same arm and task, the next one is scored as a failed run.
+- A kept run is valid only for the brief, the arm's files and the executor settings it ran with
+  (a fingerprint in its summary). Runs that no longer match are moved to ``stale/`` and rerun.
 """
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 import json
 import shutil
 import subprocess
@@ -19,23 +30,71 @@ from pathlib import Path
 from . import arms, suites, traces
 from .data import BASELINE, ROOT, Contestant, Task
 
+MAX_INFRA_ATTEMPTS = 3
+EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools")
+
+
+def executor_fingerprint(executor: dict) -> str:
+    """The executor settings a run depends on (not concurrency or cost ceilings)."""
+    blob = json.dumps({k: executor.get(k) for k in EXECUTOR_KEYS}, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def run_key(task: Task, arm_fp: str, exec_fp: str) -> dict:
+    return {"task_hash": suites.task_hash(task), "arm_fingerprint": arm_fp, "executor_fingerprint": exec_fp}
+
 
 def run_dir(edition: str, arm: str, task: Task, root: Path = ROOT) -> Path:
     return root / "runs" / edition / arm / task.id
 
 
-def done_runs(edition: str, arm: str, task: Task, root: Path = ROOT) -> list[Path]:
-    """Kept runs of this arm and task whose brief is still the current one."""
+def _metas(d: Path) -> list[tuple[Path, dict]]:
+    return [(f, json.loads(f.read_text())) for f in sorted(d.glob("*.json"), key=lambda p: int(p.stem))]
+
+
+def done_runs(edition: str, arm: str, task: Task, *, key: dict | None = None, root: Path = ROOT) -> list[Path]:
+    """Kept runs (ok or failed) of this arm and task that match ``key`` (or the brief alone)."""
     d = run_dir(edition, arm, task, root)
     if not d.is_dir():
         return []
-    th = suites.task_hash(task)
-    out = []
-    for f in sorted(d.glob("*.json")):
-        meta = json.loads(f.read_text())
-        if meta.get("task_hash") == th and not meta.get("error"):
-            out.append(f)
-    return out
+    key = key or {"task_hash": suites.task_hash(task)}
+    return [f for f, m in _metas(d) if all(m.get(k) == v for k, v in key.items())]
+
+
+def set_aside_stale(edition: str, arm: str, task: Task, key: dict, root: Path = ROOT) -> int:
+    """Move kept runs that no longer match ``key`` to stale/<time>/, with their answers."""
+    d = run_dir(edition, arm, task, root)
+    if not d.is_dir():
+        return 0
+    stale = [(f, m) for f, m in _metas(d) if any(m.get(k) != v for k, v in key.items())]
+    if not stale:
+        return 0
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dest = d / "stale" / stamp
+    dest.mkdir(parents=True)
+    out_d = root / "outputs" / edition / arm / task.id
+    for f, _m in stale:
+        for p in (f, f.with_suffix(".jsonl"), out_d / f"{f.stem}.md"):
+            if p.exists():
+                shutil.move(str(p), str(dest / (p.name if p.parent == d else f"{f.stem}.answer.md")))
+    print(
+        f"  {arm}/{task.id}: {len(stale)} run(s) no longer match the brief, arm or settings: moved to {dest}",
+        file=sys.stderr,
+    )
+    return len(stale)
+
+
+def infra_attempts(edition: str, arm: str, task: Task, key: dict, root: Path = ROOT) -> int:
+    path = run_dir(edition, arm, task, root) / "attempts.jsonl"
+    if not path.is_file():
+        return 0
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return sum(1 for r in rows if r.get("kind") == "infra" and all(r.get(k) == v for k, v in key.items()))
+
+
+def log_attempt(d: Path, row: dict) -> None:
+    with open(d / "attempts.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
 
 
 def command(host: Path, case: str, runs: int, raw: Path, executor: dict) -> list[str]:
@@ -77,45 +136,72 @@ def _remove_temp(trace_path: str | None) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def keep_runs(raw: dict, edition: str, arm: str, task: Task, *, model: str | None, root: Path = ROOT) -> dict:
-    """Copy each run of a `claude plugin eval` result; returns counts of kept, failed and limit-hit runs."""
+def keep_runs(
+    raw: dict,
+    edition: str,
+    arm: str,
+    task: Task,
+    *,
+    key: dict,
+    model: str | None,
+    expected_plugins: list[str],
+    root: Path = ROOT,
+) -> dict:
+    """Keep each run of a `claude plugin eval` result as ok or failed; log the others for a rerun."""
     d = run_dir(edition, arm, task, root)
     out_d = root / "outputs" / edition / arm / task.id
     d.mkdir(parents=True, exist_ok=True)
     out_d.mkdir(parents=True, exist_ok=True)
-    counts = {"kept": 0, "failed": 0, "limit": 0}
+    counts = {"kept": 0, "failed": 0, "infra": 0, "limit": 0}
     cases = [c for c in raw.get("cases", []) if c.get("name") == task.slug]
     for case in cases:
         for rs in (case.get("arms") or {}).values():
             for r in rs:
                 parsed = traces.parse(r.get("tracePath") or "")
                 error = r.get("error") or parsed["error"]
-                if error:
-                    text = str(error).lower()
-                    counts[
-                        "limit" if parsed["limit_hit"] or any(m in text for m in traces.LIMIT_MARKERS) else "failed"
-                    ] += 1
-                    print(f"  ✗ {arm}/{task.id}: {str(error)[:200]}", file=sys.stderr)
+                missing = [p for p in expected_plugins if p not in parsed["init_plugins"]]
+                if not error and missing:
+                    error = f"plugins not loaded: {', '.join(missing)}"
+                kind = traces.classify(error, parsed)
+                if kind == "infra" and infra_attempts(edition, arm, task, key, root) + 1 >= MAX_INFRA_ATTEMPTS:
+                    kind = "task"  # the same unexplained failure keeps coming back: the arm's own result
+                if kind in ("infra", "limit"):
+                    counts[kind] += 1
+                    log_attempt(
+                        d,
+                        {
+                            **key,
+                            "kind": "infra" if kind == "infra" else "limit",
+                            "error": str(error)[:500],
+                            "started_at": r.get("startedAt"),
+                        },
+                    )
+                    print(f"  ✗ {arm}/{task.id} ({kind}, rerun later): {str(error)[:200]}", file=sys.stderr)
                     _remove_temp(r.get("tracePath"))
                     continue
                 n = 1 + max([int(p.stem) for p in d.glob("*.json")] + [0])
-                shutil.copy(r["tracePath"], d / f"{n}.jsonl")
-                (out_d / f"{n}.md").write_text(parsed["answer"], encoding="utf-8")
+                if r.get("tracePath") and Path(r["tracePath"]).is_file():
+                    shutil.copy(r["tracePath"], d / f"{n}.jsonl")
+                failed = kind == "task"
+                (out_d / f"{n}.md").write_text("" if failed else parsed["answer"], encoding="utf-8")
                 meta = {
                     "arm": arm,
                     "task": task.id,
                     "run": n,
-                    "task_hash": suites.task_hash(task),
+                    **key,
+                    "status": "failed" if failed else "ok",
                     "model": model,
                     "claude_version": raw.get("claudeVersion"),
                     "started_at": r.get("startedAt"),
                     "eval_cost_usd": r.get("costUsd"),
                     "eval_duration_s": r.get("durationSeconds"),
-                    "error": None,
-                    **{k: v for k, v in parsed.items() if k != "answer"},
+                    **{k: v for k, v in parsed.items() if k not in ("answer", "error")},
+                    "error": str(error)[:500] if failed else None,
                 }
                 (d / f"{n}.json").write_text(json.dumps(meta, indent=2) + "\n")
-                counts["kept"] += 1
+                counts["failed" if failed else "kept"] += 1
+                if failed:
+                    print(f"  ✗ {arm}/{task.id} run {n}: {str(error)[:200]} (scored as a loss)", file=sys.stderr)
                 _remove_temp(r.get("tracePath"))
     return counts
 
@@ -137,23 +223,38 @@ def run_arm(
     repo_dir = arms.fetch(contestant, cache) if contestant else None
     info = arms.build_arm(contestant, repo_dir, build / edition / arm)
     host = Path(info["host"])
+    arm_fp, exec_fp = arms.fingerprint(info), executor_fingerprint(executor)
+    info["fingerprint"] = arm_fp
     (root / "runs" / edition / arm).mkdir(parents=True, exist_ok=True)
     (root / "runs" / edition / arm / "arm.json").write_text(json.dumps(info, indent=2) + "\n")
+    expected = [arms.HOST_NAME, *info["plugin_names"]]
     report = {}
     for task in tasks:
-        missing = runs - len(done_runs(edition, arm, task, root))
+        key = run_key(task, arm_fp, exec_fp)
+        set_aside_stale(edition, arm, task, key, root)
+        missing = runs - len(done_runs(edition, arm, task, key=key, root=root))
         if missing <= 0:
             report[task.id] = {"kept": 0, "skipped": True}
             continue
         suites.write_case(host, task, info["plugins"], executor, missing)
         raw_path = build / edition / f"{arm}.{task.id}.raw.json"
         cmd = command(host, task.slug, missing, raw_path, executor)
+        raw_path.unlink(missing_ok=True)  # never re-read a previous call's result
         print(f"$ {' '.join(cmd)}", file=sys.stderr, flush=True)
         call(cmd, cwd=root)
         if not raw_path.is_file():
-            report[task.id] = {"kept": 0, "failed": missing, "error": "no result file"}
+            report[task.id] = {"kept": 0, "infra": missing, "error": "claude plugin eval wrote no result"}
             continue
-        counts = keep_runs(json.loads(raw_path.read_text()), edition, arm, task, model=executor.get("model"), root=root)
+        counts = keep_runs(
+            json.loads(raw_path.read_text()),
+            edition,
+            arm,
+            task,
+            key=key,
+            model=executor.get("model"),
+            expected_plugins=expected,
+            root=root,
+        )
         report[task.id] = counts
         if counts.get("limit"):
             print(

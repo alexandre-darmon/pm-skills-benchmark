@@ -95,7 +95,7 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
     ``c`` None is the baseline. Plugin paths in the result are absolute, inside ``dest``.
     """
     host = build_host(dest)
-    info = {"arm": c.id if c else BASELINE, "host": str(host), "plugins": [], "proxy": False}
+    info = {"arm": c.id if c else BASELINE, "host": str(host), "plugins": [], "plugin_names": [], "proxy": False}
     if c is None:
         return info
     base = host / "plugins"
@@ -107,7 +107,7 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
                 raise FileNotFoundError(f"{c.id}: {rel}/SKILL.md not found at {c.commit[:12]}")
             # A skill at the repo root ("." ) is named after the contestant.
             name = Path(rel).name or c.id
-            shutil.copytree(src, proxy / "skills" / name, ignore=IGNORE, symlinks=True)
+            shutil.copytree(src, proxy / "skills" / name, ignore=IGNORE, symlinks=False)
         _write_manifest(proxy, c.id, f"Proxy for {c.repo}@{c.commit[:12]}: skills copied unchanged.")
         info["plugins"].append(str(proxy))
         info["proxy"] = True
@@ -116,8 +116,21 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
             src = repo_dir / rel
             if not (src / ".claude-plugin" / "plugin.json").is_file():
                 raise FileNotFoundError(f"{c.id}: {rel}/.claude-plugin/plugin.json not found at {c.commit[:12]}")
-            shutil.copytree(src, base / _slug(rel), ignore=IGNORE, symlinks=True)
+            shutil.copytree(src, base / _slug(rel), ignore=IGNORE, symlinks=False)
             info["plugins"].append(str(base / _slug(rel)))
     info["commit"] = c.commit
+    info["plugin_names"] = [
+        json.loads((Path(p) / ".claude-plugin" / "plugin.json").read_text()).get("name") for p in info["plugins"]
+    ]
     info["files"] = file_hashes(base)
     return info
+
+
+def fingerprint(info: dict) -> str:
+    """What the agent of this arm loads: commit, plugin folders and every file's hash."""
+    host = Path(info["host"])
+    plugins = [str(Path(p).relative_to(host)) for p in info["plugins"]]
+    blob = json.dumps(
+        {"commit": info.get("commit"), "plugins": plugins, "files": info.get("files", {})}, sort_keys=True
+    )
+    return hashlib.sha256(blob.encode()).hexdigest()

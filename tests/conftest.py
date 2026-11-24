@@ -19,12 +19,14 @@ def trace_lines(
     agents=(),
     init_skills=(),
     init_agents=(),
+    init_plugins=("bench-host",),
     is_error=False,
     subtype="success",
     usage=None,
     cost=0.05,
     duration_ms=12000,
     turns=2,
+    api_error_status=None,
 ):
     """A minimal stream-json trace as claude -p writes it."""
     events = [
@@ -33,7 +35,7 @@ def trace_lines(
             "subtype": "init",
             "skills": list(init_skills),
             "agents": list(init_agents),
-            "plugins": [{"name": "bench-host", "path": "/x"}],
+            "plugins": [{"name": p, "path": "/x"} for p in init_plugins],
         }
     ]
     content = [{"type": "tool_use", "name": "Skill", "input": {"skill": s}} for s in skills]
@@ -57,6 +59,7 @@ def trace_lines(
             "total_cost_usd": cost,
             "duration_ms": duration_ms,
             "num_turns": turns,
+            "api_error_status": api_error_status,
         }
     )
     return "\n".join(json.dumps(e) for e in events) + "\n"

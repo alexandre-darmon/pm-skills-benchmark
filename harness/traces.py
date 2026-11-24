@@ -10,7 +10,10 @@ import json
 from pathlib import Path
 
 # Rate/usage limits end a run early. Such a run is rerun, never scored (PRD §5.2).
-LIMIT_MARKERS = ("usage limit", "rate limit", "rate_limit", "429", "overloaded", "quota")
+LIMIT_MARKERS = ("usage limit", "rate limit", "rate_limit", "429", "529", "overloaded", "quota", "limit reached")
+LIMIT_STATUS = {429, 529}
+# Claude Code's default sub-agent when a Task call names none.
+DEFAULT_AGENT = "general-purpose"
 
 
 def _events(path: Path):
@@ -59,6 +62,7 @@ def parse(path: Path | str) -> dict:
         "num_turns": None,
         "is_error": None,
         "error": None,
+        "api_error_status": None,
         "limit_hit": False,
     }
     if not path.is_file():
@@ -77,29 +81,66 @@ def parse(path: Path | str) -> dict:
             elif name == "Read" and str(args.get("file_path", "")).endswith("SKILL.md"):
                 out["skill_reads"].append(str(args["file_path"]))
             elif name in ("Task", "Agent"):
-                out["agents"].append(str(args.get("subagent_type") or args.get("description") or ""))
+                # No subagent_type means Claude Code's default agent, never the description text.
+                out["agents"].append(str(args.get("subagent_type") or DEFAULT_AGENT))
         if kind == "result":
             result = event
     if result is not None:
         usage = result.get("usage") or {}
+        tokens = {
+            "input_tokens": usage.get("input_tokens"),
+            "output_tokens": usage.get("output_tokens"),
+            "cache_read_tokens": usage.get("cache_read_input_tokens"),
+            "cache_creation_tokens": usage.get("cache_creation_input_tokens"),
+        }
+        # modelUsage covers every model the run used, sub-agents included; usage only the main loop.
+        per_model = [m for m in (result.get("modelUsage") or {}).values() if isinstance(m, dict)]
+        if per_model:
+            tokens = {
+                "input_tokens": sum(m.get("inputTokens") or 0 for m in per_model),
+                "output_tokens": sum(m.get("outputTokens") or 0 for m in per_model),
+                "cache_read_tokens": sum(m.get("cacheReadInputTokens") or 0 for m in per_model),
+                "cache_creation_tokens": sum(m.get("cacheCreationInputTokens") or 0 for m in per_model),
+            }
         out.update(
             answer=result.get("result") or "",
-            input_tokens=usage.get("input_tokens"),
-            output_tokens=usage.get("output_tokens"),
-            cache_read_tokens=usage.get("cache_read_input_tokens"),
-            cache_creation_tokens=usage.get("cache_creation_input_tokens"),
+            **tokens,
             cost_usd=result.get("total_cost_usd"),
             duration_ms=result.get("duration_ms"),
             num_turns=result.get("num_turns"),
             is_error=bool(result.get("is_error")),
         )
+        out["api_error_status"] = result.get("api_error_status")
         if out["is_error"]:
             out["error"] = str(result.get("subtype") or "error")
     else:
         out["error"] = "no result event"
     text = " ".join(str(x) for x in (out["error"], out["answer"][:300] if out["is_error"] else "")).lower()
-    out["limit_hit"] = bool(out["error"]) and any(m in text for m in LIMIT_MARKERS)
+    out["limit_hit"] = out.get("api_error_status") in LIMIT_STATUS or (
+        bool(out["error"]) and any(m in text for m in LIMIT_MARKERS)
+    )
     return out
+
+
+# Ways a run can end without a usable answer, and what each means for the benchmark (PRD §5.2):
+# the agent's own failure (timeout, turn cap) is the repo's result, scored as a loss; anything
+# from the infrastructure (limits, API errors, a missing trace, plugins that did not load) is
+# rerun and never scored.
+TASK_FAILURE_MARKERS = ("timed out", "timeout", "max_turns", "max turns", "error_max_turns")
+
+
+def classify(error: str | None, parsed: dict) -> str:
+    """``"ok"``, ``"limit"`` (rerun later), ``"task"`` (scored as a loss) or ``"infra"`` (rerun)."""
+    if not error:
+        return "ok"
+    text = str(error).lower()
+    if parsed.get("limit_hit") or any(m in text for m in LIMIT_MARKERS):
+        return "limit"
+    if parsed.get("api_error_status"):
+        return "infra"
+    if any(m in text for m in TASK_FAILURE_MARKERS):
+        return "task"
+    return "infra"
 
 
 def own(parsed: dict, builtin_skills: set[str], builtin_agents: set[str]) -> dict:
