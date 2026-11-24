@@ -120,6 +120,40 @@ def pin_version(edition: str, version: str | None, root: Path = ROOT) -> None:
     path.write_text(json.dumps({"claude_version": version}, indent=2) + "\n")
 
 
+def reuse_runs(
+    source: str, edition: str, task: Task, key: dict, runs: int, *, claude_version: str | None, root: Path = ROOT
+) -> int:
+    """Copy up to the missing number of baseline runs from ``source`` that match ``key`` and the
+    Claude Code version; returns how many were copied."""
+    have = len(done_runs(edition, BASELINE, task, key=key, root=root))
+    src = run_dir(source, BASELINE, task, root)
+    if have >= runs or not src.is_dir():
+        return 0
+    dst, out_src = run_dir(edition, BASELINE, task, root), out_dir(source, BASELINE, task, root)
+    out_dst = out_dir(edition, BASELINE, task, root)
+    copied = 0
+    for f, meta in _metas(src):
+        if have + copied >= runs:
+            break
+        if any(meta.get(k) != v for k, v in key.items()):
+            continue
+        if claude_version and meta.get("claude_version") != claude_version:
+            continue
+        dst.mkdir(parents=True, exist_ok=True)
+        out_dst.mkdir(parents=True, exist_ok=True)
+        n = 1 + max([int(p.stem) for p in dst.glob("*.json")] + [0])
+        copy = {**meta, "run": n, "reused_from": f"{source}/{f.stem}"}
+        (dst / f"{n}.json").write_text(json.dumps(copy, indent=2) + "\n")
+        if f.with_suffix(".jsonl").is_file():
+            shutil.copy(f.with_suffix(".jsonl"), dst / f"{n}.jsonl")
+        answer = out_src / f"{f.stem}.md"
+        (out_dst / f"{n}.md").write_text(
+            answer.read_text(encoding="utf-8") if answer.is_file() else "", encoding="utf-8"
+        )
+        copied += 1
+    return copied
+
+
 def log_attempt(d: Path, row: dict) -> None:
     with open(d / "attempts.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
@@ -250,11 +284,20 @@ def run_arm(
     root: Path = ROOT,
     call=subprocess.run,
     claude_version: str | None = None,
+    reuse_from: str | None = None,
+    skills_only: bool = False,
 ) -> dict:
-    """All tasks for one arm. Returns per-task counts; stops early on a usage limit."""
-    arm = contestant.id if contestant else BASELINE
+    """All tasks for one arm. Returns per-task counts; stops early on a usage limit.
+
+    ``reuse_from``: for the baseline, copy the runs of another edition that match this one's
+    brief, settings and Claude Code version instead of running them again (PRD §5.2).
+    ``skills_only``: run the repo's skills-only variant (diagnostic arm).
+    """
     pin_version(edition, claude_version, root)
     repo_dir = arms.fetch(contestant, cache) if contestant else None
+    if contestant and skills_only:
+        contestant = arms.skills_only_variant(contestant, repo_dir)
+    arm = contestant.id if contestant else BASELINE
     info = arms.build_arm(contestant, repo_dir, build / edition / arm)
     host = Path(info["host"])
     arm_fp, exec_fp = arms.fingerprint(info), executor_fingerprint(executor)
@@ -268,6 +311,10 @@ def run_arm(
     for task in tasks:
         key = run_key(task, arm_fp, exec_fp)
         set_aside_stale(edition, arm, task, key, root)
+        if reuse_from and contestant is None:
+            reused = reuse_runs(reuse_from, edition, task, key, runs, claude_version=claude_version, root=root)
+            if reused:
+                print(f"  baseline/{task.id}: reused {reused} run(s) from edition {reuse_from}", file=sys.stderr)
         missing = runs - len(done_runs(edition, arm, task, key=key, root=root))
         if missing <= 0:
             report[task.id] = {"kept": 0, "skipped": True}

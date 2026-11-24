@@ -7,8 +7,9 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-from . import arms, calibrate, judge, run, summarize
+from . import arms, calibrate, judge, proxycheck, run, summarize
 from .data import BASELINE, ROOT, DataError, load_config, load_contestants, private_tasks_dir
 from .data import load_tasks as _load_tasks
 
@@ -109,10 +110,23 @@ def cmd_run(args) -> int:
     # The baseline first: every repo is compared with it.
     chosen.sort(key=lambda c: c is not None)
     incomplete = False
+    if args.skills_only:  # the diagnostic arm: repos only, never the baseline
+        chosen = [c for c in chosen if c is not None]
     for c in chosen:
-        name = c.id if c else BASELINE
+        name = (c.id + (arms.SKILLS_ONLY if args.skills_only else "")) if c else BASELINE
         print(f"== {name}", file=sys.stderr)
-        report = run.run_arm(c, tasks, edition, config["executor"], runs, cache=CACHE, build=BUILD, claude_version=have)
+        report = run.run_arm(
+            c,
+            tasks,
+            edition,
+            config["executor"],
+            runs,
+            cache=CACHE,
+            build=BUILD,
+            claude_version=have,
+            reuse_from=args.baseline_from,
+            skills_only=args.skills_only,
+        )
         print(json.dumps({name: report}))
         if report.get("stopped"):
             return 3
@@ -122,6 +136,29 @@ def cmd_run(args) -> int:
     if incomplete:
         print("Some runs are still missing (infrastructure errors): run the same command again.", file=sys.stderr)
         return 4
+    return 0
+
+
+def cmd_proxy_check(args) -> int:
+    config = load_config()
+    edition = args.edition or config["edition"]
+    known = {c.id: c for c in load_contestants()}
+    if args.arm not in known:
+        raise DataError(f"unknown arm {args.arm}")
+    c = known[args.arm]
+    [task] = load_tasks([args.task])
+    repo_dir = arms.fetch(c, CACHE)
+    runs_seen = judge.kept(edition, ROOT, {task.id: task}, config["executor"].get("model"), config["executor"])
+    proxy = [m for _n, m, _a in runs_seen.get(c.id, {}).get(task.id, [])]
+    builtin = {s for _n, m, _a in runs_seen.get(BASELINE, {}).get(task.id, []) for s in m.get("init_skills") or []}
+    if not proxy:
+        print(f"no runs of {c.id} on {task.id} in edition {edition}: run the arm first", file=sys.stderr)
+    out = ROOT / "results" / edition / "proxy-check"
+    bare = proxycheck.run_bare(c, repo_dir, task, config["executor"], runs=args.runs, out=out / f"{c.id}-{task.id}")
+    names = [Path(rel).name or c.id for rel in c.skills]
+    result = proxycheck.compare(bare, proxy, names, builtin)
+    proxycheck.write_report(proxycheck.report_path(ROOT, edition, c.id, task), result)
+    print(json.dumps(result, indent=2))
     return 0
 
 
@@ -178,8 +215,18 @@ def main(argv=None) -> int:
     b.set_defaults(func=cmd_build)
     r = sub.add_parser("run", help="run arms × tasks × runs through claude plugin eval (resumable)")
     common(r, runs=True)
+    r.add_argument("--baseline-from", metavar="EDITION", help="reuse matching baseline runs of another edition")
+    r.add_argument("--skills-only", action="store_true", help="run each repo's skills-only variant (diagnostic arm)")
     r.set_defaults(func=cmd_run)
-    j = sub.add_parser("judge", help="blind pairwise + rubric judging via OpenRouter (cached)")
+    pc = sub.add_parser(
+        "proxy-check", help="trigger rate of a bare-skills repo installed in .claude/skills vs its proxy"
+    )
+    pc.add_argument("--arm", required=True, help="a contestant with install.mode skills")
+    pc.add_argument("--task", required=True, help="a task id, e.g. T01")
+    pc.add_argument("--edition", help="edition holding the proxy arm's runs of that task (default: config)")
+    pc.add_argument("--runs", type=int, default=3)
+    pc.set_defaults(func=cmd_proxy_check)
+    j = sub.add_parser("judge", help="blind pairwise + rubric judging (Claude account, OpenRouter or Jev; cached)")
     j.add_argument("--edition")
     j.add_argument("--dry-run", action="store_true", help="count calls, no call")
     j.add_argument(

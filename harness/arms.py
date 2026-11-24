@@ -31,7 +31,7 @@ def git(*args: str, cwd: Path | None = None) -> str:
 
 def fetch(c: Contestant, cache: Path) -> Path:
     """The repo checked out at its pinned commit in ``cache/<id>`` (fetched once)."""
-    dest = cache / c.id
+    dest = cache / (c.raw.get("variant_of") or c.id)  # a variant arm shares its repo's checkout
     if (dest / ".git").is_dir():
         try:
             if git("rev-parse", "HEAD", cwd=dest) == c.commit:
@@ -101,13 +101,15 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
     base = host / "plugins"
     if c.mode == "skills":
         proxy = base / c.id
-        for rel in c.skills:
+        # A skill at the repo root (".") is named after the contestant; two skills with the same
+        # folder name (from different plugins, in a skills-only variant) keep their full path.
+        names = [Path(rel).name or c.id for rel in c.skills]
+        for rel, name in zip(c.skills, names, strict=True):
             src = repo_dir / rel
             if not (src / "SKILL.md").is_file():
                 raise FileNotFoundError(f"{c.id}: {rel}/SKILL.md not found at {c.commit[:12]}")
-            # A skill at the repo root ("." ) is named after the contestant.
-            name = Path(rel).name or c.id
-            shutil.copytree(src, proxy / "skills" / name, ignore=IGNORE, symlinks=False)
+            folder = _slug(rel) if names.count(name) > 1 else name
+            shutil.copytree(src, proxy / "skills" / folder, ignore=IGNORE, symlinks=False)
         _write_manifest(proxy, c.id, f"Proxy for {c.repo}@{c.commit[:12]}: skills copied unchanged.")
         info["plugins"].append(str(proxy))
         info["proxy"] = True
@@ -124,6 +126,33 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
     ]
     info["files"] = file_hashes(base)
     return info
+
+
+SKILLS_ONLY = "--skills-only"
+
+
+def skills_only_variant(c: Contestant, repo_dir: Path) -> Contestant:
+    """The same repo with only its skills: every skills/*/SKILL.md of its plugins, in a proxy
+    plugin, without hooks, sub-agents, commands or MCP servers (PRD §4, diagnostic arm)."""
+    if c.mode == "skills":
+        skills = list(c.skills)
+    else:
+        skills = sorted(
+            str(p.parent.relative_to(repo_dir)) for rel in c.plugins for p in (repo_dir / rel).glob("skills/*/SKILL.md")
+        )
+    if not skills:
+        raise FileNotFoundError(f"{c.id}: no skills/*/SKILL.md in its plugins")
+    return Contestant(
+        id=c.id + SKILLS_ONLY,
+        repo=c.repo + " (skills only)",
+        url=c.url,
+        commit=c.commit,
+        mode="skills",
+        skills=skills,
+        stars=c.stars,
+        coverage=c.coverage,
+        raw={**c.raw, "variant_of": c.id},
+    )
 
 
 def fingerprint(info: dict) -> str:

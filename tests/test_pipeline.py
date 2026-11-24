@@ -913,3 +913,126 @@ def test_jev_judge_end_to_end(workspace, tmp_path, monkeypatch):
     summarize.summarize("jv2", [c], CONFIG, root=root, tasks=[task], judge_model="typesafe/jev-1.14")
     md = (root / "results" / "jv2" / "judges" / "typesafe--jev-1.14" / "summary.md").read_text()
     assert "decision model" in md
+
+
+# ── diagnostic arms, baseline reuse, proxy check ──────────────────────────────
+
+
+def test_skills_only_variant_drops_everything_but_skills(git_repo, tmp_path):
+    from harness import arms
+
+    repo, commit = git_repo
+    (repo / "plug" / "hooks").mkdir()
+    (repo / "plug" / "hooks" / "hooks.json").write_text("{}")
+    c = Contestant(id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="plugin", plugins=["plug"])
+    v = arms.skills_only_variant(c, repo)
+    assert (v.id, v.mode, v.skills) == ("acme--skills-only", "skills", ["plug/skills/write-prd"])
+    info = arms.build_arm(v, repo, tmp_path / "arm")
+    proxy = tmp_path / "arm" / "plugins" / "acme--skills-only"
+    assert (proxy / "skills" / "write-prd" / "SKILL.md").is_file() and not (proxy / "hooks").exists()
+    assert info["proxy"]
+
+
+def test_skills_only_run_uses_the_repo_checkout(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = scripted_eval(tmp_path, [[(None, {"answer": "x", "init_plugins": ["acme--skills-only"]})]])
+    rep = run.run_arm(
+        c, [task], "so", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call, skills_only=True
+    )
+    assert rep["T01"]["kept"] == 1
+    assert (root / "runs" / "so" / "acme--skills-only" / "T01" / "1.json").is_file()
+    assert [p.name for p in (tmp_path / "c").iterdir()] == ["acme"]  # one checkout, shared
+
+
+def test_baseline_runs_are_reused_across_editions(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, calls = scripted_eval(tmp_path, [[OK, OK], [OK]])
+    run.run_arm(
+        None,
+        [task],
+        "e1",
+        EXECUTOR,
+        2,
+        cache=tmp_path / "c",
+        build=tmp_path / "b",
+        root=root,
+        call=call,
+        claude_version="2.1.331",
+    )
+    rep = run.run_arm(
+        None,
+        [task],
+        "e2",
+        EXECUTOR,
+        3,
+        cache=tmp_path / "c",
+        build=tmp_path / "b",
+        root=root,
+        call=call,
+        claude_version="2.1.331",
+        reuse_from="e1",
+    )
+    assert len(calls) == 2 and calls[1][calls[1].index("--runs") + 1] == "1"  # 2 reused, 1 new
+    metas = [json.loads(p.read_text()) for p in sorted((root / "runs" / "e2" / "baseline" / "T01").glob("*.json"))]
+    assert [m.get("reused_from") for m in metas][:2] == ["e1/1", "e1/2"]
+    assert rep["T01"]["kept"] == 1
+    # Another Claude Code version: nothing is reused.
+    call2, calls2 = scripted_eval(tmp_path / "second", [[OK, OK]])
+    run.run_arm(
+        None,
+        [task],
+        "e3",
+        EXECUTOR,
+        2,
+        cache=tmp_path / "c",
+        build=tmp_path / "b",
+        root=root,
+        call=call2,
+        claude_version="2.1.400",
+        reuse_from="e1",
+    )
+    assert calls2[0][calls2[0].index("--runs") + 1] == "2"
+
+
+def test_proxy_check_compares_bare_and_proxy(git_repo, tmp_path):
+    from harness import proxycheck
+
+    repo, commit = git_repo
+    c = Contestant(
+        id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="skills", skills=["skills/roadmap", "skills/okrs"]
+    )
+    [task] = load_tasks(ids=["T01"])
+    seen = []
+
+    def call(cmd, **kw):
+        seen.append((cmd, kw))
+        assert (Path(kw["cwd"]) / ".claude" / "skills" / "roadmap" / "SKILL.md").is_file()
+
+        class Done:
+            stdout = trace_lines(
+                skills=["roadmap"] if len(seen) == 1 else [],
+                init_skills=["dataviz", "roadmap", "okrs", "my-private-skill"],
+            )
+
+        return Done()
+
+    bare = proxycheck.run_bare(c, repo, task, EXECUTOR, runs=2, out=tmp_path / "pc", call=call)
+    assert seen[0][1]["input"] == task.prompt and "--setting-sources" in seen[0][0]
+    proxy = [{"skills": ["acme:roadmap"], "skill_reads": []}] * 3
+    result = proxycheck.compare(bare, proxy, ["roadmap", "okrs"], builtin={"dataviz"})
+    assert result["bare_trigger_rate"] == 0.5 and result["proxy_trigger_rate"] == 1.0
+    assert result["unexpected_skills_in_bare_run"] == ["my-private-skill"]
+    with pytest.raises(SystemExit, match="ships plugins"):
+        proxycheck.run_bare(
+            Contestant(id="p", repo="p", url="u", commit=commit, mode="plugin", plugins=["plug"]),
+            repo,
+            task,
+            EXECUTOR,
+            runs=1,
+            out=tmp_path / "x",
+            call=call,
+        )
