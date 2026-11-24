@@ -1,6 +1,6 @@
 # pm-skills-benchmark : plan d'exécution
 
-Source : `PRD.md` v1.1. Ce plan découpe le PRD en lots livrables, dans l'ordre, avec ce qui peut être fait en autonomie et ce qui demande une action d'Alex.
+Source : `PRD.md` v1.2. Ce plan découpe le PRD en lots livrables, dans l'ordre, avec ce qui peut être fait en autonomie et ce qui demande une action d'Alex.
 
 Légende : 🤖 faisable par Claude dans le repo · 👤 action d'Alex requise · ⛔ bloquant pour la suite
 
@@ -19,7 +19,7 @@ Légende : 🤖 faisable par Claude dans le repo · 👤 action d'Alex requise �
 | A7 | Plugin proxy | Un repo sans plugin est emballé dans un plugin généré : seul un `plugin.json` est ajouté, le contenu reste identique octet pour octet au commit figé. Script et manifestes publiés. |
 | A8 | Composants non testables | Commandes `/nom` : non testées (l'agent ne les tape pas), dit dans les limites. Serveurs MCP : désactivés par défaut, décision par repo dans `contestants.yaml`. |
 | A9 | Référence sans skill | Générée une fois par tâche et par run (3 runs), mise en cache, réutilisée pour tous les repos tant que modèle, version de Claude Code et tâches ne changent pas. |
-| A10 | Mesure principale | Comparaison à l'aveugle A contre B, deux passes avec ordre inversé. Note sur grille 0 à 8 en complément. Pour l'instant le juge tourne sur le compte Claude (Opus 5.5) ; une passe avec des juges d'autres fournisseurs (OpenRouter, Jev) est prévue avant publication, chacun dans son dossier de résultats. |
+| A10 | Mesure principale | Grille stricte de 10 critères, note sur 10, chaque réponse jugée seule et à l'aveugle ; un critère ne compte que si le juge cite le passage qui le prouve et que la citation est bien dans la réponse. Le classement se fait sur le gain par rapport à Claude seul (points sur 10, intervalle sur tâches puis runs). La comparaison deux à deux est arrêtée (secondaire, plus chère, plus sensible à la longueur et à la position) ; elle reste dans le code, désactivée par défaut. Pas de tournoi. Pour l'instant le juge tourne sur le compte Claude (Opus 5.5) ; une passe avec des juges d'autres fournisseurs (OpenRouter, Jev) est prévue avant publication, chacun dans son dossier de résultats. |
 | A11 | Bras « skills seuls » | Optionnel, en annexe, uniquement pour les repos qui contiennent plus que des skills. Reporté à l'édition 2 si le budget est serré. |
 
 ## Enseignements du test du 24 novembre
@@ -27,7 +27,7 @@ Légende : 🤖 faisable par Claude dans le repo · 👤 action d'Alex requise �
 Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, tâche PRD, 1 run par bras, juge Haiku.
 
 1. **Ça marche sur un repo tiers.** Le skill `create-prd` s'est déclenché ; 2 min et 0,23 $ (estimation au prix de l'API) pour les deux runs.
-2. **Une grille réussi/échoué ne départage pas.** Les deux bras passent, écart = 0. D'où la comparaison A contre B et une note 0 à 8 plutôt qu'un seuil, et la vérification des critères qui ne séparent pas les bras (reprise d'`ai-pm-skills`).
+2. **Une grille réussi/échoué ne départage pas.** Les deux bras passent, écart = 0. D'où une note sur 10 avec des critères stricts plutôt qu'un seuil, et la vérification des critères qui ne séparent pas les bras (reprise d'`ai-pm-skills`).
 3. **Les réponses sont récupérables** (champ `evidence` du JSON, ou le journal détaillé avec `--keep-temp`). Les tokens ne sont pas dans le JSON : on les lit dans les journaux.
 4. **Fuite d'information** : dans le sandbox, l'agent avec skill a voulu écrire un fichier, n'a pas pu, et l'a écrit dans sa réponse. Les tâches demandent donc la réponse dans la conversation, et le juge reçoit une version nettoyée de toute mention de skill ou de fichier.
 5. **Un repo n'est pas un plugin** : phuryn en contient 9. Le harness construit un plugin proxy qui regroupe le périmètre PM.
@@ -40,7 +40,9 @@ Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, 
 - ✅ 12 tâches écrites (T02 à T11 en brouillon, à relire avant le gel).
 - ✅ Run de développement : T01 × référence, phuryn, deanpeters × 3 runs, jugé par Opus 5.5 sur le compte Claude. Rapport : `docs/dev-runs/2026-11-24-T01.md`.
 - ✅ Relecture adversariale du harness : 25 défauts confirmés, tous corrigés et testés.
-- Prochaines étapes : relire et durcir les grilles (T01 sature à 8/8), geler le protocole, lancer le pilote (T01, T12), puis une passe de juges d'autres fournisseurs (OpenRouter, puis Jev une fois son adaptateur écrit).
+- ✅ (24 novembre, nuit) Passage à la grille seule notée sur 10 : gain par rapport à Claude seul comme mesure principale, comparaison deux à deux désactivée, calibration humaine critère par critère, figures refaites autour du gain.
+- 🔄 Réécriture des 12 tâches : briefs complexes et grilles strictes à 10 critères dont un d'intégrité (T01 à T04 faits).
+- Prochaines étapes : finir les grilles (T01 saturait à 8/8 avec l'ancienne grille), geler le protocole, lancer le pilote (T01, T12), puis une passe de juges d'autres fournisseurs (OpenRouter, puis Jev une fois son adaptateur écrit).
 
 ## Points à vérifier au pilote
 
@@ -71,8 +73,8 @@ Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, 
 
 ### Lot 2 : protocole 🤖 + 👤
 1. `contestants.yaml` : URL, commit figé, étoiles au relevé, mode d'installation (plugin, marketplace, skills seuls), périmètre PM, composants présents (hooks, sous-agents, commandes, MCP), couverture des 12 tâches. 👤 relit.
-2. 12 tâches au format `claude plugin eval` : `tasks/<id>/prompt.md` (brief) et `tasks/<id>/rubric.md` (8 critères). Pilote d'abord : T01 et T12. Les mainteneurs peuvent relancer une tâche chez eux avec la commande officielle.
-3. Prompts du juge (`judge/pairwise_prompt.md`, `judge/rubric_prompt.md`).
+2. 12 tâches au format `claude plugin eval` : `tasks/<id>/prompt.md` (brief) et `tasks/<id>/rubric.md` (10 critères, dont un d'intégrité). Pilote d'abord : T01 et T12. Les mainteneurs peuvent relancer une tâche chez eux avec la commande officielle.
+3. Prompts du juge (`judge/rubric_prompt.md` ; `judge/pairwise_prompt.md` pour le diagnostic optionnel).
 4. 👤 publication du protocole (tag `protocol-v1`) et message aux mainteneurs.
 
 ### Lot 3 : harness d'exécution 🤖
@@ -84,16 +86,16 @@ Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, 
 
 ### Lot 4 : jugement et synthèse 🤖
 1. `harness/blind.py` : retire des réponses les mentions de skills, de plugins et de chemins de fichiers.
-2. `harness/judge.py` : comparaison A contre B en deux passes (ordre inversé), note sur grille 0 à 8, appels OpenRouter (modèle figé, fournisseurs qui ne gardent pas les prompts), cache, `judge_calls.csv`.
-3. `harness/stats.py` : taux de victoire, intervalles à 95 % par rééchantillonnage des cas (repris d'`eval_stats.py`), règle d'égalité.
-4. `harness/summarize.py` : `summary.md` (Tables 1 à 4), `eval_cost.csv`, alertes coût et latence au-delà de 3× la référence, injection de la Table 1 dans le README.
+2. `harness/judge.py` : note sur grille stricte 0 à 10 (citation vérifiée par critère), un appel par réponse ; comparaison deux à deux en option ; juge Claude sur le compte, OpenRouter ou Jev (modèle figé, fournisseurs qui ne gardent pas les prompts), cache, `judge_calls.csv`.
+3. `harness/stats.py` : gain par rapport à Claude seul, intervalles à 95 % par rééchantillonnage des tâches puis des runs de chaque bras, verdict seulement à partir de 3 tâches, égalité quand les intervalles se chevauchent.
+4. `harness/summarize.py` : `summary.md` (Tables 1 à 5), `eval_cost.csv`, alertes coût et latence au-delà de 3× la référence, injection de la Table 1 dans le README.
 5. `harness/plots.py` : les 4 figures.
 
 ### Lot 5 : pilote 👤 + 🤖
 T01 et T12 × (référence, phuryn, deanpeters) × 3 runs. 👤 le lance sur sa machine avec son abonnement (ou 🤖 ici si les identifiants de la session suffisent). 🤖 analyse et chiffre le run complet.
 
 ### Lot 6 : calibration du juge 👤 + 🤖
-Feuille de 30 paires à l'aveugle (repris de `human_rating.py`), 👤 étiquette, 🤖 mesure l'accord (≥ 80 %).
+Feuille de 20 réponses à l'aveugle, tous bras confondus (repris de `human_rating.py`) ; 👤 marque chaque critère atteint ou non (200 décisions), 🤖 mesure l'accord critère par critère (≥ 80 %), le kappa et le sens des erreurs du juge (trop indulgent ou trop sévère).
 
 ### Lot 7 : run complet 👤
 `make bench EDITION=2026-12`, sur plusieurs jours.

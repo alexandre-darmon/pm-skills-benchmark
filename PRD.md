@@ -1,6 +1,6 @@
 # pm-skills-benchmark: Product Requirements Document
 
-**Version:** 1.1 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** methodology agreed, harness in development
+**Version:** 1.2 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** methodology agreed, harness in development
 
 ---
 
@@ -8,7 +8,7 @@
 
 **pm-skills-benchmark answers one question: does installing a popular PM skills repo make Claude better at product management work than Claude with no skills at all?**
 
-The benchmark runs the 10 most-starred product management skill repos on 12 realistic PM tasks, compares every output blind against a no-skill baseline, and measures three axes for each repo: quality, cost and latency. Quality leads the reading. Cost and latency act as guardrails: they are always published, and they enter the verdict only when a repo exceeds 3× the baseline. Every run is logged, every log is published, and the whole thing reruns with one command.
+The benchmark runs the 10 most-starred product management skill repos on 12 realistic PM tasks, scores every output blind against a strict 10-criterion rubric next to a no-skill baseline, and measures three axes for each repo: quality, cost and latency. Quality leads the reading. Cost and latency act as guardrails: they are always published, and they enter the verdict only when a repo exceeds 3× the baseline. Every run is logged, every log is published, and the whole thing reruns with one command.
 
 Headline format: **"X of 10 repos beat Claude alone."**
 
@@ -66,7 +66,7 @@ Three things can go wrong with a skill repo, and stars hide all three:
 | --- | --- |
 | Pilot completed (2 tasks × 3 repos) with real cost per run known | Week 1 |
 | Full v1 results published | Week 4 |
-| Judge agreement with human labels on 30 pairs | ≥ 80% |
+| Judge agreement with human labels, criterion by criterion, on 20 answers | ≥ 80% |
 | A maintainer of a tested repo responds publicly | ≥ 1 within a month of publication |
 | Launch post impressions vs author's median | ≥ 3× |
 | GitHub stars | 200 at 3 months |
@@ -141,9 +141,9 @@ Twelve tasks covering the common PM job. Each task is one self-contained brief (
 7. Data handling: what customer data reaches the model, what is masked
 8. Progressive rollout: one team or shadow mode before general release
 
-Every task has a rubric of the same shape: 8 criteria, each checkable as present or absent. Rubrics are written before any run and published in `tasks/<id>/rubric.md`.
+Every task has a rubric of the same shape: 10 criteria, each checkable as met or not met. Rubrics are written before any run and published in `tasks/<id>/rubric.md`.
 
-**Strict rubrics.** Each criterion states a precise pass condition (what the answer must contain or decide, the correct value and its tolerance, and where useful the tempting wrong answer that fails it). At least four criteria test what a strong generic answer would miss; at most two are hygiene. Criteria judge substance only, never a template or a named framework. Calibration target: a strong generic answer meets about 3 to 5 of 8, and an excellent one can meet all 8.
+**Strict rubrics.** Each criterion states a precise pass condition (what the answer must contain or decide, the correct value and its tolerance, and where useful the tempting wrong answer that fails it). At least five criteria test what a strong generic answer would miss; at most two are hygiene. One criterion in every rubric checks integrity: no fact, figure or quote that the brief does not support. Criteria judge substance only, never a template or a named framework. Calibration target: a strong generic answer meets about 4 to 6 of 10, and an excellent one can meet all 10, so the scale has room on both sides to separate repos.
 
 Task set rules:
 
@@ -186,35 +186,37 @@ Raw `.jsonl` files are published with the results.
 
 ### 5.4 Grading quality
 
-Two measures per output.
+One measure: a strict rubric score out of 10, compared with Claude alone.
 
-**A. Pairwise win rate against the baseline (headline measure).**
-
-- Run *n* of a repo on a task is paired with run *n* of the baseline on the same task.
-- The judge sees the brief, the rubric and the two outputs labelled A and B, with no indication of which arm produced which. Before judging, every mention of a skill, a plugin or a skill file path is removed from both outputs.
-- Each pair is judged twice with the order swapped. Agreement in both orders gives a win or a loss. Disagreement gives a tie.
-- Win rate = (wins + half of ties) / pairs.
-
-**B. Rubric score (0 to 8).**
+**A. Rubric score (0 to 10).**
 
 - Each output is scored alone against its task rubric: one point per criterion met.
-- Strict grading: a criterion is met only if it is fully and correctly done, and the judge must quote the passage of the answer that proves it; partial, doubtful or unquoted is not met.
-- Reported per repo as the mean score and as the **rubric gain** over Claude alone (run *n* against run *n*, with an interval), plus the criteria Claude alone misses and which repos meet them. This shows *where* an output is better, not only whether it is.
+- The judge sees the brief, the criteria and one output, with no indication of which arm produced it. Before judging, every mention of a skill, a plugin or a skill file path is removed from the output (and the same rules run on the baseline, to measure how much ordinary text they remove).
+- Strict grading: a criterion is met only if it is fully and correctly done, and the judge must quote the passage of the answer that proves it. The harness checks that the quote is in the answer. Partial, doubtful, unquoted or misquoted is not met.
+- A run that failed (the agent's own timeout or turn cap) scores 0 without a judge call.
+
+**B. Rubric gain over Claude alone (the headline).**
+
+- On each task, the repo's mean score minus the baseline's mean score. The gain is the mean over tasks, each task counting once.
+- Runs are independent samples, so a repo's runs are not paired with the baseline's. The interval comes from a two-stage bootstrap: resample tasks, then, within each task, the repo's runs and the baseline's runs separately.
+- Also reported: the criteria Claude alone misses in most runs and which repos meet them. This shows *where* an output is better, not only whether it is.
+
+**Why not a pairwise comparison.** Asking a judge which of two answers is better is more swayed by length, tone and position than checking criteria one at a time: in Tripathi et al. (2025), pairwise verdicts flipped under such distractors in about 35% of cases against about 9% for absolute scores, and in our pilot the judge picked the same slot in both orders on 2 of 6 pairs. Binary, instance-specific checklists agree well with human raters (CheckEval, TICK, HealthBench), and they cost one call per answer instead of two per pair on top of it. The harness keeps a two-order pairwise comparison as an optional diagnostic (`judge.pairwise`, off by default); it never sets the ranking.
 
 **Judge rules.**
 
-- The judge model is from a different model family than the executor, to avoid a model preferring its own style.
-- Calibration before the full run: the author labels 30 pairs by hand. If the judge agrees on fewer than 80%, the rubric or the judge prompt is revised and calibration is repeated. The 30 human labels and the agreement rate are published.
-- The judge prompt is published. Temperature 0.
-- The judge is called through a paid API. Its tokens and actual USD are logged per call in `judge_calls.csv`.
+- The headline judge is named per edition. For the first passes it is a Claude model on the author's account, the same family as the executor: a self-preference risk, stated next to the results. Before publication the same answers are graded again by judges from other vendors (through OpenRouter), each in its own folder, and the results are read side by side.
+- Calibration before the full run: the author labels 20 answers criterion by criterion (200 calls), drawn from every arm, blind. If the judge agrees on fewer than 80% of the calls, the rubric or the judge prompt is revised and calibration is repeated. The human labels, the agreement rate, Cohen's kappa and the direction of the judge's errors (too lenient or too strict) are published.
+- The judge prompt is published. Temperature 0 where the API takes it; `claude -p` has no temperature setting, so each answer is judged once and the reply is cached.
+- Every judge call is logged with its tokens and cost (billed USD for OpenRouter, API-equivalent for the Claude account) in an append-only ledger.
 - Judge cost is never added to a repo's cost (it pays for the measurement, not for the repo). It is added to the cost of the evaluation itself (see 5.9).
 
 ### 5.5 The three axes
 
 | Axis | Metrics reported per repo |
 | --- | --- |
-| **Quality** | Win rate vs baseline with uncertainty interval · mean rubric score · number of tasks won (of 12) |
-| **Cost** | Median input tokens, output tokens and API-equivalent USD per run · token overhead vs baseline (×) · cost per win |
+| **Quality** | Rubric gain vs baseline (points out of 10) with uncertainty interval · mean rubric score · tasks better and worse than the baseline (of 12) |
+| **Cost** | Median input tokens, output tokens and API-equivalent USD per run · token overhead vs baseline (×) |
 | **Latency** | Median and 90th-percentile seconds per run · overhead vs baseline (×) |
 
 Plus two diagnostic metrics:
@@ -226,13 +228,13 @@ Plus two diagnostic metrics:
 
 In a company, output quality is what matters most. A team will wait longer and pay somewhat more for a better PRD. The reading order reflects that.
 
-- **Quality is the primary axis.** The headline, the ranking and the main figure are based on win rate against the baseline.
+- **Quality is the primary axis.** The headline, the ranking and the main figure are based on the rubric gain over the baseline.
 - **Cost and latency are guardrails.** They are measured and published for every repo, but they change the reading only above a threshold fixed before any run:
 
 | Guardrail | Threshold | Consequence when exceeded |
 | --- | --- | --- |
-| Cost | median tokens per run > 3× baseline | Visible flag next to the repo's result, e.g. "wins, at 4× the cost" |
-| Latency | median seconds per run > 3× baseline | Visible flag, e.g. "wins, 3.5× slower" |
+| Cost | median tokens per run > 3× baseline | Visible flag next to the repo's result, e.g. "+1.5 points, at 4× the cost" |
+| Latency | median seconds per run > 3× baseline | Visible flag, e.g. "+1.5 points, 3.5× slower" |
 
 - **Below the thresholds, cost and latency are not discussed in the headline or the verdict.** If no repo exceeds them, the README says so in one sentence ("costs and latencies are comparable; the difference is in quality") and the quality-vs-cost figure moves to the appendix.
 - **The thresholds are part of the protocol.** They are committed before the full run and are not adjusted after seeing results. A change applies to the next edition only.
@@ -240,10 +242,10 @@ In a company, output quality is what matters most. A team will wait longer and p
 
 ### 5.7 Reading the results honestly
 
-- **No ranking on noise.** Uncertainty intervals come from resampling runs. When two repos' intervals overlap, they are reported as tied.
-- **"Beats Claude alone"** means the lower bound of the win-rate interval is above 50%.
+- **No ranking on noise.** Uncertainty intervals come from resampling tasks, then runs. When two repos' intervals overlap, they are reported as tied.
+- **"Beats Claude alone"** means the lower bound of the gain interval is above 0, with at least 3 tasks. With fewer tasks (the pilot) there is no verdict.
 - **No composite score.** The verdict per repo is its quality result, plus a guardrail flag if one applies (5.6). One named pick: best quality. It can be "none" if no repo beats the baseline. Two secondary picks, best quality for the cost and fastest at equal quality, are given only if at least one repo exceeds a guardrail.
-- **Trigger analysis:** win rate is also reported for triggered runs only, to separate "skills are weak" from "skills do not fire".
+- **Trigger analysis:** the gain is also reported for triggered runs only, to separate "skills are weak" from "skills do not fire".
 
 ### 5.8 Fairness protocol
 
@@ -251,7 +253,7 @@ In a company, output quality is what matters most. A team will wait longer and p
 2. Maintainers of the 10 repos are notified with a link when the methodology is published, and again with their own results one week before publication.
 3. Any factual correction (wrong install path, wrong PM subset) leads to a rerun of that arm. Disagreement with the method is linked from the README, not suppressed.
 4. The author's own skills repo is not tested. This is stated in the README.
-5. All raw logs, judge verdicts and human labels are public.
+5. All raw logs, judge scores (with the quotes behind each criterion) and human labels are public.
 
 ---
 
@@ -264,8 +266,8 @@ For each task, across all 11 arms and all runs:
 | Component | Measure | Nature |
 | --- | --- | --- |
 | Executor runs | input tokens, output tokens, API-equivalent USD | Estimate (covered by the subscription) |
-| Pairwise judging | tokens, USD | Actually billed |
-| Rubric scoring | tokens, USD | Actually billed |
+| Rubric scoring | tokens, USD | Billed (OpenRouter) or API-equivalent (Claude account) |
+| Pairwise judging (optional, off by default) | tokens, USD | Same |
 | Reruns (invalid or interrupted runs) | same as above, flagged | Counted, shown separately |
 | **Total per task** | tokens, API-equivalent USD + billed USD | Both figures shown, never merged silently |
 
@@ -277,25 +279,26 @@ Also reported: total for the edition, cost of the calibration step, and cost per
 
 ### 6.1 Phase 1: tables
 
-- `results/<edition>/runs.csv`: one row per run (arm, task, run, skills invoked, tokens in, tokens out, USD, seconds, turns, failed, rubric score).
-- `results/<edition>/pairs.csv`: one row per judged pair (arm, task, run, verdict order 1, verdict order 2, final verdict).
-- `results/<edition>/judge_calls.csv`: one row per judge call (task, arm, type, tokens in, tokens out, USD billed).
+- `results/<edition>/runs.csv`: one row per run (arm, task, run, skills invoked, tokens in, tokens out, USD, seconds, turns, failed).
+- `results/<edition>/judges/<judge>/rubric.csv`: one row per answer (arm, task, run, score out of 10, criteria met, judged or failed run). `criteria.csv`: share of runs meeting each criterion, per arm and task. `task_gains.csv`: score and gain per repo and task.
+- `results/<edition>/judges/<judge>/judge_calls.csv` and `judge_ledger.jsonl`: one row per judge call (task, arm, type, tokens in, tokens out, USD).
 - `results/<edition>/eval_cost.csv`: one row per task (executor tokens and API-equivalent USD, judge tokens and billed USD, reruns, total).
 - `results/<edition>/summary.md`: generated Markdown.
-  - **Table 1, per repo, sorted by win rate:** win rate ± interval · rubric mean · tasks won · median USD · token overhead · median seconds · latency overhead · trigger rate · coverage · beats baseline (yes / no / tie) · guardrail flag (none / cost / latency).
-  - **Table 2, per task:** one row per task, one column per repo, cell = W / T / L across the 3 runs.
+  - **Table 1, per repo, sorted by rubric gain:** score out of 10 · gain ± interval · beats baseline (yes / no / tie) · tasks better and worse · trigger rate · gain when triggered · failed runs · median USD · token overhead · median seconds · latency overhead · coverage · guardrail flag (none / cost / latency).
+  - **Table 2, per task:** one row per repo (and one for Claude alone), one column per task, cell = mean score out of 10 and gain over Claude alone.
   - **Table 3, skills invoked:** per repo and task, the skills called and how often.
   - **Table 4, cost of the evaluation:** per task and total, executor and judge, as defined in 5.9.
+  - **Table 5, the criteria Claude alone misses:** criteria the baseline meets in under half its runs, and the repos that meet them most often.
 - Table 1 is copied into the README by the build script.
 
 ### 6.2 Phase 2: visuals
 
 Generated from the CSVs by `scripts/plots.py`, saved as SVG and PNG, in the author's design system.
 
-1. **Win-rate bars with uncertainty intervals (the signature image).** Sorted, baseline line at 50%. Repos whose interval sits above the line beat Claude alone. A repo that exceeds a guardrail carries its flag on the bar.
-2. **Quality vs cost scatter.** Y = win rate vs baseline, X = median tokens per run, point size = median latency, a vertical line at 3× baseline. Main body if any repo exceeds a guardrail, appendix otherwise.
-3. **Task heatmap:** repos × tasks, cell colour = wins of 3.
-4. **Trigger rate vs win rate**, to show whether firing skills pays off.
+1. **Gain bars with uncertainty intervals (the signature image).** Sorted, Claude alone as the zero line. Repos whose interval sits right of the line beat Claude alone. A repo that exceeds a guardrail carries its flag on the bar.
+2. **Quality vs cost scatter.** Y = rubric gain, X = median tokens per run, point size = median latency, a vertical line at 3× baseline. Main body if any repo exceeds a guardrail, appendix otherwise.
+3. **Task heatmap:** repos × tasks, cell = gain on that task, blue above Claude alone, red below, gray near zero, value written in every cell.
+4. **Trigger rate vs gain**, to show whether firing skills pays off.
 
 ### 6.3 README
 
@@ -306,7 +309,7 @@ Plain-language structure, fixed headings:
 3. **What we tested** (10 repos with commit, the baseline)
 4. **Models used** (Claude executor and third-party judge, exact IDs, date, and how each is paid for)
 5. **The 12 tasks** (one line each, link to the brief)
-6. **How outputs are graded** (blind comparison, rubric, human calibration), with one worked example
+6. **How outputs are graded** (blind strict rubric with quoted evidence, gain over Claude alone, human calibration), with one worked example
 7. **Quality first:** why quality leads, how cost and latency are measured, and the 3× guardrail rule
 8. **What this does not measure**
 9. **Reproduce it** (one command)
@@ -329,24 +332,24 @@ pm-skills-benchmark/
 ├── tasks/
 │   └── T01-prd-from-brief/
 │       ├── brief.md
-│       └── rubric.md          # 8 checkable criteria
+│       └── rubric.md          # 10 checkable criteria
 ├── judge/
-│   ├── pairwise_prompt.md
 │   ├── rubric_prompt.md
-│   └── calibration/           # 30 human-labelled pairs + agreement report
+│   └── pairwise_prompt.md     # optional diagnostic, off by default
 ├── harness/                   # generic: nothing PM- or repo-specific (MIT)
 │   ├── arms.py                # fetch a repo at its pinned commit, apply the PM subset, build its plugin or proxy
 │   ├── suites.py              # tasks → a claude plugin eval suite for one arm
 │   ├── run.py                 # runs arms × tasks × n through claude plugin eval, resumes, reruns usage-limit hits
 │   ├── traces.py              # trace → final answer, skills and sub-agents invoked, tokens, turns, duration
 │   ├── blind.py               # strips skill, plugin and file mentions before judging
-│   ├── judge.py               # pairwise (order swapped) + rubric grading via OpenRouter → pairs.csv, judge_calls.csv
-│   ├── stats.py               # win rates, bootstrap intervals over cases, tie rule
+│   ├── judge.py               # blind rubric grading (Claude account, OpenRouter or Jev), quotes checked → rubric.csv, ledger
+│   ├── calibrate.py           # blind sheet for a person, judge-human agreement per criterion
+│   ├── stats.py               # rubric gain, two-stage bootstrap intervals, tie rule
 │   ├── summarize.py           # CSVs → summary.md + README table, eval_cost.csv, guardrail flags
 │   └── plots.py               # CSVs → visuals
 ├── runs/<edition>/<arm>/<task>/<n>.jsonl      # raw logs, published
 ├── outputs/<edition>/<arm>/<task>/<n>.md      # final answer of each run
-└── results/<edition>/{runs.csv,pairs.csv,judge_calls.csv,eval_cost.csv,summary.md,figures/}
+└── results/<edition>/{runs.csv,summary.md,figures/,judges/<judge>/{rubric.csv,criteria.csv,repos.csv,eval_cost.csv,summary.md,calibration/}}
 ```
 
 The harness is derived from the evaluation scripts of the author's `ai-pm-skills` repo (which is not tested here), made generic. It lives in `harness/` and could become its own repo if other projects use it; until then it stays here.
@@ -361,8 +364,8 @@ Entry point: `make bench EDITION=2026-12` runs setup, runs, parsing, judging, su
 | --- | --- | --- |
 | **0. Protocol** | `contestants.yaml`, 12 briefs, 12 rubrics, judge prompts committed | Methodology public; maintainers notified |
 | **1. Pilot** | 2 tasks (T01, T12) × 3 arms (baseline, #3, #4) × 3 runs = 18 runs | Real cost and time per run known; logs parse; skills detected in logs |
-| **2. Calibration** | 30 pairs labelled by hand, judge agreement measured | ≥ 80% agreement, or rubric revised and re-measured |
-| **3. Full run** | 396 runs + grading | `runs.csv`, `pairs.csv`, `summary.md` generated; invalid runs rerun |
+| **2. Calibration** | 20 answers labelled by hand, criterion by criterion; judge agreement measured | ≥ 80% agreement, or rubric revised and re-measured |
+| **3. Full run** | 396 runs + grading | `runs.csv`, `rubric.csv`, `summary.md` generated; invalid runs rerun |
 | **4. Tables** | README with Table 1 to 3 and methodology | Results sent to maintainers; one-week reply window |
 | **5. Visuals and launch** | Four figures, LinkedIn post, article | Published with raw logs |
 | **6. Rerun** | New edition on each major model release or quarterly | New `results/<edition>/`, past editions kept |
@@ -370,7 +373,7 @@ Entry point: `make bench EDITION=2026-12` runs setup, runs, parsing, judging, su
 Budget: unknown until the pilot. Two separate constraints:
 
 - **Subscription usage (executor):** the pilot shows how many runs fit in one usage window. That number × 396 gives the calendar duration of the full run.
-- **Billed spend (judge):** about 720 pairwise calls + 396 rubric calls, plus calibration. The pilot gives the real price per call.
+- **Judge spend:** about 396 rubric calls per judge (one per answer), plus calibration. The pilot gives the real price per call.
 
 If either is too high, reduce to 2 runs per task before reducing tasks or repos.
 
@@ -381,8 +384,8 @@ If either is too high, reduce to 2 runs per task before reducing tasks or repos.
 | Risk | Mitigation |
 | --- | --- |
 | Perceived conflict of interest (author has his own PM skills repo) | Own repo excluded; disclosure in README; protocol published before runs |
-| Judge bias or unreliability | Different model family; order swap; human calibration ≥ 80%; all verdicts public |
-| Results are noise | 3 runs; uncertainty intervals; tie rule; no ranking inside overlapping intervals |
+| Judge bias or unreliability | Strict criteria with checked quotes; blind answers; judges from several vendors read side by side; human calibration ≥ 80% per criterion; all scores public |
+| Results are noise | 3 runs; intervals over tasks and runs; no verdict under 3 tasks; no ranking inside overlapping intervals |
 | A repo is installed wrongly | `system/init` check per run; install per repo's README; maintainer review window |
 | The proxy plugin changes behaviour | Manifest only, content byte-identical; pilot compares bare install vs proxy on triggering; manifests published |
 | A repo built on slash commands is disadvantaged | Stated in the limits and in the coverage column; the question is what the agent does on its own |
@@ -411,3 +414,4 @@ If either is too high, reduce to 2 runs per task before reducing tasks or repos.
 | Repo description | Current text mentions "per-skill evaluations and an overall rating" | Update to match this PRD: task-based, three axes, no overall rating | Step 0 |
 | Harness | Own `claude -p` runner · `claude plugin eval` · `evalblink` | `claude plugin eval` + harness derived from `ai-pm-skills` (agreed 2026-11-24) | Decided |
 | Unit tested | Bare skills · plugins · both | Repo as distributed; proxy plugin for bare-skills repos; optional skills-only arm in appendix (agreed 2026-11-24) | Decided |
+| Quality measure | Pairwise win rate · rubric score · both | Strict 10-criterion rubric only, as gain over Claude alone; pairwise kept as an off-by-default diagnostic (agreed 2026-11-24) | Decided |

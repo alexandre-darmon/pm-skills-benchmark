@@ -12,7 +12,7 @@ No results yet.
 
 ## 2. The question we ask
 
-Popular PM skill repos collect tens of thousands of GitHub stars. Stars measure attention, not effect. This benchmark gives the same 12 realistic PM tasks to Claude with each repo installed, and to Claude with nothing installed, then compares the answers blind.
+Popular PM skill repos collect tens of thousands of GitHub stars. Stars measure attention, not effect. This benchmark gives the same 12 realistic PM tasks to Claude with each repo installed, and to Claude with nothing installed, then scores every answer blind against strict criteria.
 
 ## 3. What we tested
 
@@ -28,9 +28,12 @@ One realistic brief per task in [`tasks/`](tasks/). No brief names a skill, a fr
 
 ## 6. How outputs are graded
 
-- **Blind comparison (headline):** a judge from another vendor sees the brief, the criteria and two answers, A and B, without knowing which had a skill. Each pair is judged twice with the order swapped; the repo wins only if both orders agree.
-- **Rubric score (0 to 8):** each answer alone against the task's 8 criteria, written before any run.
-- **Human calibration:** the author labels 30 pairs by hand; the judge must agree on at least 80%.
+- **Strict rubric, scored out of 10:** each answer is judged alone, blind, against the task's 10 criteria, written before any run. A criterion counts only if the judge quotes the passage that proves it, and the harness checks the quote is really in the answer. Doubtful or partial is not met. One criterion in every rubric checks that nothing is invented.
+- **Gain over Claude alone (headline):** on each task, the repo's mean score minus the baseline's, averaged over the 12 tasks, with an interval over tasks and runs. A repo "beats Claude alone" only when the whole interval is above zero; repos whose intervals overlap share a rank.
+- **Several judges:** a Claude judge first, then judges from other vendors on the same answers, each in its own folder, read side by side.
+- **Human calibration:** the author labels 20 answers criterion by criterion, blind; the judge must agree on at least 80% of the calls.
+
+Why no head-to-head "which answer is better" judging: it is more swayed by length, tone and position than checking criteria one by one, and costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
 
 ## 7. Quality first
 
