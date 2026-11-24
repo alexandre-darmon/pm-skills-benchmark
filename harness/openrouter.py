@@ -14,7 +14,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-API = "https://openrouter.ai/api/v1/chat/completions"
+API = "https://openrouter.ai/api"
+CHAT = "/v1/chat/completions"
+DECISIONS = "/alpha/decisions"  # TypeSafe's Jev decision model
 KEY_ENV = "OPENROUTER_API_KEY"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504, 524, 529}
@@ -50,11 +52,11 @@ def api_key(path: Path | None = None) -> str:
     return key
 
 
-def post(body: dict, tries: int = 4, opener=urllib.request.urlopen, sleep=time.sleep) -> dict:
+def post(body: dict, tries: int = 4, opener=urllib.request.urlopen, sleep=time.sleep, path: str = CHAT) -> dict:
     data = json.dumps(body).encode()
     for attempt in range(tries):
         req = urllib.request.Request(
-            API,
+            API + path,
             data=data,
             method="POST",
             headers={

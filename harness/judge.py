@@ -25,7 +25,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import blind, claude_judge, openrouter, run, stats, suites
+from . import blind, claude_judge, jev, openrouter, run, stats, suites
 from .data import BASELINE, ROOT, Task, outputs_root, runs_root
 from .tables import write_csv
 
@@ -46,6 +46,13 @@ def default_call(model: str, system: str, max_tokens: int, pinned: dict | None =
         claude_judge.check_model(model)
         return lambda prompt: claude_judge.chat(system, prompt, model, pinned=pinned)
     openrouter.check_model(model)
+    if jev.is_decision(model):
+
+        def decide(job):
+            return jev.call(job, model)
+
+        decide.takes_job = True  # structured state, not a rendered prompt
+        return decide
     return lambda prompt: openrouter.chat(system, prompt, model, max_tokens)
 
 
@@ -197,6 +204,7 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
                         "prompt": rubric_t.format(
                             brief=task.prompt.strip(), rubric=rubric, answer=text, n=len(task.rubric)
                         ),
+                        "item": {"brief": task.prompt.strip(), "criteria": task.rubric, "answer": text},
                         "n_criteria": len(task.rubric),
                     }
                 )
@@ -243,6 +251,7 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
                             "run": n,
                             "baseline_run": bn,
                             "prompt": pair_t.format(brief=task.prompt.strip(), rubric=rubric, answer_a=x, answer_b=y),
+                            "item": {"brief": task.prompt.strip(), "rubric": rubric, "answer_a": x, "answer_b": y},
                         }
                     )
     for j in out:
@@ -296,13 +305,14 @@ def run_jobs(
             except (OSError, ValueError, KeyError, TypeError):
                 path.unlink(missing_ok=True)
         try:
-            got = call(job["prompt"])
+            got = call(job) if getattr(call, "takes_job", False) else call(job["prompt"])
             reply = {
                 "text": got["text"],
                 "cost_usd": got.get("cost_usd"),
                 "input_tokens": got.get("input_tokens"),
                 "output_tokens": got.get("output_tokens"),
                 "served_model": got.get("served_model"),
+                "long_context": got.get("long_context"),
                 "error": None,
             }
             try:

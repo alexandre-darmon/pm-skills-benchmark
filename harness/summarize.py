@@ -21,7 +21,7 @@ import json
 import re
 from pathlib import Path
 
-from . import plots, stats, traces
+from . import jev, plots, stats, traces
 from .data import BASELINE, ROOT, Contestant, Task, runs_root
 from .judge import judge_folder, kept, provider
 from .tables import read_csv, write_csv
@@ -300,6 +300,12 @@ def markdown(
         ]
     if len(versions) > 1:
         lines += ["", "⚠ Runs come from several Claude Code versions; only same-version pairs were judged."]
+    if jev.is_decision(judge_model):
+        lines += [
+            "",
+            "Judge is a decision model: it returns a weighted preference level, not text, so its verdicts cannot be"
+            " audited answer by answer.",
+        ]
     if on_claude:
         lines += [
             "",

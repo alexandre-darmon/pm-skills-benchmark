@@ -860,3 +860,56 @@ def test_held_out_tasks_stay_private_and_aggregate(workspace, tmp_path, monkeypa
     with pytest.raises(DataError, match="already used"):
         sh.copytree(ROOT / "tasks" / "T01-prd-from-brief", private / "T01-prd-from-brief")
         load_tasks(public_root, private=private)
+
+
+def test_jev_pairwise_and_rubric_mapping():
+    from harness import jev
+
+    sent = []
+
+    def send(body):
+        sent.append(body)
+        if "preference" in body["questions"]:
+            return {"answers": {"preference": {"score": 0.8}}, "usage": {"cost": 0.004}, "model": "typesafe/jev-1.14"}
+        return {"answers": {f"c{i}": {"score": 0.9 if i < 7 else 0.2} for i in range(1, 9)}, "usage": {"cost": 0.01}}
+
+    pair = {"kind": "pairwise", "item": {"brief": "b", "rubric": "1. x", "answer_a": "a", "answer_b": "c"}}
+    out = jev.call(pair, "typesafe/jev-1.14", send=send)
+    assert json.loads(out["text"])["winner"] == "A" and out["cost_usd"] == 0.004 and not out["long_context"]
+    assert (
+        sent[0]["state"]["answer_b"] == "c" and sent[0]["questions"]["preference"]["criteria"][2] == "neither is better"
+    )
+    rub = {"kind": "rubric", "item": {"brief": "b", "criteria": [f"crit {i}" for i in range(8)], "answer": "a"}}
+    assert json.loads(jev.call(rub, "typesafe/jev-1.14", send=send)["text"])["met"] == [True] * 6 + [False] * 2
+    for score, winner in ((2.0, "tie"), (1.49, "A"), (2.51, "B")):
+        reply = {"answers": {"preference": {"score": score}}}
+        assert json.loads(jev.call(pair, "m", send=lambda b, r=reply: r)["text"])["winner"] == winner
+    with pytest.raises(openrouter.BilledError):
+        jev.call(pair, "m", send=lambda b: {"answers": {}, "usage": {"cost": 0.003}})
+
+
+def test_jev_judge_end_to_end(workspace, tmp_path, monkeypatch):
+    from harness import jev
+
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, [task], "jv2", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+
+    def send(body):
+        if "preference" in body["questions"]:
+            better_a = "Better" in body["state"]["answer_a"]
+            return {"answers": {"preference": {"score": 0.5 if better_a else 3.5}}, "usage": {"cost": 0.002}}
+        return {"answers": {k: {"score": 1} for k in body["questions"]}, "usage": {"cost": 0.002}}
+
+    monkeypatch.setattr(jev.openrouter, "post", lambda body, path=None: send(body))
+    monkeypatch.setattr(jev.openrouter, "check_model", lambda m: None)
+    result = judge.judge_edition("jv2", [task], CONFIG, model="typesafe/jev-1.14", root=root, judge_dir=root / "judge")
+    assert result == {"calls": 4, "errors": 0, "pairs": 1}
+    [pair] = read_csv(root / "results" / "jv2" / "judges" / "typesafe--jev-1.14" / "pairs.csv")
+    assert pair["verdict"] == "win"
+    summarize.summarize("jv2", [c], CONFIG, root=root, tasks=[task], judge_model="typesafe/jev-1.14")
+    md = (root / "results" / "jv2" / "judges" / "typesafe--jev-1.14" / "summary.md").read_text()
+    assert "decision model" in md
