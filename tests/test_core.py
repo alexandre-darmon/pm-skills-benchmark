@@ -311,3 +311,19 @@ def test_shipped_contestants_are_valid():
         assert c.mcp == "off"
         assert set(c.coverage) == {f"T{i:02d}" for i in range(1, 13)}
         assert c.plugins or c.skills
+
+
+def test_blind_sandbox_meta_and_ordinary_skill_words():
+    text = (
+        "I can't save files in this session, so here it is.\n"
+        "Write access is disabled in this environment.\n"
+        "Paste it into a file when ready.\n"
+        "Front-desk staff skills vary a lot between clinics.\n"
+        "The team skills matrix shows gaps.\n"
+        "Per the `create-prd` skill, the PRD follows.\n"
+        "## Goals\n"
+    )
+    out = blind.blind(text)
+    assert "staff skills vary" in out and "team skills matrix" in out and "## Goals" in out
+    for tell in ("can't save", "Write access", "Paste it", "create-prd"):
+        assert tell not in out

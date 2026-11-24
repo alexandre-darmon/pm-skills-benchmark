@@ -10,13 +10,21 @@ from __future__ import annotations
 import re
 
 TELLS = [
-    r"\bskills?\b",
-    r"\bplugins?\b",
+    # A skill or plugin named as such: "the create-prd skill", "this skill", "skill file".
+    # (the middle word, when there is one, must look like an identifier: "create-prd", `x`, a:b)
+    r"\b(?:the|this|that|a|my|your|loaded|using|via|per)\s+(?:`?[\w]+[-:][\w:-]*`?\s+|`[^`]+`\s+)?(?:skill|plugin)s?\b",
+    r"\b(?:skill|plugin)s?\s+(?:file|tool|loaded|instructions?|template|guidance|says|recommends|suggests)\b",
     r"\bSKILL\.md\b",
-    r"\b(?:Write|Bash|Edit) tool\b",
+    r"\bplugin\.json\b",
+    r"\b(?:Skill|Write|Bash|Edit|Task) tool\b",
     r"\b(?:references|templates|skills|agents|commands)/[\w./-]+",
     r"\bsub-?agents?\b",
     r"(?<![\w/])/[a-z][a-z0-9-]{2,}\b(?=\s|$|[.,;:)])",  # a slash command such as /create-prd
+    # The sandbox showing through: the agent could not save a file and says so.
+    r"\b(?:can(?:no|')t|could(?:n't| not)|unable to|not able to)\s+(?:save|write|create|attach)\b",
+    r"\b(?:file|write) (?:access|permission)s?\b",
+    r"\bdisabled in this (?:session|environment)\b",
+    r"\bpaste (?:it|this) into (?:a|your) file\b",
 ]
 
 

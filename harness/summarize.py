@@ -143,7 +143,11 @@ def repo_table(
 
 
 def eval_cost(runs: list[dict], calls: list[dict]) -> list[dict]:
-    """Table 4: per task, executor (API-equivalent estimate) and judge (billed), never merged."""
+    """Table 4: per task, executor (API-equivalent estimate) and judge (billed), never merged.
+
+    ``calls`` are the judge calls actually made (the judge's ledger, every pass and retry), so
+    a call paid for and then retried still counts once for each time it was paid.
+    """
     tasks = sorted({r["task"] for r in runs} | {c["task"] for c in calls})
     rows = []
     for t in [*tasks, "TOTAL"]:
@@ -301,7 +305,12 @@ def summarize(
     runs = read_csv(out / "runs.csv")
     pairs = read_csv(jdir / "pairs.csv")
     rubric = read_csv(jdir / "rubric.csv")
-    calls = read_csv(jdir / "judge_calls.csv")
+    ledger = jdir / "judge_ledger.jsonl"
+    calls = (
+        [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+        if ledger.is_file()
+        else read_csv(jdir / "judge_calls.csv")
+    )
     table1 = repo_table(runs, pairs, rubric, contestants, config)
     cost = eval_cost(runs, calls)
     write_csv(jdir / "eval_cost.csv", cost)

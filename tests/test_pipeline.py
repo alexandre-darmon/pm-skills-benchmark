@@ -197,6 +197,18 @@ def test_judge_failures_are_counted_not_cached(workspace, tmp_path, monkeypatch)
 
     result = judge.judge_edition("t2", tasks, CONFIG, root=root, call=broken, judge_dir=root / "judge")
     assert result["errors"] == 4
+    ledger = (root / "results" / "t2" / "judges" / "vendor--judge-1" / "judge_ledger.jsonl").read_text().splitlines()
+    assert len(ledger) == 4 and sum(json.loads(x)["cost_usd"] for x in ledger) == pytest.approx(0.008)
+    # A reply that parses as JSON but holds no usable verdict is not cached either.
+    judge.judge_edition(
+        "t2",
+        tasks,
+        CONFIG,
+        root=root,
+        call=lambda p: {"text": '{"winner": "maybe", "met": 3}'},
+        judge_dir=root / "judge",
+    )
+    assert list((root / "results" / "t2" / "judges" / "vendor--judge-1" / "cache").iterdir()) == []
     jdir = root / "results" / "t2" / "judges" / "vendor--judge-1"
     pairs = read_csv(jdir / "pairs.csv")
     assert pairs[0]["verdict"] == ""

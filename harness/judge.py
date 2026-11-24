@@ -20,6 +20,7 @@ import hashlib
 import json
 import re
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -222,9 +223,31 @@ def cache_key(model: str, system: str, prompt: str) -> str:
     return hashlib.sha256(json.dumps([model, system, prompt]).encode()).hexdigest()
 
 
-def run_jobs(todo: list[dict], model: str, system: str, cache_dir: Path, *, workers: int = 4, call) -> list[dict]:
-    """Call the judge for every job (cached replies are reused); returns jobs with their reply."""
+def usable(job: dict, text: str):
+    """The verdict in a reply for this job (a winner or the criteria met); raises if unusable."""
+    data = parse_json(text)
+    return winner(data) if job["kind"] == "pairwise" else met(data, job["n_criteria"])
+
+
+def run_jobs(
+    todo: list[dict], model: str, system: str, cache_dir: Path, *, workers: int = 4, call, ledger: Path | None = None
+) -> list[dict]:
+    """Call the judge for every job; returns jobs with their reply.
+
+    Only a reply with a usable verdict is cached, so a rerun retries the others. Every call that
+    was made, usable or not, is appended to ``ledger`` (judge_ledger.jsonl): the evaluation's
+    real spend, which reruns never overwrite.
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
+    lock = threading.Lock()
+
+    def record(job, reply):
+        if ledger is None:
+            return
+        row = {k: job.get(k) for k in ("kind", "order", "arm", "task", "run")}
+        row.update({k: reply.get(k) for k in ("cost_usd", "input_tokens", "output_tokens", "error")})
+        with lock, open(ledger, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
 
     def one(job):
         if "decided" in job:  # a failed run: no judge call
@@ -235,24 +258,25 @@ def run_jobs(todo: list[dict], model: str, system: str, cache_dir: Path, *, work
             reply = json.loads(path.read_text())
             return {**job, **reply, "cached": True}
         try:
-            reply = call(job["prompt"])
+            got = call(job["prompt"])
             reply = {
-                "text": reply["text"],
-                "cost_usd": reply.get("cost_usd"),
-                "input_tokens": reply.get("input_tokens"),
-                "output_tokens": reply.get("output_tokens"),
-                "served_model": reply.get("served_model"),
+                "text": got["text"],
+                "cost_usd": got.get("cost_usd"),
+                "input_tokens": got.get("input_tokens"),
+                "output_tokens": got.get("output_tokens"),
+                "served_model": got.get("served_model"),
                 "error": None,
             }
-            try:  # only a usable reply is cached, so a rerun retries the others
-                parse_json(reply["text"])
+            try:
+                usable(job, reply["text"])
                 path.write_text(json.dumps(reply) + "\n")
-            except (ValueError, json.JSONDecodeError):
-                pass
+            except (ValueError, json.JSONDecodeError) as e:
+                reply["error"] = f"unusable reply: {e}"
         except openrouter.BilledError as e:
             reply = {"text": "", "cost_usd": e.cost_usd, "error": str(e)}
-        except RuntimeError as e:
-            reply = {"text": "", "cost_usd": None, "error": str(e)}
+        except Exception as e:
+            reply = {"text": "", "cost_usd": None, "error": f"{type(e).__name__}: {e}"[:300]}
+        record(job, reply)
         return {**job, **reply, "cached": False}
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
@@ -272,8 +296,7 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
             value = j["decided"]
         elif not error:
             try:
-                data = parse_json(j["text"])
-                value = winner(data) if j["kind"] == "pairwise" else met(data, j["n_criteria"])
+                value = usable(j, j["text"])
             except (ValueError, json.JSONDecodeError) as e:
                 error = f"unusable reply: {e}"
         calls.append(
@@ -350,7 +373,16 @@ def judge_edition(
     if dry_run:
         return {"calls": len(todo_calls), "cached": cached}
     call = call or default_call(model, system, jcfg.get("max_tokens", 4000))
-    done = run_jobs(todo, model, system, out / "cache", workers=jcfg.get("concurrency", 4), call=call)
+    out.mkdir(parents=True, exist_ok=True)
+    done = run_jobs(
+        todo,
+        model,
+        system,
+        out / "cache",
+        workers=jcfg.get("concurrency", 4),
+        call=call,
+        ledger=out / "judge_ledger.jsonl",
+    )
     pairs, rubric_rows, calls = read_replies(done)
     write_csv(out / "pairs.csv", pairs)
     write_csv(out / "rubric.csv", rubric_rows)
