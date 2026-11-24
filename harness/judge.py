@@ -87,9 +87,14 @@ def winner(data: dict) -> str:
 
 
 def met(data: dict, n: int) -> list[bool]:
+    """The criteria met. With an ``evidence`` list (the strict rubric prompt), a criterion marked
+    met without a quote counts as not met: no evidence, no point."""
     values = data.get("met")
     if not isinstance(values, list) or len(values) != n or not all(isinstance(v, bool) for v in values):
         raise ValueError(f"'met' must be a list of {n} true/false values")
+    evidence = data.get("evidence")
+    if isinstance(evidence, list) and len(evidence) == n:
+        values = [v and isinstance(e, str) and bool(e.strip()) for v, e in zip(values, evidence, strict=True)]
     return values
 
 

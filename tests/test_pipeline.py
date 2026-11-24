@@ -169,7 +169,8 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert "†" in (root / "results" / "test" / "summary.md").read_text()  # 2 tasks: the interval covers runs only
     md = (root / "results" / "test" / "summary.md").read_text()
     assert "**0 of 1 repos beat Claude alone.**" in md
-    assert "| `acme/pm` | 100% [100, 100]† | n/a (pilot) | 6.0 | 2/2 | 100% | 100% |" in md
+    assert "| `acme/pm` | 100% [100, 100]† | n/a (pilot) | 6.0 | +2.0 [+2.0, +2.0] | 2/2 | 100% | 100% |" in md
+    assert "## Table 5: the criteria Claude alone misses" in md  # the baseline met criteria 5-8 in no run
     assert "1.5×" in md  # 30 s against 20 s
     assert "| plug:write-prd ×2 |" in md.replace("| `acme` | T01 | 2/2 ", "| ")
     assert "Judge USD (billed)" in md
@@ -1036,3 +1037,18 @@ def test_proxy_check_compares_bare_and_proxy(git_repo, tmp_path):
             out=tmp_path / "x",
             call=call,
         )
+
+
+def test_rubric_gain_and_hard_criteria():
+    rubric = [
+        {"arm": "baseline", "task": "T01", "run": "1", "score": "4", "criteria": "11110000"},
+        {"arm": "baseline", "task": "T01", "run": "2", "score": "5", "criteria": "11111000"},
+        {"arm": "acme", "task": "T01", "run": "1", "score": "7", "criteria": "11111110"},
+        {"arm": "acme", "task": "T01", "run": "2", "score": "6", "criteria": "11111100"},
+    ]
+    g = summarize.rubric_gain("acme", rubric, draws=500)
+    assert g["rubric_gain"] == 2.0 and g["rubric_gain_low"] is not None
+    crit = summarize.criteria_rates(rubric)
+    hard = summarize._hard_criteria(crit, [{"arm": "acme", "repo": "acme/pm"}], held=set())
+    assert [(h["criterion"], h["baseline"]) for h in hard] == [(5, 0.5), (6, 0.0), (7, 0.0), (8, 0.0)][1:]
+    assert hard[0]["best"] == [("acme/pm", 1.0)] and hard[-1]["best"] == []

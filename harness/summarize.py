@@ -104,8 +104,73 @@ def _fmt(x, pattern):
     return "—" if x is None else pattern.format(x)
 
 
+def _hard_criteria(criteria: list[dict], table1: list[dict], held: set[str]) -> list[dict]:
+    """Criteria of public tasks the baseline met in under half its runs, with the top 3 repos."""
+    repo_of = {r["arm"]: r["repo"] for r in table1}
+    base = {(c["task"], c["criterion"]): c["rate"] for c in criteria if c["arm"] == BASELINE}
+    out = []
+    for (task, crit), rate in sorted(base.items()):
+        if rate >= 0.5 or task in held:
+            continue
+        others = sorted(
+            ((repo_of.get(c["arm"], c["arm"]), c["rate"]) for c in criteria
+             if c["arm"] != BASELINE and c["task"] == task and c["criterion"] == crit and c["rate"] > rate),
+            key=lambda x: -x[1],
+        )  # fmt: skip
+        out.append({"task": task, "criterion": crit, "baseline": rate, "best": others[:3]})
+    return out
+
+
+def _gain(r) -> str:
+    """Rubric gain in points, signed, with its interval."""
+    g = r.get("rubric_gain")
+    if g is None:
+        return "—"
+    lo, hi = r.get("rubric_gain_low"), r.get("rubric_gain_high")
+    ci = "" if lo is None else f" [{lo:+.1f}, {hi:+.1f}]"
+    return f"{g:+.1f}{ci}"
+
+
 def _x(x):
     return "—" if x is None else f"{x:.1f}×"
+
+
+def rubric_gain(arm: str, rubric: list[dict], draws: int = 10_000, level: float = 0.95) -> dict:
+    """Rubric score of a repo minus the baseline's, run n against run n on each task (as in the
+    pairwise judging), with a two-stage bootstrap interval over tasks then runs."""
+
+    def scores(a):
+        out: dict = {}
+        for r in sorted(rubric, key=lambda r: (r["task"], int(r["run"]))):
+            if r["arm"] == a and r.get("score") not in (None, ""):
+                out.setdefault(r["task"], []).append(float(r["score"]))
+        return out
+
+    mine, base = scores(arm), scores(BASELINE)
+    diffs = {t: [a - b for a, b in zip(v, base.get(t, []), strict=False)] for t, v in mine.items()}
+    diffs = {t: d for t, d in diffs.items() if d}
+    n = sum(len(d) for d in diffs.values())
+    if not n:
+        return {"rubric_gain": None, "rubric_gain_low": None, "rubric_gain_high": None}
+    lo, hi = stats.two_stage_ci(list(diffs.values()), draws=draws, level=level) if n >= 2 else (None, None)
+    return {"rubric_gain": sum(sum(d) for d in diffs.values()) / n, "rubric_gain_low": lo, "rubric_gain_high": hi}
+
+
+def criteria_rates(rubric: list[dict]) -> list[dict]:
+    """Share of runs meeting each criterion, per arm and task (criteria.csv)."""
+    out: dict = {}
+    for r in rubric:
+        bits = r.get("criteria") or ""
+        if not bits:
+            continue
+        for i, b in enumerate(bits, start=1):
+            key = (r["arm"], r["task"], i)
+            met, n = out.get(key, (0, 0))
+            out[key] = (met + (b == "1"), n + 1)
+    return [
+        {"arm": a, "task": t, "criterion": i, "met": m, "runs": n, "rate": m / n}
+        for (a, t, i), (m, n) in sorted(out.items())
+    ]
 
 
 def repo_table(
@@ -155,6 +220,7 @@ def repo_table(
                 **wr,
                 "win_rate_triggered": wr_trig,
                 "rubric_mean": sum(scores) / len(scores) if scores else None,
+                **rubric_gain(arm, rubric, draws=draws, level=level),
                 "runs": len(mine),
                 "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
                 "median_usd": stats.median(usd),
@@ -269,6 +335,7 @@ def markdown(
     judge_model: str,
     held: set[str] | None = None,
     split: list[dict] | None = None,
+    criteria: list[dict] | None = None,
 ) -> str:
     """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1)."""
     held = held or set()
@@ -316,10 +383,11 @@ def markdown(
         "",
         "## Table 1: per repo",
         "",
-        "| Rank | Repo | Win rate [interval] | Beats Claude alone | Rubric (0-8) | Tasks won | Trigger rate "
+        "| Rank | Repo | Win rate [interval] | Beats Claude alone | Rubric (0-8) | Rubric gain [interval] "
+        "| Tasks won | Trigger rate "
         "| Win rate when triggered | Failed runs | Median USD (API-equiv.) | Cost per win | Fresh tokens × "
         "| Median s | p90 s | Latency × | Coverage | Flag |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in table1:
         ci = "" if r["ci_low"] is None else f" [{r['ci_low'] * 100:.0f}, {r['ci_high'] * 100:.0f}]"
@@ -328,7 +396,7 @@ def markdown(
         rank = f"{r['rank']}{'=' if r['tied'] else ''}"
         lines.append(
             f"| {rank} | `{r['repo']}` | {_pct(r['win_rate'])}{ci} | {r['beats_baseline']} | "
-            f"{_fmt(r['rubric_mean'], '{:.1f}')} | {r['tasks_won']}/{r['tasks_scored']} | "
+            f"{_fmt(r['rubric_mean'], '{:.1f}')} | {_gain(r)} | {r['tasks_won']}/{r['tasks_scored']} | "
             f"{_pct(r['trigger_rate'])} | {_pct(r['win_rate_triggered'])} | {r['failed_runs']}/{r['runs']} | "
             f"{_fmt(r['median_usd'], '${:.3f}')} | {_fmt(r['cost_per_win'], '${:.2f}')} | {_x(r['token_overhead'])} | "
             f"{_fmt(r['median_seconds'], '{:.0f}')} | {_fmt(r['p90_seconds'], '{:.0f}')} | "
@@ -382,6 +450,21 @@ def markdown(
             v = [p["verdict"] for p in pairs if p["arm"] == r["arm"] and alias(p["task"]) == t]
             cells.append(f"{v.count('win')}/{v.count('tie')}/{v.count('loss')}" if v else "—")
         lines.append(f"| `{r['repo']}` | " + " | ".join(cells) + " |")
+    hard = _hard_criteria(criteria or [], table1, held)
+    if hard:
+        lines += [
+            "",
+            "## Table 5: the criteria Claude alone misses",
+            "",
+            "Criteria the baseline met in fewer than half of its runs, and the repos that met them most often. "
+            "The criteria are in tasks/<id>/rubric.md.",
+            "",
+            "| Task | Criterion | Claude alone | Best repos |",
+            "| --- | --- | --- | --- |",
+        ]
+        for h in hard:
+            best = ", ".join(f"`{repo}` {rate:.0%}" for repo, rate in h["best"]) or "none higher"
+            lines.append(f"| {h['task']} | {h['criterion']} | {h['baseline']:.0%} | {best} |")
     lines += [
         "",
         "## Table 3: skills invoked",
@@ -478,6 +561,8 @@ def summarize(
     write_csv(jdir / "eval_cost.csv", cost)
     repo_rows = [{**r, "flags": ";".join(r["flags"])} for r in table1]
     write_csv(jdir / "repos.csv", repo_rows)
+    crit = criteria_rates(rubric)
+    write_csv(jdir / "criteria.csv", [c for c in crit if c["task"] not in held])
     plots.write_all(
         jdir / "figures", repo_rows, pairs, held=held, guardrail=config.get("guardrails", {}).get("cost_multiplier", 3)
     )
@@ -491,6 +576,7 @@ def summarize(
         judge_model=judge_model,
         held=held,
         split=split,
+        criteria=crit,
     )
     bias = stats.position_bias(pairs)
     (jdir / "position_bias.json").write_text(json.dumps(bias, indent=2) + "\n")

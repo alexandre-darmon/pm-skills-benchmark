@@ -477,3 +477,12 @@ def test_figures_are_well_formed_svg(tmp_path):
     heat = (tmp_path / "3-task-heatmap.svg").read_text()
     assert "held-out" in heat and "T04" not in heat
     assert "⚑ cost" in (tmp_path / "1-win-rate.svg").read_text()
+
+
+def test_rubric_point_needs_evidence():
+    from harness import judge
+
+    data = {"met": [True, True, False], "evidence": ["quote", "  ", ""]}
+    assert judge.met(data, 3) == [True, False, False]
+    assert judge.met({"met": [True, False, True]}, 3) == [True, False, True]  # older replies without evidence
+    assert "No quote, not met." in (judge.JUDGE_DIR / "rubric_prompt.md").read_text()
