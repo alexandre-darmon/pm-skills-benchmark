@@ -43,11 +43,21 @@ Real team usage, other agents, other models, other languages. Slash commands (`/
 ## 9. Reproduce it
 
 ```bash
-pip install -r requirements.txt
-make test        # offline checks
-make pilot       # 2 tasks × 3 arms × 3 runs (needs Claude Code ≥ 2.1.269 and OPENROUTER_API_KEY for the judge)
-make bench       # the full edition
+pip install -r requirements-dev.txt
+make ci          # offline: lint, tests, protocol data
+make pilot       # 2 tasks × 3 arms × 3 runs (Claude Code ≥ 2.1.269, signed in)
+make bench       # the full edition: runs, judging, summary, figures
 ```
+
+Other judges grade the same answers into their own folder:
+
+```bash
+python -m harness judge --model openai/gpt-6.1-sol     # OpenRouter (OPENROUTER_API_KEY), billed
+python -m harness judge --model typesafe/jev-1.14      # TypeSafe's Jev decision model, via OpenRouter
+python -m harness summarize --model openai/gpt-6.1-sol
+```
+
+Diagnostics: `python -m harness run --skills-only` (each repo's skills without hooks, agents or commands), `python -m harness proxy-check --arm <id> --task T01` (does the generated proxy plugin change triggering?), `python -m harness calibrate sample` then `score` (judge vs human labels), `python -m harness run --baseline-from <edition>` (reuse matching baseline runs).
 
 Every task is also a valid `claude plugin eval` case, so a maintainer can rerun one with the official command.
 
