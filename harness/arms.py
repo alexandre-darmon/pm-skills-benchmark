@@ -20,7 +20,9 @@ from pathlib import Path
 from .data import BASELINE, Contestant
 
 HOST_NAME = "bench-host"
-IGNORE = shutil.ignore_patterns(".git", "evals")  # a plugin's own eval cases must not travel with it
+# Left out of every copy: git metadata, and a repo's own eval cases, whose fixtures can hold model
+# answers that a skill could read. Everything else is copied byte for byte.
+IGNORE = shutil.ignore_patterns(".git", "evals")
 
 
 def git(*args: str, cwd: Path | None = None) -> str:
@@ -65,7 +67,9 @@ def _write_manifest(plugin_dir: Path, name: str, description: str) -> None:
 
 
 def _slug(path: str) -> str:
-    return path.strip("/").replace("/", "--") or "root"
+    """A folder name for a plugin path: ``a/b`` -> ``a--b``, the repo root (``.``) -> ``root``."""
+    parts = [p for p in Path(path).parts if p not in (".", "/")]
+    return "--".join(parts) or "root"
 
 
 def file_hashes(root: Path) -> dict[str, str]:
@@ -101,7 +105,9 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
             src = repo_dir / rel
             if not (src / "SKILL.md").is_file():
                 raise FileNotFoundError(f"{c.id}: {rel}/SKILL.md not found at {c.commit[:12]}")
-            shutil.copytree(src, proxy / "skills" / Path(rel).name, ignore=IGNORE, symlinks=True)
+            # A skill at the repo root ("." ) is named after the contestant.
+            name = Path(rel).name or c.id
+            shutil.copytree(src, proxy / "skills" / name, ignore=IGNORE, symlinks=True)
         _write_manifest(proxy, c.id, f"Proxy for {c.repo}@{c.commit[:12]}: skills copied unchanged.")
         info["plugins"].append(str(proxy))
         info["proxy"] = True

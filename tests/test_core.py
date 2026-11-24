@@ -280,3 +280,25 @@ def test_write_case(tmp_path):
     assert body == task.prompt
     assert "type: tool_used" in (case / "graders" / "invoked.md").read_text()
     assert suites.task_hash(task) == suites.task_hash(task)
+
+
+def test_plugin_and_skill_at_the_repo_root(git_repo, tmp_path):
+    repo, commit = git_repo
+    (repo / ".claude-plugin").mkdir()
+    (repo / ".claude-plugin" / "plugin.json").write_text('{"name": "rootplug"}\n')
+    (repo / "SKILL.md").write_text("---\nname: router\ndescription: d\n---\nbody\n")
+    info = arms.build_arm(_contestant(repo, commit, plugins=["."]), repo, tmp_path / "a")
+    assert info["plugins"] == [str(tmp_path / "a" / "plugins" / "root")]
+    assert (tmp_path / "a" / "plugins" / "root" / ".claude-plugin" / "plugin.json").is_file()
+    assert not (tmp_path / "a" / "plugins" / "root" / ".git").exists()
+    info = arms.build_arm(_contestant(repo, commit, mode="skills", plugins=[], skills=["."]), repo, tmp_path / "b")
+    assert (tmp_path / "b" / "plugins" / "acme" / "skills" / "acme" / "SKILL.md").is_file()
+
+
+def test_shipped_contestants_are_valid():
+    cs = load_contestants()
+    assert len(cs) == 10
+    for c in cs:
+        assert c.mcp == "off"
+        assert set(c.coverage) == {f"T{i:02d}" for i in range(1, 13)}
+        assert c.plugins or c.skills

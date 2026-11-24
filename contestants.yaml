@@ -1,21 +1,527 @@
-# TEMPORARY: smoke test only, replaced by the full inventory.
+# The repos under test, frozen for edition 2026-12 (PRD §4). Read from each repo's files on
+# 2026-11-24 at the pinned commit; stars noted the same day. Install scope is what the repo's own
+# README and marketplace say for Claude Code, limited to PM. Contest anything here: a factual
+# correction reruns that arm (PRD §5.8). Per-skill index: docs/contestants-skills.yaml.
+#
+# install.mode: marketplace | plugin -> the listed plugin folders are copied unchanged under the
+# benchmark host; skills -> the listed skill folders are copied unchanged into a generated proxy
+# plugin (only a plugin.json is added). MCP servers are never started (claude plugin eval only
+# starts servers that have a recorded mock, and none is provided). Slash commands are copied but
+# never typed by the agent, so they are not tested.
+
 contestants:
-- id: phuryn-pm-skills
-  repo: phuryn/pm-skills
-  url: https://github.com/phuryn/pm-skills
-  commit: 9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef
-  stars_at_snapshot: 27500
-  snapshot_date: '2026-11-24'
-  install:
-    mode: marketplace
-    plugins:
-    - pm-ai-shipping
-    - pm-data-analytics
-    - pm-execution
-    - pm-go-to-market
-    - pm-market-research
-    - pm-marketing-growth
-    - pm-product-discovery
-    - pm-product-strategy
-    - pm-toolkit
-  mcp: 'off'
+  - id: anthropics-knowledge-work-plugins
+    repo: anthropics/knowledge-work-plugins
+    url: https://github.com/anthropics/knowledge-work-plugins
+    commit: 5e504ae11498f2b8daa30d86b7dab97b2ecd8092
+    default_branch: main
+    stars_at_snapshot: 36700
+    snapshot_date: 2026-11-24
+    scope_note: "product-management plugin only (marketplace lists 123 plugins: 22 in-repo paths, 101 url/git-subdir sources)"
+    install:
+      readme_command: |
+        claude plugin marketplace add anthropics/knowledge-work-plugins
+        claude plugin install product-management@knowledge-work-plugins
+      readme_note: "Repo README shows `claude plugin install sales@knowledge-work-plugins` as the example; product-management/README.md gives the exact product-management pair quoted here."
+      mode: marketplace
+      # Install scope, file by file (all files under product-management/):
+      #   product-management/.claude-plugin/plugin.json   manifest (name product-management, v1.2.0)
+      #   product-management/.mcp.json                    16 HTTP MCP servers -> keep file, run with MCP off
+      #   product-management/CONNECTORS.md                docs (~~category -> tool table)
+      #   product-management/README.md, LICENSE           docs
+      #   product-management/commands/brainstorm.md       1 slash command
+      #   product-management/skills/competitive-brief/
+      #   product-management/skills/metrics-review/
+      #   product-management/skills/product-brainstorming/
+      #   product-management/skills/roadmap-update/
+      #   product-management/skills/sprint-planning/
+      #   product-management/skills/stakeholder-update/
+      #   product-management/skills/synthesize-research/
+      #   product-management/skills/write-spec/
+      # Not loaded: every other plugin in .claude-plugin/marketplace.json (sales, data, design, ... and url/git-subdir partner plugins).
+      plugins:
+        - "product-management"
+      skills: []
+    components: {skills: 8, commands: 1, agents: 0, hooks: 0, mcp_servers: 16}
+    mcp: "off"   # 16 remote HTTP servers in product-management/.mcp.json (slack w/ OAuth clientId, linear, asana, monday, clickup, atlassian, notion, figma, amplitude, amplitude-eu, pendo, intercom, fireflies, similarweb; 'google calendar' and 'gmail' have url: ""). All need network + per-service OAuth sign-in.
+    headless_notes: >-
+      Skills are written tool-agnostic (~~category placeholders, 'pull context from connected tools' steps) and say they work standalone when no connector is present. Disable MCP: 16 OAuth HTTP servers, two with empty URLs that may fail to load. Only one command file (commands/brainstorm.md); README's /write-spec, /roadmap-update etc. are the skills themselves (they carry argument-hint). README skills table uses stale names (feature-spec, roadmap-management, stakeholder-comms, user-research-synthesis, competitive-analysis, metrics-tracking) that match no skill dir. Built for Cowork; no hooks, no agents.
+    coverage:   # 9/12 tasks with at least one skill
+      T01: [write-spec]
+      T02: [synthesize-research]
+      T03: [roadmap-update]   # RICE/MoSCoW reprioritization; adjacent: sprint-planning (backlog vs capacity)
+      T04: [metrics-review]   # description: 'investigating a sudden spike or drop'
+      T05: [product-brainstorming]   # 'exploring a new opportunity'; OST/JTBD/HMW frameworks; no discovery-plan skill
+      T06: []   # adjacent: product-brainstorming (assumption testing, OST experiments), metrics-review (experiment follow-ups)
+      T07: [competitive-brief]
+      T08: [roadmap-update]   # Now/Next/Later, quarterly themes
+      T09: [stakeholder-update]
+      T10: []   # adjacent: stakeholder-update ('announcing a launch' = comms only)
+      T11: []   # adjacent: write-spec ('Review and Iterate' on its own draft)
+      T12: [write-spec]   # generic spec; no AI-specific guidance
+
+  - id: alirezarezvani-claude-skills
+    repo: alirezarezvani/claude-skills
+    url: https://github.com/alirezarezvani/claude-skills
+    commit: ea7b5ab8da93bbba8880152d9ccb8c9979f12252
+    default_branch: main
+    stars_at_snapshot: 28700
+    snapshot_date: 2026-11-24
+    scope_note: "product-team folder only; proposed = the 4 plugins under product-team/ whose marketplace category is 'product'"
+    install:
+      readme_command: |
+        /plugin marketplace add alirezarezvani/claude-skills
+        /plugin install product-skills@claude-code-skills               # product
+      readme_note: "Companion plugins are installable the same way (/plugin install <name>@claude-code-skills): code-to-prd, research-summarizer, agile-product-owner (category product), apple-hig-expert, design-qa (category design). Beware: README's `pm-skills@claude-code-skills` is PROJECT management (./project-management), not product-team."
+      mode: marketplace
+      # Install scope, folder by folder (product-team/ holds 6 Claude Code plugins):
+      #  INCLUDE product-team/                       plugin 'product-skills' v2.14.11, category product
+      #     .claude-plugin/plugin.json               skills: ['./skills']
+      #     skills/competitive-teardown/  skills/design-qa/  skills/experiment-designer/
+      #     skills/landing-page-generator/  skills/product-analytics/  skills/product-discovery/
+      #     skills/product-manager-toolkit/  skills/product-skills/  skills/product-strategist/
+      #     skills/roadmap-communicator/  skills/saas-scaffolder/  skills/spec-to-repo/
+      #     skills/ui-design-system/  skills/ux-researcher-designer/                  (14 skills)
+      #     commands/cs-product.md  commands/cs-grill-product.md  commands/cs-product-loop.md
+      #     agents/cs-product-orchestrator.md
+      #     hooks/hooks.json (+ skill_router.py, skill_routes.json)  UserPromptSubmit router
+      #     CLAUDE.md, README.md, .codex/instructions.md  (docs; plugin CLAUDE.md is not auto-loaded)
+      #  INCLUDE product-team/agile-product-owner/   1 skill (agile-product-owner), category product
+      #  INCLUDE product-team/research-summarizer/   1 skill (research-summarizer), category product
+      #  INCLUDE product-team/code-to-prd/           1 skill (code-to-prd), category product  <- CONTEST: codebase->PRD; can mis-trigger on T01; settings.json is not a Claude Code manifest
+      #  EXCLUDE product-team/apple-hig-expert/      1 skill, category design (Apple HIG UI review)
+      #  EXCLUDE product-team/design-qa/             category design; skills/design-qa is byte-identical to product-team/skills/design-qa (already loaded); +2 commands (cs-design-qa, cs-ui-finish-lint), +1 agent (cs-design-qa)
+      #  Whole folder if you want it all: 6 plugins, 19 SKILL.md (18 unique), 5 commands, 2 agents, 1 hook.
+      plugins:
+        - "product-team"
+        - "product-team/agile-product-owner"
+        - "product-team/research-summarizer"
+        - "product-team/code-to-prd"
+      skills: []
+    components: {skills: 17, commands: 3, agents: 1, hooks: 1, mcp_servers: 0}
+    mcp: "off"   # no .mcp.json inside product-team/ (repo-root .mcp.json = tessl stdio server, outside scope and not part of any product plugin)
+    headless_notes: >-
+      Hook: product-team/hooks/hooks.json registers a UserPromptSubmit hook that runs `python3 ${CLAUDE_PLUGIN_ROOT}/hooks/skill_router.py`; it regex-matches the prompt (skill_routes.json) and injects a one-line 'use skill X' hint. It changes skill triggering, so decide for fairness: keep it, or set SKILL_ROUTER=0 / SKILL_ROUTER_PRODUCT_SKILLS=0. Needs python3. Most skills shell out to stdlib Python scripts (rice_prioritizer.py, customer_interview_analyzer.py, sample_size_calculator.py, ...): needs Bash permission + python3. The 3 commands (cs-product, cs-grill-product, cs-product-loop) are disable-model-invocation (user-typed only). Agent cs-product-orchestrator pins model: sonnet. Loading product-team/ does NOT load the nested companion plugins; each must be loaded as its own plugin dir. Other formats in repo: .codex-plugin, .agents (Codex marketplace), .gemini, .hermes, .vibe.
+    coverage:   # 10/12 tasks with at least one skill
+      T01: [product-manager-toolkit]   # code-to-prd is codebase->PRD (possible mis-trigger)
+      T02: [product-manager-toolkit, ux-researcher-designer]   # adjacent: research-summarizer (papers/articles per its SKILL.md)
+      T03: [product-manager-toolkit, agile-product-owner]   # RICE script; weighted backlog prioritization
+      T04: [product-analytics]   # partial: KPIs, cohort/retention, adoption trends; no drop-diagnosis workflow
+      T05: [product-discovery, product-skills]   # discovery sprints, assumption map; continuous-discovery loop/OST linter
+      T06: [experiment-designer]
+      T07: [competitive-teardown]
+      T08: [product-strategist, roadmap-communicator]   # quarterly OKRs + roadmap; roadmap formats
+      T09: [roadmap-communicator]   # stakeholder update patterns (exec/eng/customer)
+      T10: []   # adjacent: roadmap-communicator (release notes, feature announcement); product-manager-toolkit names 'go-to-market' in its description but has no GTM section
+      T11: []   # adjacent: /cs-grill-product command (user-invoked only)
+      T12: [product-skills, product-manager-toolkit]   # product-skills hard rule 'AI features ship with evals' + references/ai_product_evals.md
+
+  - id: phuryn-pm-skills
+    repo: phuryn/pm-skills
+    url: https://github.com/phuryn/pm-skills
+    commit: 9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef
+    default_branch: main
+    stars_at_snapshot: 27500
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo = marketplace 'pm-skills' with 9 plugins; proposed 8 (pm-ai-shipping excluded: redirect stubs, not in README CLI install)"
+    install:
+      readme_command: |
+        claude plugin marketplace add phuryn/pm-skills
+        claude plugin install pm-toolkit@pm-skills
+        claude plugin install pm-product-strategy@pm-skills
+        claude plugin install pm-product-discovery@pm-skills
+        claude plugin install pm-market-research@pm-skills
+        claude plugin install pm-data-analytics@pm-skills
+        claude plugin install pm-marketing-growth@pm-skills
+        claude plugin install pm-go-to-market@pm-skills
+        claude plugin install pm-execution@pm-skills
+        # The AI Shipping Kit moved: claude plugin install ai-shipping@product-engineering
+        # after: claude plugin marketplace add phuryn/product-engineering
+      mode: marketplace
+      # Plugins (marketplace order): pm-product-discovery 13 skills/5 cmds, pm-product-strategy 12/5, pm-execution 18/11,
+      #   pm-market-research 8/3, pm-data-analytics 3/3, pm-go-to-market 6/3, pm-marketing-growth 5/2, pm-toolkit 4/5
+      #   EXCLUDED pm-ai-shipping 3/5 (stubs: code-review, intended-vs-implemented, shipping-artifacts)
+      #   pm-toolkit is mostly non-PM (draft-nda, privacy-policy, grammar-check, review-resume) but README installs it.
+      plugins:
+        - "pm-toolkit"
+        - "pm-product-strategy"
+        - "pm-product-discovery"
+        - "pm-market-research"
+        - "pm-data-analytics"
+        - "pm-marketing-growth"
+        - "pm-go-to-market"
+        - "pm-execution"
+      skills: []
+    components: {skills: 69, commands: 37, agents: 0, hooks: 0, mcp_servers: 0}
+    mcp: "off"   # no MCP config; live-polls/live-qa mention AskOne's MCP (https://askone.org/api/mcp) but do not configure it
+    headless_notes: >-
+      No hooks, agents or MCP. Commands (37 in the 8 plugins, 42 incl. pm-ai-shipping) are user-invoked chains. pm-ai-shipping (3 skills, 5 commands) contains only 'Moved to phuryn/product-engineering' stubs; if loaded they tell the user to install another plugin. live-polls / live-qa default to AskOne (the author's product, disclosed). Marketplace name 'pm-skills' collides with deanpeters/Product-Manager-Skills' marketplace name: do not add both to one Claude config. Other formats: .cursor-plugin marketplace + per-plugin .cursor-plugin; Codex reads the same marketplace.
+    coverage:   # 10/12 tasks with at least one skill
+      T01: [create-prd]
+      T02: [summarize-interview]   # one transcript at a time; adjacent: user-personas, user-segmentation, sentiment-analysis
+      T03: [prioritize-features, analyze-feature-requests, prioritization-frameworks]
+      T04: []   # adjacent: cohort-analysis (drop-off patterns, anomalies), metrics-dashboard, sql-queries
+      T05: [opportunity-solution-tree, brainstorm-ideas-new, identify-assumptions-new, identify-assumptions-existing, prioritize-assumptions, interview-script]   # /discover command chains these
+      T06: [brainstorm-experiments-existing, brainstorm-experiments-new]   # adjacent: ab-test-analysis (results + sample-size validation)
+      T07: [competitor-analysis, competitive-battlecard]   # adjacent: swot-analysis, porters-five-forces
+      T08: [outcome-roadmap]   # rewrites an output roadmap as outcomes; adjacent: brainstorm-okrs
+      T09: []   # adjacent: stakeholder-map (power/interest grid + communication plan)
+      T10: [gtm-strategy]   # adjacent: pre-mortem (on a launch plan), beachhead-segment, release-notes
+      T11: [create-prd, strategy-red-team, pre-mortem]   # create-prd: 'or reviewing an existing PRD'
+      T12: [create-prd]   # generic; only links an external AI PRD template
+
+  - id: deanpeters-product-manager-skills
+    repo: deanpeters/Product-Manager-Skills
+    url: https://github.com/deanpeters/Product-Manager-Skills
+    commit: 476ae12917b8e77609eb956bcc2203a4e4ec857d
+    default_branch: main
+    stars_at_snapshot: 7700
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo = all-in-one root plugin 'product-manager-skills' (marketplace 'pm-skills' also offers 6 lifecycle bundles and 95 single-skill plugins)"
+    install:
+      readme_command: |
+        /plugin marketplace add deanpeters/Product-Manager-Skills
+        /plugin install product-manager-skills@pm-skills
+      readme_note: "README table: '...then `/plugin install product-manager-skills@pm-skills` for everything, or one lifecycle bundle at a time' (pm-determine, pm-discover, pm-define, pm-develop, pm-deliver, pm-drive @pm-skills). Marketplace says 'Choose this OR individual skills, not both.'"
+      mode: marketplace
+      # Root plugin '.' = .claude-plugin/plugin.json (no paths) -> skills/ (95) + commands/ (6: discover, leadership-transition, plan-roadmap, prioritize, strategy, write-prd).
+      # plugins/pm-* bundles are NOT loaded (they would duplicate skills).
+      plugins:
+        - "."
+      skills: []
+    components: {skills: 95, commands: 6, agents: 0, hooks: 0, mcp_servers: 0}
+    mcp: "off"   # none
+    headless_notes: >-
+      34 of 95 skills are `type: interactive` (one question per turn, wait for the answer, workshop-facilitation protocol); they state that context supplied with the request counts as answers, but a single-turn headless run may stop after a question. company-intel relies on web search; competitive-intel-watch, pestel-delta-monitor, pricing-packaging-tracker expect a prior snapshot. A few skills ship helper scripts (user-story, tam-sam-som-calculator). Marketplace name 'pm-skills' collides with phuryn/pm-skills. Bundle plugins under plugins/ are copies of skills/ (no symlinks). License CC-BY-NC-SA-4.0. app/ (Streamlit) and dist/ (per-skill zips for Claude Desktop) are not needed.
+    coverage:   # 10/12 tasks with at least one skill
+      T01: [prd-development]   # adjacent: problem-statement, press-release
+      T02: [research-synthesis]
+      T03: [prioritization-advisor]   # chooses a framework, does not score items; adjacent: backlog-refinement-advisor, feature-investment-advisor
+      T04: [usage-data-investigation, retention-diagnostic-advisor]   # adjacent: business-health-diagnostic, saas-revenue-growth-metrics
+      T05: [discovery-process, discovery-interview-prep, opportunity-solution-tree, problem-framing-canvas, assumption-mapping]
+      T06: [pol-probe, pol-probe-advisor]   # no A/B-test-specific skill; adjacent: epic-hypothesis, derisk-measurement-advisor
+      T07: [competitive-analysis-process, competitive-research-snapshot]   # adjacent: battle-card-builder, company-intel, swot-analysis
+      T08: [roadmap-planning]
+      T09: []   # adjacent: stakeholder-engagement-advisor, stakeholder-mapping
+      T10: [launch-plan, launch-metrics]   # adjacent: release-readiness
+      T11: []   # prd-development only mentions reviewing its own draft
+      T12: [prd-development, recommendation-canvas]   # recommendation-canvas evaluates an AI product idea, not a spec
+
+  - id: refoundai-lenny-skills
+    repo: refoundai/lenny-skills
+    url: https://github.com/refoundai/lenny-skills
+    commit: 13598cc54e09399bc1bc1398b0fca284110efb2f
+    default_branch: main
+    stars_at_snapshot: 1400
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo (76 bare skills)"
+    install:
+      readme_command: |
+        git clone https://github.com/RefoundAI/lenny-skills.git
+        cp -R lenny-skills/skills/writing-prds .claude/skills/
+      readme_note: "README: 'Copy any skill folder into your project's `.claude/skills/` directory' (the example copies one skill; for the benchmark all 76 are listed below)."
+      mode: skills
+      plugins: []
+      skills:
+        - "skills/acquisition-channels"
+        - "skills/ai-assisted-prototyping"
+        - "skills/ai-evals"
+        - "skills/ai-native-ux"
+        - "skills/ai-product-strategy"
+        - "skills/analyzing-user-feedback"
+        - "skills/breaking-into-product"
+        - "skills/building-a-promotion-case"
+        - "skills/building-growth-team"
+        - "skills/building-with-ai-agents"
+        - "skills/career-transitions"
+        - "skills/coaching-development"
+        - "skills/competitive-strategy"
+        - "skills/continuous-discovery"
+        - "skills/customer-interviews"
+        - "skills/defining-icp"
+        - "skills/defining-product-strategy"
+        - "skills/engineering-health"
+        - "skills/enterprise-sales-motion"
+        - "skills/evaluating-startup-ideas"
+        - "skills/evaluating-trade-offs"
+        - "skills/executive-communication"
+        - "skills/first-b2b-customers"
+        - "skills/fixing-underperforming-teams"
+        - "skills/founder-psychology"
+        - "skills/founder-sales"
+        - "skills/founding-exec-team"
+        - "skills/fundraising"
+        - "skills/giving-feedback"
+        - "skills/goal-setting-okrs"
+        - "skills/growth-experimentation"
+        - "skills/growth-model"
+        - "skills/high-stakes-decisions"
+        - "skills/hiring-product-talent"
+        - "skills/idea-validation"
+        - "skills/international-expansion"
+        - "skills/interviewing-evaluating-candidates"
+        - "skills/launch-planning"
+        - "skills/leading-org-change"
+        - "skills/managing-up"
+        - "skills/marketing-org-and-stack"
+        - "skills/marketplace-fundamentals"
+        - "skills/marketplace-liquidity-take-rates"
+        - "skills/measuring-pmf"
+        - "skills/naming-and-branding"
+        - "skills/negotiating-compensation"
+        - "skills/north-star-metrics"
+        - "skills/org-design"
+        - "skills/personal-brand-network"
+        - "skills/planning-cadence"
+        - "skills/plg-fundamentals"
+        - "skills/plg-sales-integration"
+        - "skills/pm-career-growth"
+        - "skills/positioning"
+        - "skills/pr-and-press"
+        - "skills/pricing-strategy"
+        - "skills/product-experiments"
+        - "skills/product-reviews"
+        - "skills/product-taste"
+        - "skills/product-tool-stack"
+        - "skills/product-vision"
+        - "skills/public-speaking"
+        - "skills/recovering-from-failure"
+        - "skills/referrals-word-of-mouth"
+        - "skills/retention-engagement"
+        - "skills/roadmap-prioritization"
+        - "skills/running-meetings"
+        - "skills/seo-strategy"
+        - "skills/shipping-velocity"
+        - "skills/stakeholder-alignment"
+        - "skills/supply-demand-balance"
+        - "skills/team-culture"
+        - "skills/time-energy-management"
+        - "skills/user-onboarding-activation"
+        - "skills/writing-prds"
+        - "skills/written-communication"
+    components: {skills: 76, commands: 0, agents: 0, hooks: 0, mcp_servers: 0}
+    mcp: "off"   # none
+    headless_notes: >-
+      No manifest, scripts, hooks or MCP: plain SKILL.md + references/ per skill; nothing blocks headless runs. Content is quote-driven advice ('Help users...'), not output templates. README badge links tree/v2/skills but the remote has only main and rk/optimise.
+    coverage:   # 11/12 tasks with at least one skill
+      T01: [writing-prds]
+      T02: [analyzing-user-feedback]   # adjacent: customer-interviews (conducting, not synthesizing)
+      T03: [roadmap-prioritization]   # adjacent: evaluating-trade-offs
+      T04: []   # adjacent: retention-engagement, growth-model ('diagnosing failure points'), north-star-metrics
+      T05: [continuous-discovery, customer-interviews, idea-validation]
+      T06: [product-experiments]   # adjacent: growth-experimentation
+      T07: [competitive-strategy]
+      T08: [roadmap-prioritization, planning-cadence]   # adjacent: goal-setting-okrs
+      T09: [executive-communication, written-communication]   # adjacent: stakeholder-alignment, managing-up
+      T10: [launch-planning]
+      T11: [writing-prds]   # 'Reviewing for clarity - Audit existing drafts'
+      T12: [ai-product-strategy, ai-evals, ai-native-ux, writing-prds]
+
+  - id: mohitagw15856-pm-claude-skills
+    repo: mohitagw15856/pm-claude-skills
+    url: https://github.com/mohitagw15856/pm-claude-skills
+    commit: 04a88f1dd531f5afb152eddc67e0370eede6f288
+    default_branch: main
+    stars_at_snapshot: 1300
+    snapshot_date: 2026-11-24
+    scope_note: "proposed PM subset: 7 'product-management core' bundles (of 167 bundles / 1386 skills in skills/)"
+    install:
+      readme_command: |
+        npx pm-claude-skills add                                            # any tool: Cursor, Codex, Windsurf, Cline, Zed…
+        # In Claude Code:  /plugin → search pm-skills   (official Anthropic directory)
+        Install any bundle: `/plugin install pm-decoders@pm-claude-skills`, or `npx pm-claude-skills add --bundle pm-decoders`.
+      readme_note: "`/plugin marketplace add mohitagw15856/pm-claude-skills` is not in README; it appears in docs/SHOWCASE.md and docs/anthropic-directory-submission.md. docs/start/product-manager.md: `/plugin install pm-essentials@pm-claude-skills`."
+      mode: marketplace
+      # PM subset rule: the bundles in README section 'What you can do' ('The product-management core first,
+      #   then the bundles everyone borrows') whose own plugin.json keywords include 'product-management'.
+      #   That keeps the first 7 rows and drops pm-cs, pm-decisions, pm-thinking, pm-decoders, pm-jobsearch, pm-china-work.
+      #   (marketplace.json is no help: all 167 bundles have category 'productivity'.)
+      # Bundle -> skill folders (all under plugins/<bundle>/skills/):
+      #  INCLUDE plugins/pm-essentials/ (10): competitive-analysis, decision-journal, docx-tracked-changes, meeting-action-extractor, meeting-notes, prd-template, stakeholder-update, style-fingerprint, user-research-synthesis, which-skill
+      #  INCLUDE plugins/pm-discovery/ (5): assumption-mapper, customer-journey-map, discovery-interview-guide, job-story-mapper, user-interview-synthesis
+      #  INCLUDE plugins/pm-planning/ (8): feature-prioritisation, feature-sunset-plan, okr-builder, pricing-strategy, rice-impact-matrix, rice-prioritisation, roadmap-narrative, roadmap-presentation
+      #  INCLUDE plugins/pm-delivery/ (13): ab-test-planner, epic-progress-report, flow-metrics-interpreter, go-to-market-planner, launch-readiness, pptx-slide-auditor, product-launch-checklist, retro-analysis, sprint-brief, sprint-planning, sprint-retro-facilitator, technical-spec-template, user-story-writer
+      #  INCLUDE plugins/pm-data/ (9): ab-test-readout, chart-data-extractor, cohort-analysis, dashboard-brief, data-pipeline-spec, data-quality-audit, metric-tree-builder, metrics-framework, sql-query-explainer
+      #  INCLUDE plugins/pm-strategy/ (6): ambiguity-resolver, competitive-intelligence-monitor, competitor-signal-tracker, executive-update, stakeholder-influence-mapper, strategic-narrative-generator
+      #  INCLUDE plugins/pm-gtm/ (8): competitor-teardown, content-calendar, email-campaign, go-to-market, media-pitch, product-positioning-doc, seo-content-brief, social-media-strategy
+      #  Non-PM utilities that ride along inside included bundles (contest at skill level if you generate a proxy plugin):
+      #    docx-tracked-changes, style-fingerprint, which-skill, decision-journal (essentials); pptx-slide-auditor (delivery);
+      #    chart-data-extractor, data-pipeline-spec, sql-query-explainer, data-quality-audit (data);
+      #    content-calendar, email-campaign, media-pitch, seo-content-brief, social-media-strategy (gtm)
+      #  CONTEST (candidate add-ons, not included):
+      #    plugins/pm-advanced/ (6: ai-ethics-review, ai-product-canvas, design-handoff-brief, experiment-designer, multi-source-signal-synthesiser, skill-fusion) - description 'Advanced PM skills'; adds experiment-designer, ai-product-canvas, multi-source-signal-synthesiser
+      #    plugins/pm-analytics/ (3: data-analysis-standard, product-health-analysis, retention-analysis) - keyword product-management; data-analysis-standard ('investigate a drop in conversion') would cover T04
+      #    plugins/pm-ai/ (13: agent-design-review, agent-spec, ai-eval-plan, ai-feature-prd, dataset-datasheet, eval-rubric-designer, llm-cost-latency-budget, llm-guardrails-spec, model-card, model-selection-advisor, prompt-optimizer, rag-architecture-review, rag-design-doc) - 'AI/ML engineering skills'; ai-feature-prd, ai-eval-plan, llm-guardrails-spec would cover T12 directly
+      #    plugins/pm-rituals/ (2: plan-my-day, pm-weekly-review) - pm-weekly-review (+ plan-my-day)
+      #  Other keyword 'product-management' bundles not proposed: pm-engineering (47), pm-figma, pm-design, pm-people, pm-business.
+      plugins:
+        - "plugins/pm-essentials"
+        - "plugins/pm-discovery"
+        - "plugins/pm-planning"
+        - "plugins/pm-delivery"
+        - "plugins/pm-data"
+        - "plugins/pm-strategy"
+        - "plugins/pm-gtm"
+      skills: []
+    components: {skills: 59, commands: 0, agents: 0, hooks: 0, mcp_servers: 0}
+    mcp: "off"   # bundles carry no MCP; the repo separately offers an MCP skill server (npx pm-claude-skills-mcp / hosted broker) - out of scope
+    headless_notes: >-
+      Bundles are skills only (no commands/agents/hooks/MCP). Three skills ship Python helpers (feature_prioritisation.py, rice_calculator.py, capacity_calculator.py). Bundle copies can differ from skills/ copies: e.g. competitive-analysis and okr-builder in skills/ have an extra references/worked-example.md the bundle lacks. pm-essentials plugin.json says '5 skills' but holds 10. Repo-level CLAUDE.md/agents/commands/hooks dirs are not part of any bundle.
+    coverage:   # 11/12 tasks with at least one skill
+      T01: [prd-template]
+      T02: [user-interview-synthesis, user-research-synthesis]
+      T03: [feature-prioritisation, rice-prioritisation, rice-impact-matrix]
+      T04: []   # adjacent: metric-tree-builder ('metric is flat / dropping' input), metrics-framework (diagnostic view), cohort-analysis; add-on pm-analytics would cover
+      T05: [discovery-interview-guide]   # adjacent: ambiguity-resolver, job-story-mapper, assumption-mapper
+      T06: [ab-test-planner]
+      T07: [competitive-analysis, competitor-teardown]   # adjacent: competitive-intelligence-monitor, competitor-signal-tracker
+      T08: [roadmap-presentation, roadmap-narrative]   # adjacent: okr-builder
+      T09: [stakeholder-update, executive-update]
+      T10: [go-to-market-planner, product-launch-checklist, launch-readiness, go-to-market]
+      T11: [assumption-mapper]   # 'audit a PRD for risks'
+      T12: [prd-template]   # generic; add-on pm-ai (ai-feature-prd) / pm-advanced (ai-product-canvas) would cover directly
+
+  - id: product-on-purpose-pm-skills
+    repo: product-on-purpose/pm-skills
+    url: https://github.com/product-on-purpose/pm-skills
+    commit: 3456e5e309f38ac2a66943f20d4aaf8031268dfb
+    default_branch: main
+    stars_at_snapshot: 760
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo = single plugin 'pm-skills' at repo root"
+    install:
+      readme_command: |
+        /plugin marketplace add product-on-purpose/agent-plugins
+        /plugin install pm-skills@product-on-purpose
+      readme_note: "Distributed via marketplace; the plugin itself is the repo root. The recommended marketplace is a DIFFERENT repo (product-on-purpose/agent-plugins). This repo's own .claude-plugin/marketplace.json ('pm-skills-marketplace', still documented in .claude/pm-skills-for-claude.md: `/plugin install pm-skills@pm-skills-marketplace`) sources the plugin by URL pinned to tag v2.35.1 = commit 38511f618e3ad339b91dca0922927cde81f4cfde; skills/agents/commands/hooks are identical between that tag and HEAD (only site/ deps differ)."
+      mode: marketplace
+      plugins:
+        - "."
+      skills: []
+    components: {skills: 68, commands: 11, agents: 6, hooks: 2, mcp_servers: 0}
+    mcp: "off"   # none in plugin (README points to a separate pm-skills-mcp repo)
+    headless_notes: >-
+      Hooks need node: SessionStart phase-router.mjs (ON by default; injects a phase hint derived from git branch / artifact filenames in cwd) and PreToolUse guardrails.mjs on Write|Edit|MultiEdit|NotebookEdit|ExitPlanMode (OFF unless .claude/pm-skills.local.md sets guardrails: true). Agents: pm-critic, pm-changelog-curator, pm-release-conductor, pm-skill-auditor pin model: sonnet; pm-skill-router, pm-workflow-orchestrator inherit. 11 commands = /chain + 10 /workflow-* orchestrators (user-invoked). 12 utility-* skills are mostly repo-maintenance (release conductor, changelog curator, skill builder/validator/iterate, update-pm-skills), not PM work.
+    coverage:   # 10/12 tasks with at least one skill
+      T01: [deliver-prd]
+      T02: [discover-interview-synthesis]
+      T03: [define-prioritization-framework]
+      T04: []   # adjacent: measure-dashboard-requirements, measure-instrumentation-spec
+      T05: [define-opportunity-tree, define-problem-statement, define-hypothesis]   # also /workflow-customer-discovery command
+      T06: [measure-experiment-design]
+      T07: [discover-competitive-analysis]
+      T08: []   # no roadmap skill; adjacent: foundation-okr-writer, define-prioritization-framework
+      T09: [foundation-stakeholder-update, foundation-stakeholder-briefings]
+      T10: [deliver-launch-checklist]   # adjacent: deliver-release-notes
+      T11: [utility-pm-critic]   # adversarial review of a PM artifact via pm-critic sub-agent
+      T12: [deliver-prd]   # generic; no AI-specific guidance
+
+  - id: digidai-product-manager-skills
+    repo: Digidai/product-manager-skills
+    url: https://github.com/Digidai/product-manager-skills
+    commit: ab7a40662c8455ece631834dee9670b3322f465b
+    default_branch: main
+    stars_at_snapshot: 157
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo = ONE skill (SKILL.md at repo root) + knowledge/ (7) + templates/ (12) + examples/"
+    install:
+      readme_command: |
+        clawhub install product-manager-skills
+      readme_note: "README heading 'Claude Code / OpenClaw'. For Codex / Cursor / Windsurf it gives `npx skills add Digidai/product-manager-skills`. clawhub is a third-party registry CLI; the repo has no Claude Code plugin manifest."
+      mode: skills
+      plugins: []
+      skills:
+        - "."
+    components: {skills: 1, commands: 0, agents: 0, hooks: 0, mcp_servers: 0}
+    mcp: "off"   # none
+    headless_notes: >-
+      Skill dir is the repo root, so a proxy plugin carries README/CHANGELOG/bin too. bin/update-check and bin/validate-release must not run; SKILL.md itself says not to run helper scripts automatically. Always-on 'framing gate' may spend one turn pushing back (solution smuggling, no success metrics, 3+ features) before producing; guided mode asks one question per turn when requested. Every output must end with a STATUS line. License CC-BY-NC-SA-4.0. Last commit 2026-04-12.
+    coverage:   # 10/12 tasks with at least one skill
+      T01: [product-manager-skills]   # route: PRD Development
+      T02: [product-manager-skills]   # partial: no synthesis route; Discovery Process phase 4 'Synthesize'
+      T03: [product-manager-skills]   # route: Prioritization framework selection
+      T04: [product-manager-skills]   # 'Diagnoses SaaS metrics'; Business Health / Retention / Onboarding diagnostic
+      T05: [product-manager-skills]   # route: Discovery Process, OST, interview prep
+      T06: [product-manager-skills]   # route: 'A/B test / experiment design' -> PoL Probe Advisor
+      T07: [product-manager-skills]   # route: Company Research Framework + templates/competitive-analysis.md
+      T08: [product-manager-skills]   # route: Roadmap Planning + templates/roadmap-plan.md
+      T09: []   # no stakeholder/status-update route
+      T10: []   # no launch-plan route; adjacent: press release / PRFAQ
+      T11: [product-manager-skills]   # description: 'critiques PRDs'; examples/prd-review.md
+      T12: [product-manager-skills]   # AI Product Craft domain (AI validation, context engineering)
+
+  - id: aakashg-pm-claude-skills
+    repo: aakashg/pm-claude-skills
+    url: https://github.com/aakashg/pm-claude-skills
+    commit: 64deebf681e1438c489609f1fa7000dfb331eabe
+    default_branch: main
+    stars_at_snapshot: 104
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo (5 bare skills)"
+    install:
+      readme_command: |
+        git clone https://github.com/aakashg/pm-claude-skills.git /tmp/pm-claude-skills && \
+          mkdir -p .claude/skills && \
+          cp -r /tmp/pm-claude-skills/skills/* .claude/skills/
+      readme_note: "README also offers cherry-pick (cp -r one skill) and clone+symlink (ln -s ~/pm-claude-skills/skills/* .claude/skills/)."
+      mode: skills
+      plugins: []
+      skills:
+        - "skills/idea-validator"
+        - "skills/linkedin-post-writer"
+        - "skills/product-designer"
+        - "skills/prompt-engineer"
+        - "skills/status-update-writer"
+    components: {skills: 5, commands: 0, agents: 0, hooks: 0, mcp_servers: 0}
+    mcp: "off"   # none
+    headless_notes: >-
+      No scripts, hooks or MCP. Only 2 of 5 skills target PM tasks in this benchmark (status-update-writer, idea-validator); linkedin-post-writer, prompt-engineer, product-designer are adjacent. idea-validator hands off to `/prd-writer`, which is not in the repo (README points to 6 more skills described in a newsletter post).
+    coverage:   # 2/12 tasks with at least one skill
+      T01: []   # idea-validator hands off to /prd-writer, not shipped
+      T02: []
+      T03: []   # idea-validator explicitly excludes backlog prioritization
+      T04: []
+      T05: [idea-validator]   # partial: GO/ITERATE/STOP verdict + 'Next 3 experiments', not a discovery plan
+      T06: []   # adjacent: idea-validator (lists 3 experiments)
+      T07: []
+      T08: []
+      T09: [status-update-writer]
+      T10: []
+      T11: []   # product-designer critiques UI designs, not PRDs
+      T12: []   # adjacent: prompt-engineer, product-designer (references/ai-ux-review.md)
+
+  - id: productfculty-aipm-pm-copilot-by-product-faculty
+    repo: Productfculty-aipm/PM-Copilot-by-Product-Faculty
+    url: https://github.com/Productfculty-aipm/PM-Copilot-by-Product-Faculty
+    commit: 8a4cb73aa6ceab1128c59b6267e68bb7104c4426
+    default_branch: main
+    stars_at_snapshot: 80
+    snapshot_date: 2026-11-24
+    scope_note: "whole repo = single plugin 'pm-copilot' at repo root (no marketplace.json)"
+    install:
+      readme_command: |
+        claude plugin install .
+        claude plugin install https://github.com/yourorg/pm-aios
+      readme_note: "Second line is README's 'Or install from a Git URL' option. Neither command works as written: there is no marketplace.json for `claude plugin install` to resolve, and the Git URL is a placeholder (yourorg/pm-aios). Load the repo root with --plugin-dir."
+      mode: plugin
+      plugins:
+        - "."
+      skills: []
+    components: {skills: 65, commands: 17, agents: 8, hooks: 0, mcp_servers: 5}
+    mcp: "off"   # .mcp.json: 5 stdio servers via `npx -y <pkg>@latest` needing env keys (LINEAR_API_KEY; JIRA_URL/JIRA_EMAIL/JIRA_API_TOKEN; NOTION_API_KEY; SLACK_BOT_TOKEN/SLACK_TEAM_ID; GITHUB_TOKEN). On 2026-11-24 registry.npmjs.org returned 404 for @linear/mcp-server, @atlassian/jira-mcp, @slack/mcp-server, @github/github-mcp-server; only @notionhq/notion-mcp-server exists.
+    headless_notes: >-
+      Assumes cwd = repo root: 63 of 65 skills read memory/user-profile.md and context/... by relative path (no ${CLAUDE_PLUGIN_ROOT}), and offer to write memory/ and outputs/. When loaded as a plugin from elsewhere, the bundled templates (context/templates/prd-template.md etc.) are not reachable by those paths, and the repo CLAUDE.md (session-start protocol, framework defaults) is not loaded. Decide whether to run with cwd = a copy of the repo. onboarding is a 10-question interactive wizard. All 8 agents pin model: sonnet. Commands like /brief-me, /roadmap, /stakeholder-update expect live Linear/Jira state.
+    coverage:   # 10/12 tasks with at least one skill
+      T01: [prd-authoring]
+      T02: [continuous-interview-synthesis]   # adjacent: feedback-triage
+      T03: [sprint-prioritization]
+      T04: [funnel-analysis, cohort-analysis]   # adjacent: north-star, dashboard-structuring, sql-generation
+      T05: [opportunity-solution-tree, problem-framing, assumption-mapping, opportunity-sizing]   # /discover command chains these + jtbd-analysis
+      T06: [ab-test-design]
+      T07: [competitive-positioning, competitor-battlecards]   # adjacent: seven-powers
+      T08: []   # no roadmap skill (only the /roadmap command); adjacent: okr-structuring, strategy-stack
+      T09: [weekly-digest, exec-summary, audience-tailoring]   # adjacent: risk-escalation; /stakeholder-update command
+      T10: [launch-planning, launch-announcement]
+      T11: []   # adjacent: pre-mortem ('stress test this plan')
+      T12: [nlx-design, eval-suite-design, prd-authoring]   # /design-ai-feature command; adjacent: llm-as-judge, human-eval-design, error-analysis
+
