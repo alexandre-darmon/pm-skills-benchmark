@@ -393,3 +393,38 @@ def test_blind_cleans_precisely(text, expected):
 )
 def test_blind_keeps_ordinary_content(line):
     assert blind.blind(line + "\n") == line + "\n"
+
+
+@pytest.mark.parametrize(
+    ("install", "message"),
+    [
+        ("marketplace", "install must be a mapping"),
+        ({"mode": "plugin", "plugins": "product-management"}, "list of non-empty paths"),
+        ({"mode": "skills", "skills": ["a/prd", "b/prd"]}, "same folder: prd"),
+        ({"mode": "plugin", "plugins": ["a/b", "a--b"]}, "same folder: a--b"),
+    ],
+)
+def test_contestant_install_shapes(tmp_path, install, message):
+    with pytest.raises(DataError, match=message):
+        load_contestants(_contestants(tmp_path, [_entry(install=install)]))
+
+
+def test_task_folder_errors(tmp_path):
+    for name in ("T04-metric-drop", "T04-metric-drop-v2"):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "prompt.md").write_text("brief\n")
+        (d / "rubric.md").write_text("".join(f"{i}. c\n" for i in range(1, 9)))
+    with pytest.raises(DataError, match="already used"):
+        load_tasks(tmp_path)
+    (tmp_path / "T04-metric-drop-v2").rename(tmp_path / "T13_pricing")
+    with pytest.raises(DataError, match="T01-short-name"):
+        load_tasks(tmp_path)
+
+
+def test_rubric_continuation_lines_are_kept():
+    text = "# R\n\n1. States the problem with numbers: 11% vs 6%,\nthe cost per no-show.\n  and staff time.\n2. Two\n"
+    assert parse_rubric(text) == [
+        "States the problem with numbers: 11% vs 6%, the cost per no-show. and staff time.",
+        "Two",
+    ]

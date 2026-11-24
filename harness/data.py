@@ -88,11 +88,23 @@ def load_contestants(path: Path | None = None) -> list[Contestant]:
         if not re.fullmatch(r"[0-9a-f]{40}", str(e["commit"])):
             raise DataError(f"{where}: commit must be a full 40-character SHA (got {e['commit']!r})")
         install = e["install"]
+        if not isinstance(install, dict):
+            raise DataError(f"{where}: install must be a mapping with mode and plugins or skills")
         mode = install.get("mode")
         if mode not in INSTALL_MODES:
             raise DataError(f"{where}: install.mode must be one of {', '.join(INSTALL_MODES)}")
-        plugins = list(install.get("plugins") or [])
-        skills = list(install.get("skills") or [])
+        plugins = install.get("plugins") or []
+        skills = install.get("skills") or []
+        for key, value in (("plugins", plugins), ("skills", skills)):
+            if not isinstance(value, list) or not all(isinstance(p, str) and p.strip() for p in value):
+                raise DataError(f"{where}: install.{key} must be a list of non-empty paths")
+        # Two paths that would land in the same folder of the arm overwrite each other.
+        slugs = ["--".join(q for q in Path(p).parts if q not in (".", "/")) or "root" for p in plugins]
+        names = [Path(p).name or cid for p in skills]
+        for kind, seen_names in (("plugin", slugs), ("skill", names)):
+            dupes = sorted({n for n in seen_names if seen_names.count(n) > 1})
+            if dupes:
+                raise DataError(f"{where}: two {kind} paths map to the same folder: {', '.join(dupes)}")
         if mode == "skills" and not skills:
             raise DataError(f"{where}: install.mode 'skills' needs install.skills")
         if mode != "skills" and not plugins:
@@ -129,14 +141,22 @@ class Task:
 
 
 def parse_rubric(text: str) -> list[str]:
-    """The numbered criteria (``1. ...``) of a rubric file, in order."""
+    """The numbered criteria (``1. ...``) of a rubric file, in order.
+
+    A non-blank line after a criterion that is neither a new number nor a heading continues it,
+    whatever its indentation, so a wrapped criterion is never silently cut.
+    """
     _, body = split_frontmatter(text)
     criteria = []
+    open_item = False
     for line in body.splitlines():
         m = re.match(r"^\s*(\d+)\.\s+(.*\S)", line)
         if m:
             criteria.append(m.group(2))
-        elif criteria and line.startswith("   ") and line.strip():
+            open_item = True
+        elif not line.strip() or line.lstrip().startswith("#"):
+            open_item = False
+        elif criteria and open_item:
             criteria[-1] += " " + line.strip()
     return criteria
 
@@ -145,11 +165,15 @@ def load_tasks(root: Path | None = None, ids: list[str] | None = None) -> list[T
     """Tasks from ``tasks/Txx-slug/`` (prompt.md + rubric.md), sorted by id."""
     root = root or ROOT / "tasks"
     tasks = []
-    for d in sorted(p for p in root.iterdir() if p.is_dir()):
+    seen: dict[str, str] = {}
+    for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_"))):
         m = TASK_DIR_RE.match(d.name)
         if not m:
-            continue
+            raise DataError(f"tasks/{d.name}: folder names must look like T01-short-name")
         tid = m.group(1)
+        if tid in seen:
+            raise DataError(f"tasks/{d.name}: task id {tid} is already used by tasks/{seen[tid]}")
+        seen[tid] = d.name
         if ids and tid not in ids:
             continue
         try:
