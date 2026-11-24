@@ -19,7 +19,7 @@ Légende : 🤖 faisable par Claude dans le repo · 👤 action d'Alex requise �
 | A7 | Plugin proxy | Un repo sans plugin est emballé dans un plugin généré : seul un `plugin.json` est ajouté, le contenu reste identique octet pour octet au commit figé. Script et manifestes publiés. |
 | A8 | Composants non testables | Commandes `/nom` : non testées (l'agent ne les tape pas), dit dans les limites. Serveurs MCP : désactivés par défaut, décision par repo dans `contestants.yaml`. |
 | A9 | Référence sans skill | Générée une fois par tâche et par run (3 runs), mise en cache, réutilisée pour tous les repos tant que modèle, version de Claude Code et tâches ne changent pas. |
-| A10 | Mesure principale | Comparaison à l'aveugle A contre B, deux passes avec ordre inversé, juge d'un autre fournisseur via OpenRouter. Note sur grille 0 à 8 en complément. |
+| A10 | Mesure principale | Comparaison à l'aveugle A contre B, deux passes avec ordre inversé. Note sur grille 0 à 8 en complément. Pour l'instant le juge tourne sur le compte Claude (Opus 5.5) ; une passe avec des juges d'autres fournisseurs (OpenRouter, Jev) est prévue avant publication, chacun dans son dossier de résultats. |
 | A11 | Bras « skills seuls » | Optionnel, en annexe, uniquement pour les repos qui contiennent plus que des skills. Reporté à l'édition 2 si le budget est serré. |
 
 ## Enseignements du test du 24 novembre
@@ -31,6 +31,16 @@ Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, 
 3. **Les réponses sont récupérables** (champ `evidence` du JSON, ou le journal détaillé avec `--keep-temp`). Les tokens ne sont pas dans le JSON : on les lit dans les journaux.
 4. **Fuite d'information** : dans le sandbox, l'agent avec skill a voulu écrire un fichier, n'a pas pu, et l'a écrit dans sa réponse. Les tâches demandent donc la réponse dans la conversation, et le juge reçoit une version nettoyée de toute mention de skill ou de fichier.
 5. **Un repo n'est pas un plugin** : phuryn en contient 9. Le harness construit un plugin proxy qui regroupe le périmètre PM.
+
+## Avancement (24 novembre, soir)
+
+- ✅ Harness complet dans `harness/` : construction des bras (plugins copiés tels quels ou plugin proxy), exécution via `claude plugin eval` avec reprise, lecture des traces, anonymisation, juge à l'aveugle deux passes (Claude sur le compte, OpenRouter prêt), statistiques, synthèse, calibration humaine.
+- ✅ CI : ruff (lint et format), 84 tests hors ligne sur Python 3.10 à 3.13, validation des données (`harness check --offline`).
+- ✅ `contestants.yaml` : les 10 repos à des commits figés, périmètre PM, composants, carte de couverture.
+- ✅ 12 tâches écrites (T02 à T11 en brouillon, à relire avant le gel).
+- ✅ Run de développement : T01 × référence, phuryn, deanpeters × 3 runs, jugé par Opus 5.5 sur le compte Claude. Rapport : `docs/dev-runs/2026-11-24-T01.md`.
+- ✅ Relecture adversariale du harness : 25 défauts confirmés, tous corrigés et testés.
+- Prochaines étapes : relire et durcir les grilles (T01 sature à 8/8), geler le protocole, lancer le pilote (T01, T12), puis une passe de juges d'autres fournisseurs (OpenRouter, puis Jev une fois son adaptateur écrit).
 
 ## Points à vérifier au pilote
 
