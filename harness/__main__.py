@@ -128,7 +128,9 @@ def cmd_judge(args) -> int:
 def cmd_summarize(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
-    result = summarize.summarize(edition, load_contestants(), config, judge_model=args.model, readme=args.readme)
+    result = summarize.summarize(
+        edition, load_contestants(), config, tasks=load_tasks(), judge_model=args.model, readme=args.readme
+    )
     print(f"results/{edition}/summary.md: {result['beats']} of {result['repos']} repos beat Claude alone")
     return 0
 

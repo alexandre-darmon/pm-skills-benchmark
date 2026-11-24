@@ -178,7 +178,7 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     base = [r for r in runs_csv if r["arm"] == "baseline"]
     assert {r["invoked"] for r in base} == {"0"}  # Claude Code's own skills never count
     cost = read_csv(jdir / "eval_cost.csv")
-    assert cost[-1]["task"] == "TOTAL" and float(cost[-1]["judge_usd_billed"]) == pytest.approx(0.024)
+    assert cost[-1]["task"] == "TOTAL" and float(cost[-1]["judge_usd"]) == pytest.approx(0.024)
     readme = (root / "README.md").read_text()
     assert "old" not in readme and "acme/pm" in readme
 
@@ -628,3 +628,173 @@ def test_child_env_strips_behaviour_variables():
         drop_api_key=True,
     )
     assert env == {"PATH": "/bin", "MAX_THINKING_TOKENS": "8000", "DISABLE_AUTOUPDATER": "1"}
+
+
+# ── summary rules (PRD §5.6, §5.7, §5.9) ──────────────────────────────────────
+
+
+def _row(arm, wr, lo, hi, *, beats="yes", flags=(), secs=60.0):
+    return {
+        "arm": arm,
+        "repo": arm,
+        "win_rate": wr,
+        "ci_low": lo,
+        "ci_high": hi,
+        "beats_baseline": beats,
+        "flags": list(flags),
+        "median_seconds": secs,
+    }
+
+
+def test_ties_share_a_rank_and_picks_follow_the_prd():
+    rows = [_row("a", 0.80, 0.70, 0.90), _row("b", 0.75, 0.65, 0.85), _row("c", 0.55, 0.35, 0.66, beats="tie")]
+    rows.sort(key=lambda r: -r["win_rate"])
+    rank = 0
+    for i, r in enumerate(rows):  # same rule as repo_table
+        tied = i and stats_overlaps(rows[i - 1], r)
+        rank = rank if tied else i + 1
+        r["rank"] = rank
+    assert [r["rank"] for r in rows] == [1, 1, 1]  # a overlaps b, b overlaps c
+    assert summarize.picks(rows) == {"best_quality": "a = b"}
+    flagged = [_row("a", 0.8, 0.7, 0.9, flags=["cost"]), _row("b", 0.6, 0.55, 0.65)]
+    flagged[0]["rank"], flagged[1]["rank"] = 1, 2
+    assert summarize.picks(flagged) == {
+        "best_quality": "a",
+        "best_quality_for_cost": "b",
+        "fastest_at_equal_quality": "a",
+    }
+    assert summarize.picks([_row("a", 0.5, 0.3, 0.7, beats="tie") | {"rank": 1}]) == {"best_quality": "none"}
+
+
+def stats_overlaps(a, b):
+    from harness import stats
+
+    return stats.overlaps((a["ci_low"], a["ci_high"]), (b["ci_low"], b["ci_high"]))
+
+
+def test_summary_keeps_failed_runs_and_counts_reruns(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    slow_fail = ("timed out after 600s", {"answer": "", "init_plugins": ["plug"], "duration_ms": 600000, "cost": 0.9})
+    api = ("API error 503", {"answer": "", "init_plugins": ["plug"]})
+    ok_repo = (None, {"answer": "fine", "init_plugins": ["plug"]})
+    call, _ = scripted_eval(tmp_path, [[OK, OK], [slow_fail, api], [ok_repo]])
+    run.run_arm(None, [task], "s1", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    run.run_arm(c, [task], "s1", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    run.run_arm(c, [task], "s1", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition(
+        "s1",
+        [task],
+        CONFIG,
+        root=root,
+        judge_dir=root / "judge",
+        call=lambda p: {"text": json.dumps({"winner": "tie", "met": [True] * 8}), "cost_usd": 0.0},
+    )
+    summarize.summarize("s1", [c], CONFIG, root=root, tasks=[task])
+    runs_csv = read_csv(root / "results" / "s1" / "runs.csv")
+    assert {r["status"] for r in runs_csv if r["arm"] == "acme"} == {"ok", "failed"}
+    [row] = read_csv(root / "results" / "s1" / "judges" / "vendor--judge-1" / "repos.csv")
+    assert row["failed_runs"] == "1" and float(row["p90_seconds"]) == 600.0
+    cost = read_csv(root / "results" / "s1" / "judges" / "vendor--judge-1" / "eval_cost.csv")
+    assert cost[-1]["reruns"] == "1" and float(cost[-1]["reruns_usd_api_equiv"]) == pytest.approx(0.1)
+
+
+def test_cost_guardrail_uses_fresh_tokens_not_cache_rereads():
+    base = [
+        {
+            "arm": "baseline",
+            "tokens_fresh": 10000,
+            "seconds": 60,
+            "invoked": 0,
+            "task": "T01",
+            "run": 1,
+            "usd_api_equiv": 0.1,
+            "status": "ok",
+            "tokens_in": 2,
+            "tokens_out": 5000,
+            "tokens_cache_read": 6000,
+        }
+    ]
+    # A repo that re-reads a big cached prefix on 3 turns: cache reads 60k, fresh tokens only 2×.
+    repo = [
+        {
+            "arm": "r",
+            "tokens_fresh": 20000,
+            "seconds": 70,
+            "invoked": 1,
+            "task": "T01",
+            "run": 1,
+            "usd_api_equiv": 0.2,
+            "status": "ok",
+            "tokens_in": 2,
+            "tokens_out": 6000,
+            "tokens_cache_read": 60000,
+        }
+    ]
+    [row] = summarize.repo_table(base + repo, [], [], [], {"guardrails": {"cost_multiplier": 3}})
+    assert row["token_overhead"] == 2.0 and row["flags"] == []
+
+
+def test_judge_cache_survives_corruption(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, [task], "jc", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+
+    def ok(prompt):
+        return {"text": json.dumps({"winner": "A", "met": [True] * 8}), "cost_usd": 0.0}
+
+    judge.judge_edition("jc", [task], CONFIG, root=root, call=ok, judge_dir=root / "judge")
+    cache = root / "results" / "jc" / "judges" / "vendor--judge-1" / "cache"
+    for f in cache.iterdir():
+        f.write_text("")  # truncated by a crash or a full disk
+    result = judge.judge_edition("jc", [task], CONFIG, root=root, call=ok, judge_dir=root / "judge")
+    assert result["errors"] == 0 and all(f.read_text() for f in cache.iterdir())
+
+
+def test_runs_from_different_claude_versions_are_not_paired(workspace, tmp_path, monkeypatch, capsys):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, [task], "jv", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    meta = root / "runs" / "jv" / "acme" / "T01" / "1.json"
+    meta.write_text(meta.read_text().replace('"2.1.331"', '"2.1.400"'))
+    result = judge.judge_edition(
+        "jv",
+        [task],
+        CONFIG,
+        root=root,
+        judge_dir=root / "judge",
+        call=lambda p: {"text": json.dumps({"winner": "A", "met": [True] * 8})},
+    )
+    assert result["pairs"] == 0
+    assert "not paired: Claude Code 2.1.400 vs baseline 2.1.331" in capsys.readouterr().err
+
+
+def test_calibration_skips_pairs_no_judge_saw(workspace, tmp_path, monkeypatch):
+    from harness import calibrate
+
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    fail = ("max_turns reached", {"answer": "", "init_plugins": ["plug"]})
+    call, _ = scripted_eval(tmp_path, [[OK, OK], [fail, (None, {"answer": "x", "init_plugins": ["plug"]})]])
+    run.run_arm(None, [task], "jk", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    run.run_arm(c, [task], "jk", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition(
+        "jk",
+        [task],
+        CONFIG,
+        root=root,
+        judge_dir=root / "judge",
+        call=lambda p: {"text": json.dumps({"winner": "B", "met": [True] * 8})},
+    )
+    pairs = read_csv(root / "results" / "jk" / "judges" / "vendor--judge-1" / "pairs.csv")
+    assert sorted(p["judged"] for p in pairs) == ["False", "True"]
+    with pytest.raises(SystemExit, match="only 1 judged pairs"):
+        calibrate.sample("jk", [task], "vendor/judge-1", n=2, root=root)

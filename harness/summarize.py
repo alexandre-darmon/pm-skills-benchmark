@@ -1,9 +1,18 @@
-"""CSVs and Markdown for one edition: runs.csv, eval_cost.csv and summary.md (Tables 1 to 4).
+"""CSVs and Markdown for one edition: runs.csv, repos.csv, eval_cost.csv and summary.md.
 
-Reads runs/<edition>/ (kept runs) and results/<edition>/{pairs,rubric,judge_calls}.csv.
-Decisions follow the PRD: quality first; cost and latency flagged only above the guardrail
-multiplier; "beats Claude alone" only when the whole interval is above 50 %; overlapping
-intervals are ties.
+Reads the kept runs through ``judge.kept`` (the same set the judge graded, failed runs included)
+and one judge's verdicts from results/<edition>/judges/<model>/. Decisions follow the PRD:
+
+- quality first: repos are sorted by win rate, and repos whose intervals overlap are tied
+  (same rank), never ranked apart (§5.7);
+- "beats Claude alone" only when the whole interval is above 50 %, and only with 3 tasks or more;
+- one named pick, best quality, which can be "none"; the two secondary picks only when some repo
+  exceeds a guardrail (§5.7);
+- cost and latency flagged only above the guardrail multipliers (§5.6). Tokens for the cost
+  guardrail are "fresh" tokens (input + cache writes + output): cache reads re-count the same
+  cached context on every turn, so they would turn the guardrail into a turn counter. Cache
+  reads are reported apart;
+- executor reruns (infrastructure errors, stale runs) are counted and shown apart (§5.9).
 """
 
 from __future__ import annotations
@@ -13,21 +22,18 @@ import re
 from pathlib import Path
 
 from . import stats, traces
-from .data import BASELINE, ROOT, Contestant
-from .judge import judge_folder, provider
+from .data import BASELINE, ROOT, Contestant, Task
+from .judge import judge_folder, kept, provider
 from .tables import read_csv, write_csv
 
 README_START = "<!-- results:start -->"
 README_END = "<!-- results:end -->"
 
 
-def collect_runs(edition: str, root: Path = ROOT) -> list[dict]:
-    """One row per kept run, with the arm's own skills and agents told apart from Claude Code's."""
-    metas = []
-    for f in sorted((root / "runs" / edition).glob("*/T*/*.json")):
-        meta = json.loads(f.read_text())
-        if not meta.get("error"):
-            metas.append(meta)
+def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task] | None = None) -> list[dict]:
+    """One row per kept run (ok or failed), the arm's own skills and agents told apart from Claude Code's."""
+    runs = kept(edition, root, {t.id: t for t in tasks or []}, config["executor"].get("model"), config["executor"])
+    metas = [m for tasks_ in runs.values() for items in tasks_.values() for _n, m, _a in items]
     builtin_skills, builtin_agents = set(), set()
     for m in metas:
         if m["arm"] == BASELINE:
@@ -36,19 +42,25 @@ def collect_runs(edition: str, root: Path = ROOT) -> list[dict]:
     rows = []
     for m in metas:
         mine = traces.own(m, builtin_skills, builtin_agents)
+        seconds = m["duration_ms"] / 1000 if m.get("duration_ms") is not None else m.get("eval_duration_s")
+        fresh = [m.get(k) for k in ("input_tokens", "cache_creation_tokens", "output_tokens")]
         rows.append(
             {
                 "arm": m["arm"],
                 "task": m["task"],
                 "run": m["run"],
+                "status": m.get("status", "ok"),
                 "skills_invoked": ";".join(mine["skills"]),
                 "skill_reads": len(mine["skill_reads"]),
                 "agents_invoked": ";".join(mine["agents"]),
                 "invoked": int(bool(mine["skills"] or mine["skill_reads"] or mine["agents"])),
-                "tokens_in": traces.total_input_tokens(m),
+                "tokens_in": m.get("input_tokens"),
+                "tokens_cache_write": m.get("cache_creation_tokens"),
+                "tokens_cache_read": m.get("cache_read_tokens"),
                 "tokens_out": m.get("output_tokens"),
-                "usd_api_equiv": m.get("cost_usd"),
-                "seconds": None if m.get("duration_ms") is None else round(m["duration_ms"] / 1000, 1),
+                "tokens_fresh": None if all(x is None for x in fresh) else sum(x or 0 for x in fresh),
+                "usd_api_equiv": m.get("cost_usd") if m.get("cost_usd") is not None else m.get("eval_cost_usd"),
+                "seconds": None if seconds is None else round(seconds, 1),
                 "turns": m.get("num_turns"),
                 "model": m.get("model"),
                 "claude_version": m.get("claude_version"),
@@ -57,16 +69,30 @@ def collect_runs(edition: str, root: Path = ROOT) -> list[dict]:
     return rows
 
 
+def collect_reruns(edition: str, root: Path = ROOT) -> list[dict]:
+    """Executor attempts that are not results: infra or limit failures (attempts.jsonl) and stale runs."""
+    out = []
+    for arm_dir in sorted((root / "runs" / edition).glob("*/")):
+        for task_dir in sorted(arm_dir.glob("T*/")):
+            attempts = task_dir / "attempts.jsonl"
+            if attempts.is_file():
+                for line in attempts.read_text().splitlines():
+                    if line.strip():
+                        a = json.loads(line)
+                        out.append({"arm": arm_dir.name, "task": task_dir.name, "kind": a.get("kind"),
+                                    "usd_api_equiv": a.get("cost_usd")})  # fmt: skip
+            for meta in sorted(task_dir.glob("stale/*/*.json")):
+                m = json.loads(meta.read_text())
+                out.append({"arm": arm_dir.name, "task": task_dir.name, "kind": "stale",
+                            "usd_api_equiv": m.get("cost_usd")})  # fmt: skip
+    return out
+
+
 def _num(x):
     try:
         return float(x)
     except (TypeError, ValueError):
         return None
-
-
-def _tokens(row):
-    a, b = _num(row.get("tokens_in")), _num(row.get("tokens_out"))
-    return None if a is None and b is None else (a or 0) + (b or 0)
 
 
 def _pct(x):
@@ -84,12 +110,12 @@ def _x(x):
 def repo_table(
     runs: list[dict], pairs: list[dict], rubric: list[dict], contestants: list[Contestant], config: dict
 ) -> list[dict]:
-    """Table 1 rows, one per repo with data, sorted by win rate."""
+    """Table 1 rows, one per repo with data, sorted by win rate, with tie ranks."""
     draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
     level = config.get("stats", {}).get("level", 0.95)
     g = config.get("guardrails", {})
     base_runs = [r for r in runs if r["arm"] == BASELINE]
-    base_tokens = stats.median([_tokens(r) for r in base_runs])
+    base_tokens = stats.median([_num(r["tokens_fresh"]) for r in base_runs])
     base_secs = stats.median([_num(r["seconds"]) for r in base_runs])
     by_id = {c.id: c for c in contestants}
     rows = []
@@ -107,7 +133,7 @@ def repo_table(
                 trig_task.setdefault(p["task"], []).append(p["verdict"] or None)
         wr_trig = stats.win_rate(trig_task, draws=200, level=level)["win_rate"] if trig_task else None
         scores = [_num(r["score"]) for r in rubric if r["arm"] == arm and r.get("score") not in (None, "")]
-        tokens = stats.median([_tokens(r) for r in mine])
+        tokens = stats.median([_num(r["tokens_fresh"]) for r in mine])
         secs = stats.median([_num(r["seconds"]) for r in mine])
         tok_x = tokens / base_tokens if tokens and base_tokens else None
         sec_x = secs / base_secs if secs and base_secs else None
@@ -120,6 +146,7 @@ def repo_table(
         coverage = None
         if c and c.coverage:
             coverage = sum(1 for v in c.coverage.values() if v) / len(c.coverage)
+        usd = [_num(r["usd_api_equiv"]) for r in mine]
         rows.append(
             {
                 "arm": arm,
@@ -127,8 +154,14 @@ def repo_table(
                 **wr,
                 "win_rate_triggered": wr_trig,
                 "rubric_mean": sum(scores) / len(scores) if scores else None,
-                "median_usd": stats.median([_num(r["usd_api_equiv"]) for r in mine]),
-                "median_tokens": tokens,
+                "runs": len(mine),
+                "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
+                "median_usd": stats.median(usd),
+                "cost_per_win": sum(u or 0 for u in usd) / wr["win"] if wr["win"] else None,
+                "median_tokens_fresh": tokens,
+                "median_tokens_in": stats.median([_num(r["tokens_in"]) for r in mine]),
+                "median_tokens_out": stats.median([_num(r["tokens_out"]) for r in mine]),
+                "median_tokens_cache_read": stats.median([_num(r["tokens_cache_read"]) for r in mine]),
                 "token_overhead": tok_x,
                 "median_seconds": secs,
                 "p90_seconds": stats.p90([_num(r["seconds"]) for r in mine]),
@@ -139,33 +172,63 @@ def repo_table(
             }
         )
     rows.sort(key=lambda r: (r["win_rate"] is None, -(r["win_rate"] or 0)))
+    rank = 0
+    for i, r in enumerate(rows):
+        prev = rows[i - 1] if i else None
+        tied = prev is not None and stats.overlaps((prev["ci_low"], prev["ci_high"]), (r["ci_low"], r["ci_high"]))
+        rank = rank if tied else i + 1
+        r["rank"] = rank
+    for r in rows:
+        r["tied"] = sum(1 for x in rows if x["rank"] == r["rank"]) > 1
     return rows
 
 
-def eval_cost(runs: list[dict], calls: list[dict]) -> list[dict]:
-    """Table 4: per task, executor (API-equivalent estimate) and judge (billed), never merged.
+def picks(table1: list[dict]) -> dict:
+    """The named picks of PRD §5.7: best quality (or none); two more only if a guardrail fired."""
+    beating = [r for r in table1 if r["beats_baseline"] == "yes"]
+    if not beating:
+        best = "none"
+    else:
+        top = [r for r in beating if r["rank"] == beating[0]["rank"]]
+        best = " = ".join(r["repo"] for r in top)
+    out = {"best_quality": best}
+    if any(r["flags"] for r in table1):
+        unflagged = [r for r in beating if not r["flags"]]
+        out["best_quality_for_cost"] = unflagged[0]["repo"] if unflagged else "none"
+        if beating:
+            top = [r for r in beating if r["rank"] == beating[0]["rank"]]
+            fastest = min(top, key=lambda r: r["median_seconds"] or float("inf"))
+            out["fastest_at_equal_quality"] = fastest["repo"]
+    return out
 
-    ``calls`` are the judge calls actually made (the judge's ledger, every pass and retry), so
-    a call paid for and then retried still counts once for each time it was paid.
+
+def eval_cost(runs: list[dict], calls: list[dict], reruns: list[dict] | None = None) -> list[dict]:
+    """Table 4: per task, executor (API-equivalent estimate) and judge, never merged.
+
+    ``calls`` are the judge calls actually made (the judge's ledger, every pass and retry);
+    ``reruns`` are executor attempts that produced no result, shown apart.
     """
-    tasks = sorted({r["task"] for r in runs} | {c["task"] for c in calls})
+    reruns = reruns or []
+    tasks = sorted({r["task"] for r in runs} | {c["task"] for c in calls} | {r["task"] for r in reruns})
     rows = []
     for t in [*tasks, "TOTAL"]:
         rr = runs if t == "TOTAL" else [r for r in runs if r["task"] == t]
         cc = calls if t == "TOTAL" else [c for c in calls if c["task"] == t]
         cc = [c for c in cc if str(c.get("no_call")) not in ("True", "true", "1")]  # failed runs: no call
-        paid = cc  # each call is listed once; a cached reply keeps the cost billed when it was made
+        re_ = reruns if t == "TOTAL" else [r for r in reruns if r["task"] == t]
         rows.append(
             {
                 "task": t,
                 "executor_runs": len(rr),
-                "executor_tokens": int(sum(_tokens(r) or 0 for r in rr)),
+                "executor_tokens_fresh": int(sum(_num(r["tokens_fresh"]) or 0 for r in rr)),
                 "executor_usd_api_equiv": round(sum(_num(r["usd_api_equiv"]) or 0 for r in rr), 4),
+                "reruns": len(re_),
+                "reruns_usd_api_equiv": round(sum(_num(r["usd_api_equiv"]) or 0 for r in re_), 4),
                 "judge_calls": len(cc),
                 "judge_tokens": int(
-                    sum((_num(c.get("input_tokens")) or 0) + (_num(c.get("output_tokens")) or 0) for c in paid)
+                    sum((_num(c.get("input_tokens")) or 0) + (_num(c.get("output_tokens")) or 0) for c in cc)
                 ),
-                "judge_usd_billed": round(sum(_num(c.get("cost_usd")) or 0 for c in paid), 4),
+                "judge_usd": round(sum(_num(c.get("cost_usd")) or 0 for c in cc), 4),
             }
         )
     return rows
@@ -184,41 +247,60 @@ def markdown(
     on_claude = provider(judge_model) == "claude"
     level = int(config.get("stats", {}).get("level", 0.95) * 100)
     beats = sum(1 for r in table1 if r["beats_baseline"] == "yes")
+    named = picks(table1)
+    versions = sorted({r["claude_version"] for r in runs if r.get("claude_version")})
     lines = [
         f"# Results, edition {edition}",
         "",
-        f"**{beats} of {len(table1)} repos beat Claude alone.**",
+        f"**{beats} of {len(table1)} repos beat Claude alone.** Best quality: **{named['best_quality']}**.",
         "",
-        f"Executor: `{config['executor'].get('model')}` · Judge: `{judge_model}` · "
-        f"Win rate = (wins + ½ ties) / pairs, {level}% interval over tasks. "
-        '"Beats" means the whole interval is above 50%.',
+        f"Executor: `{config['executor'].get('model')}` on Claude Code {', '.join(versions) or '?'} · "
+        f"Judge: `{judge_model}` · Win rate = (wins + ½ ties) / pairs, {level}% interval resampling tasks then runs. "
+        '"Beats" means the whole interval is above 50%; repos whose intervals overlap share a rank.',
+    ]
+    if len(versions) > 1:
+        lines += ["", "⚠ Runs come from several Claude Code versions; only same-version pairs were judged."]
+    if on_claude:
+        lines += [
+            "",
+            "⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style."
+            " Read these verdicts next to a judge from another vendor.",
+        ]
+    lines += [
         "",
         "## Table 1: per repo",
         "",
-        "| Repo | Win rate [interval] | Beats Claude alone | Rubric (0-8) | Tasks won | Trigger rate "
-        "| Win rate when triggered | Median USD (API-equiv.) | Token overhead | Median s | Latency overhead "
-        "| Coverage | Flag |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Rank | Repo | Win rate [interval] | Beats Claude alone | Rubric (0-8) | Tasks won | Trigger rate "
+        "| Win rate when triggered | Failed runs | Median USD (API-equiv.) | Cost per win | Fresh tokens × "
+        "| Median s | p90 s | Latency × | Coverage | Flag |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in table1:
         ci = "" if r["ci_low"] is None else f" [{r['ci_low'] * 100:.0f}, {r['ci_high'] * 100:.0f}]"
         if r.get("interval_unit") == "runs":
             ci += "†"
+        rank = f"{r['rank']}{'=' if r['tied'] else ''}"
         lines.append(
-            f"| `{r['repo']}` | {_pct(r['win_rate'])}{ci} | {r['beats_baseline']} | "
+            f"| {rank} | `{r['repo']}` | {_pct(r['win_rate'])}{ci} | {r['beats_baseline']} | "
             f"{_fmt(r['rubric_mean'], '{:.1f}')} | {r['tasks_won']}/{r['tasks_scored']} | "
-            f"{_pct(r['trigger_rate'])} | {_pct(r['win_rate_triggered'])} | "
-            f"{_fmt(r['median_usd'], '${:.3f}')} | {_x(r['token_overhead'])} | "
-            f"{_fmt(r['median_seconds'], '{:.0f}')} | {_x(r['latency_overhead'])} | "
-            f"{_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
+            f"{_pct(r['trigger_rate'])} | {_pct(r['win_rate_triggered'])} | {r['failed_runs']}/{r['runs']} | "
+            f"{_fmt(r['median_usd'], '${:.3f}')} | {_fmt(r['cost_per_win'], '${:.2f}')} | {_x(r['token_overhead'])} | "
+            f"{_fmt(r['median_seconds'], '{:.0f}')} | {_fmt(r['p90_seconds'], '{:.0f}')} | "
+            f"{_x(r['latency_overhead'])} | {_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
         )
     if any(r.get("interval_unit") == "runs" for r in table1):
         lines += [
             "",
-            f"† Fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} tasks: the interval resamples runs, so it covers"
-            " run-to-run noise only, not which tasks were written. Read it as a pilot signal.",
+            f"† Fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} tasks: no verdict. The interval only describes"
+            " these few tasks; read it as a pilot signal.",
         ]
-    if not any(r["flags"] for r in table1):
+    if any(r["flags"] for r in table1):
+        lines += [
+            "",
+            f"Best quality for the cost: **{named.get('best_quality_for_cost')}** · "
+            f"Fastest at equal quality: **{named.get('fastest_at_equal_quality', 'none')}**.",
+        ]
+    else:
         lines += [
             "",
             "Costs and latencies are comparable (no repo above "
@@ -265,16 +347,18 @@ def markdown(
             "The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed."
             if on_claude
             else "Judge cost is what OpenRouter billed, once per call (a rerun reuses cached replies at no cost)."
-        ),
+        )
+        + " Reruns are executor attempts that gave no result (infrastructure errors, stale runs).",
         "",
-        "| Task | Runs | Executor tokens | Executor USD (API-equiv.) | Judge calls | Judge tokens | "
+        "| Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | "
         + ("Judge USD (API-equiv.) |" if on_claude else "Judge USD (billed) |"),
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for c in cost:
         lines.append(
-            f"| {c['task']} | {c['executor_runs']} | {c['executor_tokens']:,} | ${c['executor_usd_api_equiv']:.2f} | "
-            f"{c['judge_calls']} | {c['judge_tokens']:,} | ${c['judge_usd_billed']:.2f} |"
+            f"| {c['task']} | {c['executor_runs']} | {c['executor_tokens_fresh']:,} | "
+            f"${c['executor_usd_api_equiv']:.2f} | {c['reruns']} | ${c['reruns_usd_api_equiv']:.2f} | "
+            f"{c['judge_calls']} | {c['judge_tokens']:,} | ${c['judge_usd']:.2f} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -299,6 +383,7 @@ def summarize(
     contestants: list[Contestant],
     config: dict,
     *,
+    tasks: list[Task] | None = None,
     judge_model: str | None = None,
     root: Path = ROOT,
     readme: bool = False,
@@ -309,7 +394,7 @@ def summarize(
     out.mkdir(parents=True, exist_ok=True)
     judge_model = judge_model or config["judge"]["model"]
     jdir = judge_folder(edition, judge_model, root)
-    write_csv(out / "runs.csv", collect_runs(edition, root))
+    write_csv(out / "runs.csv", collect_runs(edition, config, root, tasks))
     runs = read_csv(out / "runs.csv")
     pairs = read_csv(jdir / "pairs.csv")
     rubric = read_csv(jdir / "rubric.csv")
@@ -320,10 +405,11 @@ def summarize(
         else read_csv(jdir / "judge_calls.csv")
     )
     table1 = repo_table(runs, pairs, rubric, contestants, config)
-    cost = eval_cost(runs, calls)
-    write_csv(jdir / "eval_cost.csv", cost)
-    md = markdown(edition, table1, runs=runs, pairs=pairs, cost=cost, config=config, judge_model=judge_model)
+    cost = eval_cost(runs, calls, collect_reruns(edition, root))
     jdir.mkdir(parents=True, exist_ok=True)
+    write_csv(jdir / "eval_cost.csv", cost)
+    write_csv(jdir / "repos.csv", [{**r, "flags": ";".join(r["flags"])} for r in table1])
+    md = markdown(edition, table1, runs=runs, pairs=pairs, cost=cost, config=config, judge_model=judge_model)
     (jdir / "summary.md").write_text(md, encoding="utf-8")
     headline = judge_model == config["judge"]["model"]
     if headline:
