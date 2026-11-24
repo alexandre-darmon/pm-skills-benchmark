@@ -1,4 +1,4 @@
-"""Win rates and intervals. Pure Python, no model call.
+"""Rubric gains, win rates and intervals. Pure Python, no model call.
 
 The bootstrap is ai-pm-skills' eval_stats.bootstrap_ci: cases (here, tasks) are resampled,
 runs of one task are averaged first since they share the same brief, and each resampled
@@ -175,4 +175,73 @@ def position_bias(pairs: list[dict]) -> dict:
         "same_slot_rate": same / n if n else None,
         "disagreement": disagree,
         "disagreement_rate": disagree / n if n else None,
+    }
+
+
+def mean_gain(arm_by_task: dict[str, list[float]], base_by_task: dict[str, list[float]]) -> float | None:
+    """Mean over shared tasks of (repo's mean score - baseline's mean score) on that task."""
+    shared = [t for t, v in arm_by_task.items() if v and base_by_task.get(t)]
+    if not shared:
+        return None
+    return sum(sum(arm_by_task[t]) / len(arm_by_task[t]) - sum(base_by_task[t]) / len(base_by_task[t])
+               for t in shared) / len(shared)  # fmt: skip
+
+
+def gain(
+    arm_by_task: dict[str, list[float]], base_by_task: dict[str, list[float]], draws=10_000, level=0.95, seed=0
+) -> dict:
+    """Rubric gain of a repo over the baseline, in points, with a two-stage bootstrap interval.
+
+    The gain on a task is the repo's mean score minus the baseline's; the headline is the mean
+    over tasks, each task counting once. Runs are independent samples, so the repo's and the
+    baseline's runs are never paired: each draw resamples tasks with replacement, then, within
+    each drawn task, the repo's runs and the baseline's runs separately. The interval therefore
+    covers which tasks were written and the run-to-run noise of both arms.
+
+    ``beats_baseline`` needs at least ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks: "yes" when the whole
+    interval is above 0, "no" when below, "tie" otherwise; with fewer tasks "n/a (pilot)".
+    """
+    shared = sorted(t for t, v in arm_by_task.items() if v and base_by_task.get(t))
+    point = mean_gain(arm_by_task, base_by_task)
+    runs = sum(len(arm_by_task[t]) for t in shared)
+    lo = hi = None
+    if shared and runs + sum(len(base_by_task[t]) for t in shared) > 2:
+        rng = random.Random(seed)
+        groups = [(arm_by_task[t], base_by_task[t]) for t in shared]
+        k = len(groups)
+
+        def resampled_mean(g):  # Rao-Wu stretch, as in bootstrap_ci: 3 runs must not look like certainty
+            n = len(g)
+            m = sum(g) / n
+            stretch = math.sqrt(n / (n - 1)) if n > 1 else 0.0
+            return m + stretch * (sum(g[int(rng.random() * n)] for _ in range(n)) / n - m)
+
+        draws_out = []
+        for _ in range(draws):
+            total = 0.0
+            for _t in range(k):
+                a, b = groups[int(rng.random() * k)]
+                total += resampled_mean(a) - resampled_mean(b)
+            draws_out.append(total / k)
+        draws_out.sort()
+        tail = (1 - level) / 2
+        lo, hi = draws_out[int(draws * tail)], draws_out[min(draws - 1, int(draws * (1 - tail)))]
+    enough = len(shared) >= MIN_TASKS_FOR_TASK_INTERVAL
+    if lo is None:
+        verdict = "n/a"
+    elif not enough:
+        verdict = "n/a (pilot)"
+    else:
+        verdict = "yes" if lo > 0 else "no" if hi < 0 else "tie"
+    by_task = {t: mean_gain({t: arm_by_task[t]}, {t: base_by_task[t]}) for t in shared}
+    return {
+        "gain": point,
+        "gain_low": lo,
+        "gain_high": hi,
+        "runs_scored": runs,
+        "interval_unit": "tasks" if enough else ("runs" if lo is not None else None),
+        "tasks_better": sum(1 for g in by_task.values() if g > 0),
+        "tasks_worse": sum(1 for g in by_task.values() if g < 0),
+        "tasks_scored": len(shared),
+        "beats_baseline": verdict,
     }

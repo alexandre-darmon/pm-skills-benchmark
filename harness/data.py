@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE = "baseline"
 TASK_DIR_RE = re.compile(r"^(T\d{2})-[a-z0-9-]+$")
 INSTALL_MODES = ("marketplace", "plugin", "skills")
+RUBRIC_SIZE = 10  # criteria per task: the score is out of 10
 
 
 class DataError(ValueError):
@@ -217,8 +218,8 @@ def load_tasks(root: Path | None = None, ids: list[str] | None = None, private: 
             raise DataError(f"{d.name}: {Path(exc.filename).name} is missing") from None
         if not prompt.strip():
             raise DataError(f"{d.name}/prompt.md: empty brief")
-        if len(rubric) != 8:
-            raise DataError(f"{d.name}/rubric.md: needs 8 numbered criteria, found {len(rubric)}")
+        if len(rubric) != RUBRIC_SIZE:
+            raise DataError(f"{d.name}/rubric.md: needs {RUBRIC_SIZE} numbered criteria, found {len(rubric)}")
         tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta, held_out))
     if ids:
         missing = sorted(set(ids) - {t.id for t in tasks})

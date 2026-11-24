@@ -1,4 +1,4 @@
-"""Command line: python -m harness <check|fetch|build|run|judge|summarize> [options]."""
+"""Command line: python -m harness <check|fetch|build|run|proxy-check|judge|summarize|calibrate> [options]."""
 
 from __future__ import annotations
 
@@ -226,7 +226,7 @@ def main(argv=None) -> int:
     pc.add_argument("--edition", help="edition holding the proxy arm's runs of that task (default: config)")
     pc.add_argument("--runs", type=int, default=3)
     pc.set_defaults(func=cmd_proxy_check)
-    j = sub.add_parser("judge", help="blind pairwise + rubric judging (Claude account, OpenRouter or Jev; cached)")
+    j = sub.add_parser("judge", help="blind rubric judging, 0-10 (Claude account, OpenRouter or Jev; cached)")
     j.add_argument("--edition")
     j.add_argument("--dry-run", action="store_true", help="count calls, no call")
     j.add_argument(
@@ -237,15 +237,17 @@ def main(argv=None) -> int:
     s = sub.add_parser("summarize", help="runs.csv, eval_cost.csv, summary.md")
     s.add_argument("--edition")
     s.add_argument("--readme", action="store_true", help="also refresh Table 1 in README.md")
-    s.add_argument("--model", help="whose verdicts to summarize (default: config judge.model)")
+    s.add_argument("--model", help="whose scores to summarize (default: config judge.model)")
     s.set_defaults(func=cmd_summarize)
 
-    k = sub.add_parser("calibrate", help="blind sheet of judged pairs for a person, then judge-human agreement")
+    k = sub.add_parser(
+        "calibrate", help="blind sheet of judged answers for a person, then judge-human agreement per criterion"
+    )
     k.add_argument("action", choices=["sample", "score"])
     k.add_argument("--edition")
-    k.add_argument("--n", type=int, default=30)
+    k.add_argument("--n", type=int, default=calibrate.MIN_ANSWERS, help="answers on the sheet")
     k.add_argument("--seed", type=int, default=0)
-    k.add_argument("--model", help="judge whose verdicts are calibrated (default: config judge.model)")
+    k.add_argument("--model", help="judge whose scores are calibrated (default: config judge.model)")
     k.set_defaults(func=cmd_calibrate)
 
     args = p.parse_args(argv)

@@ -16,3 +16,4 @@ results/dev*/
 runs-private/
 outputs-private/
 results/**/cache-private/
+results/**/private/

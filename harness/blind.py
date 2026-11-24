@@ -15,25 +15,32 @@ from __future__ import annotations
 
 import re
 
+_I = r"\bI(?:'ve|'m|'ll| have| am| will)?\s+"  # first person: the agent talking about itself
 _CI = [  # case-insensitive
     # A skill or plugin named as such: "this skill", "the `create-prd` skill", "via the pm-toolkit plugin".
     r"\b(?:this|that|my|these|those)\s+(?:skill|plugin)s?\b",
     r"\b(?:the|a|using|via|per|loaded|following)\s+(?:the\s+)?(?:`[^`\n]+`|\w+[-:][\w:-]*)\s+(?:skill|plugin)s?\b",
+    # "the skill's template", "the skill asks", "following the skill"
+    r"\b(?:the|this|that)\s+(?:skill|plugin)(?:'s|s'|\s+(?:asks|says|notes|recommends|suggests|requires|template"
+    r"|guidance|format|structure|instructions|workflow))\b",
+    r"\b(?:per|following|using|from|via)\s+the\s+(?:skill|plugin)s?\b",
     r"\b(?:skill|plugin)s?\s+(?:file|tool|loaded|instructions?|template|guidance|says|recommends|suggests)\b",
     r"\bSKILL\.md\b",
     r"\bplugin\.json\b",
     r"\bsub-?agents?\b",
-    # The sandbox showing through: the agent could not, or chose not to, save a file.
-    r"\b(?:can(?:no|')t|could(?:n't| not)|unable to|not able to)\s+(?:save|write|create|attach)\b",
-    r"\b(?:didn't|did not|haven't|have not|won't|will not)\s+(?:be\s+)?(?:save|saved|write|written|create|created)\b",
-    r"\bto a file\b",
-    r"\b(?:save|write|export)\s+(?:this|it)\s+(?:to|as)\b",
-    r"\b(?:file|write) (?:access|permission)s?\b",
-    r"\bpermission to (?:write|create|save)\b",
+    # The sandbox showing through, always in the first person ("I didn't save this to a file"), so
+    # that ordinary content such as "the vendor will not save prompts" is never touched.
+    _I + r"(?:can(?:no|')t|could(?:n't| not)|did(?:n't| not)|have(?:n't| not)|won't|will not|was unable to"
+    r"|am unable to|am not able to)\s+(?:be\s+)?(?:save|saved|write|written|create|created|attach|export)\b",
+    _I + r"can\s+(?:also\s+)?(?:save|write|export)\s+(?:this|it)\b",
+    r"\bI\b[^.\n]*\b(?:to|into|as) a (?:local )?file\b",
+    r"\b(?:no|without|lack(?:ing)?)\s+(?:file|write) (?:access|permissions?)\b",
+    r"\bpermission to (?:write|create|save) (?:files?|to disk)\b",
     r"\b(?:bash|shell|scripts?)\s+(?:isn't|is not|aren't|are not)\s+(?:available|permitted|allowed)\b",
     r"\bdisabled in this (?:session|environment)\b",
     r"\bpaste (?:it|this) into (?:a|your) file\b",
     r"`[\w./-]+\.(?:md|py|json|csv|ya?ml|txt|docx|pdf)`",  # a file name in backticks
+    r"(?<![\w/`])\b[\w-]+\.md\b",  # a bare Markdown file name
     r"(?<![\w/])/[a-z][a-z0-9]*-[a-z0-9-]+\b",  # a slash command such as /create-prd
     r"`/[a-z][\w-]*`",
 ]
@@ -49,6 +56,11 @@ _PAREN = re.compile(r"\s*\([^()\n]*\)")
 _RESIDUE = re.compile(r"^[\s*_`)(\[\]#>:;,.\-–—|]*$")
 
 
+# Names that are not PM vocabulary: repo or plugin ids ("phuryn-pm-skills", "pm-execution"),
+# PRD-writing skills ("create-prd"), anything named after skills.
+STRONG_NAME = re.compile(r"(?:^|-)pm(?:-|$)|prd|skills?(?:-|$)|^bench-")
+
+
 def name_tells(names) -> list[str]:
     """Patterns for skill, plugin and agent names, only where they read as identifiers.
 
@@ -61,6 +73,8 @@ def name_tells(names) -> list[str]:
     for n in sorted({n for n in names if len(n) >= 4}, key=len, reverse=True):
         e = re.escape(n)
         out += [rf"`{e}`", rf"(?<![\w-])/{e}\b", rf"[\w-]:{e}\b", rf"\b{e}\.md\b"]
+        if STRONG_NAME.search(n):  # cannot be an ordinary PM word: a tell even as a bare word
+            out.append(rf"(?<![\w-]){e}(?![\w-])")
     return out
 
 
@@ -99,6 +113,10 @@ def blind(text: str, names: list[str] | tuple[str, ...] = ()) -> str:
     for line in text.split("\n"):
         if not has_tell(line):
             lines.append(line)
+            continue
+        if line.lstrip().startswith("|"):  # a table row: blank the cell, keep the row and its columns
+            cells = line.split("|")
+            lines.append("|".join(" " if has_tell(c) else c for c in cells))
             continue
         kept = [s for s in (_clean_sentence(s, has_tell) for s in _sentences(line)) if s]
         out = " ".join(kept)

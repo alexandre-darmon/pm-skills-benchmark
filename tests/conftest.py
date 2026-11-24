@@ -8,6 +8,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+FIXTURE_TASKS = (
+    Path(__file__).resolve().parent / "fixtures" / "tasks"
+)  # stable tasks: tests never depend on the protocol's
 sys.path.insert(0, str(ROOT))
 
 

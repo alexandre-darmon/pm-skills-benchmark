@@ -1,11 +1,11 @@
 """CSVs and Markdown for one edition: runs.csv, repos.csv, eval_cost.csv and summary.md.
 
 Reads the kept runs through ``judge.kept`` (the same set the judge graded, failed runs included)
-and one judge's verdicts from results/<edition>/judges/<model>/. Decisions follow the PRD:
+and one judge's rubric scores from results/<edition>/judges/<model>/. Decisions follow the PRD:
 
-- quality first: repos are sorted by win rate, and repos whose intervals overlap are tied
-  (same rank), never ranked apart (§5.7);
-- "beats Claude alone" only when the whole interval is above 50 %, and only with 3 tasks or more;
+- quality first: repos are sorted by rubric gain over Claude alone (points out of 10), and repos
+  whose intervals overlap are tied (same rank), never ranked apart (§5.7);
+- "beats Claude alone" only when the whole gain interval is above 0, and only with 3 tasks or more;
 - one named pick, best quality, which can be "none"; the two secondary picks only when some repo
   exceeds a guardrail (§5.7);
 - cost and latency flagged only above the guardrail multipliers (§5.6). Tokens for the cost
@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 
 from . import jev, plots, stats, traces
-from .data import BASELINE, ROOT, Contestant, Task, runs_root
+from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
 from .judge import judge_folder, kept, provider
 from .tables import read_csv, write_csv
 
@@ -121,12 +121,10 @@ def _hard_criteria(criteria: list[dict], table1: list[dict], held: set[str]) -> 
     return out
 
 
-def _gain(r) -> str:
-    """Rubric gain in points, signed, with its interval."""
-    g = r.get("rubric_gain")
+def _signed(g, lo=None, hi=None) -> str:
+    """A gain in points, signed, with its interval when there is one."""
     if g is None:
         return "—"
-    lo, hi = r.get("rubric_gain_low"), r.get("rubric_gain_high")
     ci = "" if lo is None else f" [{lo:+.1f}, {hi:+.1f}]"
     return f"{g:+.1f}{ci}"
 
@@ -135,25 +133,42 @@ def _x(x):
     return "—" if x is None else f"{x:.1f}×"
 
 
-def rubric_gain(arm: str, rubric: list[dict], draws: int = 10_000, level: float = 0.95) -> dict:
-    """Rubric score of a repo minus the baseline's, run n against run n on each task (as in the
-    pairwise judging), with a two-stage bootstrap interval over tasks then runs."""
+def points(row: dict) -> float | None:
+    """A rubric row's score out of RUBRIC_SIZE (rows judged against another criteria count are rescaled)."""
+    score = _num(row.get("score"))
+    if score is None:
+        return None
+    top = _num(row.get("max")) or len(row.get("criteria") or "") or RUBRIC_SIZE
+    return score * RUBRIC_SIZE / top
 
-    def scores(a):
-        out: dict = {}
-        for r in sorted(rubric, key=lambda r: (r["task"], int(r["run"]))):
-            if r["arm"] == a and r.get("score") not in (None, ""):
-                out.setdefault(r["task"], []).append(float(r["score"]))
-        return out
 
-    mine, base = scores(arm), scores(BASELINE)
-    diffs = {t: [a - b for a, b in zip(v, base.get(t, []), strict=False)] for t, v in mine.items()}
-    diffs = {t: d for t, d in diffs.items() if d}
-    n = sum(len(d) for d in diffs.values())
-    if not n:
-        return {"rubric_gain": None, "rubric_gain_low": None, "rubric_gain_high": None}
-    lo, hi = stats.two_stage_ci(list(diffs.values()), draws=draws, level=level) if n >= 2 else (None, None)
-    return {"rubric_gain": sum(sum(d) for d in diffs.values()) / n, "rubric_gain_low": lo, "rubric_gain_high": hi}
+def scores_by_task(rubric: list[dict], arm: str, only: set | None = None) -> dict[str, list[float]]:
+    """{task: [scores of the arm's runs]}; ``only`` keeps the (task, run) pairs it lists."""
+    out: dict = {}
+    for r in sorted(rubric, key=lambda r: (r["task"], int(r["run"]))):
+        if r["arm"] != arm or (only is not None and (r["task"], str(r["run"])) not in only):
+            continue
+        p = points(r)
+        if p is not None:
+            out.setdefault(r["task"], []).append(p)
+    return out
+
+
+def task_gains(rubric: list[dict], held: set[str]) -> list[dict]:
+    """Per repo and task: mean score, baseline mean score and gain; held-out tasks pooled as one."""
+    base = scores_by_task(rubric, BASELINE)
+    out = []
+    for arm in sorted({r["arm"] for r in rubric} - {BASELINE}):
+        mine = scores_by_task(rubric, arm)
+        public = [t for t in mine if t not in held and t in base]
+        for t in public:
+            score, ref = sum(mine[t]) / len(mine[t]), sum(base[t]) / len(base[t])
+            out.append({"arm": arm, "task": t, "score": score, "baseline": ref, "gain": score - ref})
+        hidden = [t for t in mine if t in held and t in base]
+        if hidden:
+            g = stats.mean_gain({t: mine[t] for t in hidden}, {t: base[t] for t in hidden})
+            out.append({"arm": arm, "task": "held-out", "score": None, "baseline": None, "gain": g})
+    return out
 
 
 def criteria_rates(rubric: list[dict]) -> list[dict]:
@@ -174,31 +189,31 @@ def criteria_rates(rubric: list[dict]) -> list[dict]:
 
 
 def repo_table(
-    runs: list[dict], pairs: list[dict], rubric: list[dict], contestants: list[Contestant], config: dict
+    runs: list[dict],
+    rubric: list[dict],
+    contestants: list[Contestant],
+    config: dict,
+    pairs: list[dict] | None = None,
 ) -> list[dict]:
-    """Table 1 rows, one per repo with data, sorted by win rate, with tie ranks."""
+    """Table 1 rows, one per repo with data, sorted by rubric gain, with tie ranks.
+
+    ``pairs`` (optional pairwise verdicts) only add a secondary win-rate column.
+    """
     draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
     level = config.get("stats", {}).get("level", 0.95)
     g = config.get("guardrails", {})
     base_runs = [r for r in runs if r["arm"] == BASELINE]
     base_tokens = stats.median([_num(r["tokens_fresh"]) for r in base_runs])
     base_secs = stats.median([_num(r["seconds"]) for r in base_runs])
+    base_scores = scores_by_task(rubric, BASELINE)
     by_id = {c.id: c for c in contestants}
     rows = []
     for arm in sorted({r["arm"] for r in runs} - {BASELINE}):
         mine = [r for r in runs if r["arm"] == arm]
-        my_pairs = [p for p in pairs if p["arm"] == arm]
-        by_task: dict = {}
-        for p in my_pairs:
-            by_task.setdefault(p["task"], []).append(p["verdict"] or None)
-        wr = stats.win_rate(by_task, draws=draws, level=level)
+        my_scores = scores_by_task(rubric, arm)
+        gain = stats.gain(my_scores, base_scores, draws=draws, level=level)
         invoked = {(r["task"], str(r["run"])) for r in mine if str(r["invoked"]) == "1"}
-        trig_task: dict = {}
-        for p in my_pairs:
-            if (p["task"], str(p["run"])) in invoked:
-                trig_task.setdefault(p["task"], []).append(p["verdict"] or None)
-        wr_trig = stats.win_rate(trig_task, draws=200, level=level)["win_rate"] if trig_task else None
-        scores = [_num(r["score"]) for r in rubric if r["arm"] == arm and r.get("score") not in (None, "")]
+        flat = [s for v in my_scores.values() for s in v]
         tokens = stats.median([_num(r["tokens_fresh"]) for r in mine])
         secs = stats.median([_num(r["seconds"]) for r in mine])
         tok_x = tokens / base_tokens if tokens and base_tokens else None
@@ -213,36 +228,43 @@ def repo_table(
         if c and c.coverage:
             coverage = sum(1 for v in c.coverage.values() if v) / len(c.coverage)
         usd = [_num(r["usd_api_equiv"]) for r in mine]
-        rows.append(
-            {
-                "arm": arm,
-                "repo": c.repo if c else arm,
-                **wr,
-                "win_rate_triggered": wr_trig,
-                "rubric_mean": sum(scores) / len(scores) if scores else None,
-                **rubric_gain(arm, rubric, draws=draws, level=level),
-                "runs": len(mine),
-                "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
-                "median_usd": stats.median(usd),
-                "cost_per_win": sum(u or 0 for u in usd) / wr["win"] if wr["win"] else None,
-                "median_tokens_fresh": tokens,
-                "median_tokens_in": stats.median([_num(r["tokens_in"]) for r in mine]),
-                "median_tokens_out": stats.median([_num(r["tokens_out"]) for r in mine]),
-                "median_tokens_cache_read": stats.median([_num(r["tokens_cache_read"]) for r in mine]),
-                "token_overhead": tok_x,
-                "median_seconds": secs,
-                "p90_seconds": stats.p90([_num(r["seconds"]) for r in mine]),
-                "latency_overhead": sec_x,
-                "trigger_rate": len(invoked) / len(mine) if mine else None,
-                "coverage": coverage,
-                "flags": flags,
-            }
-        )
-    rows.sort(key=lambda r: (r["win_rate"] is None, -(r["win_rate"] or 0)))
+        row = {
+            "arm": arm,
+            "repo": c.repo if c else arm,
+            "score": sum(flat) / len(flat) if flat else None,
+            **gain,
+            "gain_triggered": stats.mean_gain(scores_by_task(rubric, arm, invoked), base_scores),
+            "runs": len(mine),
+            "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
+            "median_usd": stats.median(usd),
+            "median_tokens_fresh": tokens,
+            "median_tokens_in": stats.median([_num(r["tokens_in"]) for r in mine]),
+            "median_tokens_out": stats.median([_num(r["tokens_out"]) for r in mine]),
+            "median_tokens_cache_read": stats.median([_num(r["tokens_cache_read"]) for r in mine]),
+            "token_overhead": tok_x,
+            "median_seconds": secs,
+            "p90_seconds": stats.p90([_num(r["seconds"]) for r in mine]),
+            "latency_overhead": sec_x,
+            "trigger_rate": len(invoked) / len(mine) if mine else None,
+            "coverage": coverage,
+            "flags": flags,
+        }
+        if pairs:
+            by_task: dict = {}
+            for p in pairs:
+                if p["arm"] == arm:
+                    by_task.setdefault(p["task"], []).append(p["verdict"] or None)
+            wr = stats.win_rate(by_task, draws=draws, level=level)
+            row.update({"pairwise_win_rate": wr["win_rate"], "pairwise_low": wr["ci_low"],
+                        "pairwise_high": wr["ci_high"], "pairwise_pairs": wr["pairs"]})  # fmt: skip
+        rows.append(row)
+    rows.sort(key=lambda r: (r["gain"] is None, -(r["gain"] or 0)))
     rank = 0
     for i, r in enumerate(rows):
         prev = rows[i - 1] if i else None
-        tied = prev is not None and stats.overlaps((prev["ci_low"], prev["ci_high"]), (r["ci_low"], r["ci_high"]))
+        tied = prev is not None and stats.overlaps(
+            (prev["gain_low"], prev["gain_high"]), (r["gain_low"], r["gain_high"])
+        )
         rank = rank if tied else i + 1
         r["rank"] = rank
     for r in rows:
@@ -269,26 +291,23 @@ def picks(table1: list[dict]) -> dict:
     return out
 
 
-def public_vs_held_out(table1: list[dict], pairs: list[dict], held: set[str], config: dict) -> list[dict]:
-    """Per repo, the win rate on public tasks (with its interval) and on held-out tasks. A held-out
-    rate outside the public interval is reported: the public briefs may have been tuned for (§5.1)."""
+def public_vs_held_out(table1: list[dict], rubric: list[dict], held: set[str], config: dict) -> list[dict]:
+    """Per repo, the gain on public tasks (with its interval) and on held-out tasks. A held-out
+    gain outside the public interval is reported: the public briefs may have been tuned for (§5.1)."""
     draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
+    base = scores_by_task(rubric, BASELINE)
     out = []
     for r in table1:
-        public: dict = {}
-        hidden: dict = {}
-        for p in pairs:
-            if p["arm"] == r["arm"]:
-                (hidden if p["task"] in held else public).setdefault(p["task"], []).append(p["verdict"] or None)
-        pw = stats.win_rate(public, draws=draws)
-        hw = stats.win_rate(hidden, draws=200)
+        mine = scores_by_task(rubric, r["arm"])
+        public = stats.gain({t: v for t, v in mine.items() if t not in held}, base, draws=draws)
+        hidden = stats.mean_gain({t: v for t, v in mine.items() if t in held}, base)
         diverges = (
-            hw["win_rate"] is not None
-            and pw["ci_low"] is not None
-            and not (pw["ci_low"] <= hw["win_rate"] <= pw["ci_high"])
+            hidden is not None
+            and public["gain_low"] is not None
+            and not (public["gain_low"] <= hidden <= public["gain_high"])
         )
-        out.append({"repo": r["repo"], "public": pw["win_rate"], "public_low": pw["ci_low"],
-                    "public_high": pw["ci_high"], "held_out": hw["win_rate"], "diverges": diverges})  # fmt: skip
+        out.append({"repo": r["repo"], "public": public["gain"], "public_low": public["gain_low"],
+                    "public_high": public["gain_high"], "held_out": hidden, "diverges": diverges})  # fmt: skip
     return out
 
 
@@ -324,81 +343,101 @@ def eval_cost(runs: list[dict], calls: list[dict], reruns: list[dict] | None = N
     return rows
 
 
+def _judge_notes(judge_model: str, judge_meta: dict, calls: list[dict]) -> list[str]:
+    """What the reader must know about the judge: its family, how it samples, its blind spots."""
+    lines = []
+    if provider(judge_model) == "claude":
+        lines += [
+            "",
+            "⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style."
+            " Read these scores next to a judge from another vendor.",
+            "",
+            "The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer"
+            " again can give a different score. Each answer is judged once and the reply is cached; the calibration"
+            " sheet measures how far its criterion calls are from a human's.",
+        ]
+    elif jev.is_decision(judge_model):
+        long_calls = [c for c in calls if c.get("long_context") in (True, "True", "true")]
+        made = [c for c in calls if c.get("long_context") is not None and c.get("long_context") != ""]
+        lines += [
+            "",
+            "Judge is a decision model: it returns a weighted level per criterion, not text or quotes, so its"
+            " scores cannot be audited answer by answer.",
+        ]
+        if made:
+            lines.append(
+                f"{len(long_calls)} of {len(made)} of its calls ({len(long_calls) / len(made):.0%}) were long enough"
+                f" (over {jev.LONG_CONTEXT_BYTES:,} bytes) to run in its slower, less accurate long-context mode."
+            )
+    else:
+        lines += ["", f"The judge samples at {judge_meta.get('settings', {}).get('sampling', 'temperature 0')}."]
+    return lines
+
+
 def markdown(
     edition: str,
     table1: list[dict],
     *,
     runs: list[dict],
-    pairs: list[dict],
+    rubric: list[dict],
     cost: list[dict],
     config: dict,
     judge_model: str,
     held: set[str] | None = None,
     split: list[dict] | None = None,
     criteria: list[dict] | None = None,
+    pairs: list[dict] | None = None,
+    judge_meta: dict | None = None,
+    calls: list[dict] | None = None,
 ) -> str:
     """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1)."""
     held = held or set()
+    pairs = pairs or []
 
     def alias(task: str) -> str:
         return "held-out" if task in held else task
 
     on_claude = provider(judge_model) == "claude"
-    bias = stats.position_bias(pairs)
     level = int(config.get("stats", {}).get("level", 0.95) * 100)
     beats = sum(1 for r in table1 if r["beats_baseline"] == "yes")
     named = picks(table1)
     versions = sorted({r["claude_version"] for r in runs if r.get("claude_version")})
+    base = [s for v in scores_by_task(rubric, BASELINE).values() for s in v]
+    base_mean = sum(base) / len(base) if base else None
     lines = [
         f"# Results, edition {edition}",
         "",
-        f"**{beats} of {len(table1)} repos beat Claude alone.** Best quality: **{named['best_quality']}**.",
+        f"**{beats} of {len(table1)} repos beat Claude alone.** Best quality: **{named['best_quality']}**. "
+        f"Claude alone scores **{_fmt(base_mean, '{:.1f}')}/{RUBRIC_SIZE}** on average.",
         "",
         f"Executor: `{config['executor'].get('model')}` on Claude Code {', '.join(versions) or '?'} · "
-        f"Judge: `{judge_model}` · Win rate = (wins + ½ ties) / pairs, {level}% interval resampling tasks then runs. "
-        '"Beats" means the whole interval is above 50%; repos whose intervals overlap share a rank.',
+        f"Judge: `{judge_model}` · Each answer is scored blind against its task's {RUBRIC_SIZE} strict criteria"
+        " (met only with a quoted passage that proves it). Gain = repo's score minus Claude alone's, task by task,"
+        f" averaged over tasks; {level}% interval resampling tasks, then each arm's runs. "
+        '"Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.',
     ]
-    if bias["judged_pairs"]:
-        lines += [
-            "",
-            f"Position bias of the judge: on {bias['same_slot']} of {bias['judged_pairs']} pairs "
-            f"({bias['same_slot_rate']:.0%}) it picked the same slot in both orders; the two orders disagreed on "
-            f"{bias['disagreement']} ({bias['disagreement_rate']:.0%}). Each disagreement counts as a tie.",
-        ]
     if len(versions) > 1:
-        lines += ["", "⚠ Runs come from several Claude Code versions; only same-version pairs were judged."]
-    if jev.is_decision(judge_model):
-        lines += [
-            "",
-            "Judge is a decision model: it returns a weighted preference level, not text, so its verdicts cannot be"
-            " audited answer by answer.",
-        ]
-    if on_claude:
-        lines += [
-            "",
-            "⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style."
-            " Read these verdicts next to a judge from another vendor.",
-        ]
+        lines += ["", "⚠ Runs come from several Claude Code versions: compare them with care."]
+    lines += _judge_notes(judge_model, judge_meta or {}, calls or [])
     lines += [
         "",
         "## Table 1: per repo",
         "",
-        "| Rank | Repo | Win rate [interval] | Beats Claude alone | Rubric (0-8) | Rubric gain [interval] "
-        "| Tasks won | Trigger rate "
-        "| Win rate when triggered | Failed runs | Median USD (API-equiv.) | Cost per win | Fresh tokens × "
-        "| Median s | p90 s | Latency × | Coverage | Flag |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        f"| Rank | Repo | Score (0-{RUBRIC_SIZE}) | Gain vs Claude alone [interval] | Beats Claude alone "
+        "| Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) "
+        "| Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in table1:
-        ci = "" if r["ci_low"] is None else f" [{r['ci_low'] * 100:.0f}, {r['ci_high'] * 100:.0f}]"
+        ci = _signed(r["gain"], r["gain_low"], r["gain_high"])
         if r.get("interval_unit") == "runs":
             ci += "†"
         rank = f"{r['rank']}{'=' if r['tied'] else ''}"
         lines.append(
-            f"| {rank} | `{r['repo']}` | {_pct(r['win_rate'])}{ci} | {r['beats_baseline']} | "
-            f"{_fmt(r['rubric_mean'], '{:.1f}')} | {_gain(r)} | {r['tasks_won']}/{r['tasks_scored']} | "
-            f"{_pct(r['trigger_rate'])} | {_pct(r['win_rate_triggered'])} | {r['failed_runs']}/{r['runs']} | "
-            f"{_fmt(r['median_usd'], '${:.3f}')} | {_fmt(r['cost_per_win'], '${:.2f}')} | {_x(r['token_overhead'])} | "
+            f"| {rank} | `{r['repo']}` | {_fmt(r['score'], '{:.1f}')} | {ci} | {r['beats_baseline']} | "
+            f"{r['tasks_better']} / {r['tasks_worse']} of {r['tasks_scored']} | "
+            f"{_pct(r['trigger_rate'])} | {_signed(r['gain_triggered'])} | {r['failed_runs']}/{r['runs']} | "
+            f"{_fmt(r['median_usd'], '${:.3f}')} | {_x(r['token_overhead'])} | "
             f"{_fmt(r['median_seconds'], '{:.0f}')} | {_fmt(r['p90_seconds'], '{:.0f}')} | "
             f"{_x(r['latency_overhead'])} | {_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
         )
@@ -425,30 +464,43 @@ def markdown(
             "",
             "## Public and held-out tasks",
             "",
-            "| Repo | Public win rate [interval] | Held-out win rate | Held-out outside the public interval |",
+            "| Repo | Public gain [interval] | Held-out gain | Held-out outside the public interval |",
             "| --- | --- | --- | --- |",
         ]
         for r in split:
-            ci = "" if r["public_low"] is None else f" [{r['public_low'] * 100:.0f}, {r['public_high'] * 100:.0f}]"
             lines.append(
-                f"| `{r['repo']}` | {_pct(r['public'])}{ci} | {_pct(r['held_out'])} | "
-                f"{'**yes**' if r['diverges'] else 'no'} |"
+                f"| `{r['repo']}` | {_signed(r['public'], r['public_low'], r['public_high'])} | "
+                f"{_signed(r['held_out'])} | {'**yes**' if r['diverges'] else 'no'} |"
             )
-    public = sorted({p["task"] for p in pairs} - held)
-    tasks = public + (["held-out"] if held & {p["task"] for p in pairs} else [])
+    per_task = task_gains(rubric, held)
+    tasks = sorted({g["task"] for g in per_task} - {"held-out"})
+    if any(g["task"] == "held-out" for g in per_task):
+        tasks.append("held-out")
+    base_by_task = scores_by_task(rubric, BASELINE)
     lines += [
         "",
-        "## Table 2: per task (W/T/L across runs)"
-        + (f"; the {len(held)} held-out tasks in one column" if held else ""),
+        f"## Table 2: per task, score out of {RUBRIC_SIZE} (gain vs Claude alone)"
+        + (f"; the {len(held)} held-out tasks in one column, gain only" if held else ""),
         "",
         "| Repo | " + " | ".join(tasks) + " |",
         "| --- | " + " | ".join("---" for _ in tasks) + " |",
+        "| Claude alone | "
+        + " | ".join(
+            "—" if t == "held-out" or t not in base_by_task else f"{sum(base_by_task[t]) / len(base_by_task[t]):.1f}"
+            for t in tasks
+        )
+        + " |",
     ]
     for r in table1:
         cells = []
         for t in tasks:
-            v = [p["verdict"] for p in pairs if p["arm"] == r["arm"] and alias(p["task"]) == t]
-            cells.append(f"{v.count('win')}/{v.count('tie')}/{v.count('loss')}" if v else "—")
+            g = next((x for x in per_task if x["arm"] == r["arm"] and x["task"] == t), None)
+            if g is None:
+                cells.append("—")
+            elif g["score"] is None:
+                cells.append(_signed(g["gain"]))
+            else:
+                cells.append(f"{g['score']:.1f} ({g['gain']:+.1f})")
         lines.append(f"| `{r['repo']}` | " + " | ".join(cells) + " |")
     hard = _hard_criteria(criteria or [], table1, held)
     if hard:
@@ -505,6 +557,30 @@ def markdown(
             f"${c['executor_usd_api_equiv']:.2f} | {c['reruns']} | ${c['reruns_usd_api_equiv']:.2f} | "
             f"{c['judge_calls']} | {c['judge_tokens']:,} | ${c['judge_usd']:.2f} |"
         )
+    if pairs:
+        bias = stats.position_bias(pairs)
+        lines += [
+            "",
+            "## Secondary: pairwise comparison",
+            "",
+            "Pairwise judging was switched on for this edition (`judge.pairwise`). It is not the ranking measure:"
+            " a judge comparing two answers is more swayed by length and tone than one checking criteria.",
+            "",
+            "| Repo | Pairwise win rate [interval] | Pairs |",
+            "| --- | --- | --- |",
+        ]
+        for r in table1:
+            if r.get("pairwise_pairs"):
+                lo, hi = r.get("pairwise_low"), r.get("pairwise_high")
+                ci = "" if lo is None else f" [{lo * 100:.0f}, {hi * 100:.0f}]"
+                lines.append(f"| `{r['repo']}` | {_pct(r['pairwise_win_rate'])}{ci} | {r['pairwise_pairs']} |")
+        if bias["judged_pairs"]:
+            lines += [
+                "",
+                f"Position bias of the judge: on {bias['same_slot']} of {bias['judged_pairs']} pairs "
+                f"({bias['same_slot_rate']:.0%}) it picked the same slot in both orders; the two orders disagreed"
+                f" on {bias['disagreement']} ({bias['disagreement_rate']:.0%}). Each disagreement counts as a tie.",
+            ]
     return "\n".join(lines) + "\n"
 
 
@@ -523,6 +599,11 @@ def inject_readme(readme: Path, table_md: str) -> bool:
     return True
 
 
+def read_rows(folder: Path, name: str) -> list[dict]:
+    """Public rows and held-out rows (``private/``) of one judge file."""
+    return read_csv(folder / name) + read_csv(folder / "private" / name)
+
+
 def summarize(
     edition: str,
     contestants: list[Contestant],
@@ -533,7 +614,7 @@ def summarize(
     root: Path = ROOT,
     readme: bool = False,
 ) -> dict:
-    """Tables for one judge's verdicts. The config's judge is the headline one: its summary is
+    """Tables for one judge's scores. The config's judge is the headline one: its summary is
     also written to results/<edition>/summary.md (and to the README with ``readme``)."""
     out = root / "results" / edition
     out.mkdir(parents=True, exist_ok=True)
@@ -541,17 +622,25 @@ def summarize(
     jdir = judge_folder(edition, judge_model, root)
     write_csv(out / "runs.csv", collect_runs(edition, config, root, tasks))
     runs = read_csv(out / "runs.csv")
-    pairs = read_csv(jdir / "pairs.csv")
-    rubric = read_csv(jdir / "rubric.csv")
+    # Only the scores of kept runs: a run set aside since the judge pass (another brief, executor
+    # setting or arm content) must not count, nor be compared with the runs that replace it.
+    kept_runs = {(r["arm"], r["task"], str(r["run"])) for r in runs}
+    rubric = [r for r in read_rows(jdir, "rubric.csv") if (r["arm"], r["task"], str(r["run"])) in kept_runs]
     ledger = jdir / "judge_ledger.jsonl"
     calls = (
         [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
         if ledger.is_file()
-        else read_csv(jdir / "judge_calls.csv")
+        else read_rows(jdir, "judge_calls.csv")
     )
-    table1 = repo_table(runs, pairs, rubric, contestants, config)
+    meta_file = jdir / "judge.json"
+    judge_meta = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
+    # pairs.csv left by an earlier pass with pairwise on is not this pass's: read it only if it is
+    pairs = read_rows(jdir, "pairs.csv") if judge_meta.get("pairwise") else []
+    pairs = [p for p in pairs if (p["arm"], p["task"], str(p["run"])) in kept_runs
+             and (BASELINE, p["task"], str(p["baseline_run"])) in kept_runs]  # fmt: skip
+    table1 = repo_table(runs, rubric, contestants, config, pairs=pairs)
     held = {t.id for t in tasks or [] if t.held_out}
-    split = public_vs_held_out(table1, pairs, held, config) if held else None
+    split = public_vs_held_out(table1, rubric, held, config) if held else None
 
     def hide(rows):  # Table 4 shows the held-out tasks as one row
         return [{**r, "task": "held-out" if r.get("task") in held else r.get("task")} for r in rows]
@@ -563,27 +652,34 @@ def summarize(
     write_csv(jdir / "repos.csv", repo_rows)
     crit = criteria_rates(rubric)
     write_csv(jdir / "criteria.csv", [c for c in crit if c["task"] not in held])
+    per_task = task_gains(rubric, held)
+    write_csv(jdir / "task_gains.csv", per_task)
     plots.write_all(
-        jdir / "figures", repo_rows, pairs, held=held, guardrail=config.get("guardrails", {}).get("cost_multiplier", 3)
+        jdir / "figures", repo_rows, per_task, guardrail=config.get("guardrails", {}).get("cost_multiplier", 3)
     )
     md = markdown(
         edition,
         table1,
         runs=runs,
-        pairs=pairs,
+        rubric=rubric,
         cost=cost,
         config=config,
         judge_model=judge_model,
         held=held,
         split=split,
         criteria=crit,
+        pairs=pairs,
+        judge_meta=judge_meta,
+        calls=calls,
     )
-    bias = stats.position_bias(pairs)
-    (jdir / "position_bias.json").write_text(json.dumps(bias, indent=2) + "\n")
+    if pairs:
+        (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")
     (jdir / "summary.md").write_text(md, encoding="utf-8")
     headline = judge_model == config["judge"]["model"]
     if headline:
         (out / "summary.md").write_text(md, encoding="utf-8")
+        for old in plots.OLD_FIGURES:
+            (out / "figures" / old).unlink(missing_ok=True)
         for fig in (jdir / "figures").glob("*.svg"):
             (out / "figures").mkdir(exist_ok=True)
             (out / "figures" / fig.name).write_text(fig.read_text(encoding="utf-8"), encoding="utf-8")

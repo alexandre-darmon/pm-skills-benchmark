@@ -1,11 +1,13 @@
-"""Human calibration of the pairwise judge (PRD §5.4): a blind sheet, then agreement.
+"""Human calibration of the rubric judge (PRD §5.4): a blind sheet, then agreement per criterion.
 
-``sample`` draws pairs that the judge has already decided, shows each as Answer 1 and
-Answer 2 in a random order (blinded as the judge saw them), and writes ``sheet.md`` for
-the person and ``key.json`` (which answer is the repo's) for the scorer. The person never
-sees the key. ``score`` reads the filled sheet, maps each pick back to win / tie / loss for
-the repo, and compares with the judge: agreement rate and Cohen's kappa. The judge passes
-at 80 % agreement or more (PRD §3). Adapted from ai-pm-skills' human_rating.py. No model call.
+``sample`` draws answers the judge has scored, from every arm, baseline included, blinded as the
+judge saw them, and writes ``sheet.md`` for the person: the request, the answer, then each
+criterion with a blank ``Met (y/n):`` line. ``key.json`` keeps which arm wrote each answer and
+the judge's call on each criterion; the person never sees it. ``score`` reads the filled sheet
+and compares it with the judge criterion by criterion: agreement rate, Cohen's kappa, and in
+which direction the judge errs (met where the person said not met = too lenient). The judge
+passes at 80 % agreement or more over at least ``MIN_ANSWERS`` answers (PRD §3). Adapted from
+ai-pm-skills' human_rating.py. No model call.
 """
 
 from __future__ import annotations
@@ -17,38 +19,43 @@ from pathlib import Path
 
 from . import blind
 from .data import ROOT, Task
-from .judge import blind_names, judge_folder, kept, numbered
+from .judge import blind_names, judge_folder, kept
 from .tables import read_csv
 
 THRESHOLD = 0.80
-LABELS = ("win", "tie", "loss")
+MIN_ANSWERS = 20  # 20 answers × 10 criteria = 200 human calls
+LABELS = (True, False)
 
 
-def sample(edition: str, tasks: list[Task], model: str, *, n: int = 30, seed: int = 0, root: Path = ROOT) -> dict:
-    """Draw ``n`` pairs that judge ``model`` decided; the sheet is stored with that judge's results."""
+def sample(
+    edition: str, tasks: list[Task], model: str, *, n: int = MIN_ANSWERS, seed: int = 0, root: Path = ROOT
+) -> dict:
+    """Draw ``n`` answers that judge ``model`` scored; the sheet is stored with that judge's results."""
     out = judge_folder(edition, model, root) / "calibration"
-    pairs = [
-        p
-        for p in read_csv(judge_folder(edition, model, root) / "pairs.csv")
-        if p.get("verdict")
-        and p.get("judged", "True") == "True"  # only pairs a judge actually decided
-        # held-out briefs are never shown outside the private folder
-        and not any(t.held_out for t in tasks if t.id == p["task"])
+    held = {t.id for t in tasks if t.held_out}
+    rows = [
+        r
+        for r in read_csv(judge_folder(edition, model, root) / "rubric.csv")
+        if r.get("criteria")
+        and r.get("judged", "True") == "True"  # only answers a judge actually read (not failed runs)
+        and r["task"] not in held  # held-out briefs are never shown outside the private folder
     ]
-    if len(pairs) < n:
-        raise SystemExit(f"only {len(pairs)} judged pairs in results/{edition}: run the judge first, or lower --n")
+    if len(rows) < n:
+        raise SystemExit(f"only {len(rows)} judged answers in results/{edition}: run the judge first, or lower --n")
     rng = random.Random(seed)
-    # Spread over repos and tasks: shuffle, then take round-robin by (arm, task).
-    rng.shuffle(pairs)
+    # Spread over arms and tasks: shuffle, then take round-robin by (arm, task).
+    rng.shuffle(rows)
     groups: dict = {}
-    for p in pairs:
-        groups.setdefault((p["arm"], p["task"]), []).append(p)
+    for r in rows:
+        groups.setdefault((r["arm"], r["task"]), []).append(r)
     chosen, keys = [], list(groups)
+    rng.shuffle(keys)
     while len(chosen) < n:
         for k in keys:
             if groups[k] and len(chosen) < n:
                 chosen.append(groups[k].pop())
-    runs = kept(edition, root)
+    rng.shuffle(chosen)  # the arm order of the round-robin must not show through
+    runs = kept(edition, root, {t.id: t for t in tasks})
     names = blind_names(runs)
     by_task = {t.id: t for t in tasks}
 
@@ -61,69 +68,43 @@ def sample(edition: str, tasks: list[Task], model: str, *, n: int = 30, seed: in
     sheet = [
         "# Calibration sheet",
         "",
-        "For each item, read the request and the criteria, then both answers. Write 1, 2 or tie after "
-        "**Better:**, judged as the judge was asked: substance against the criteria, not length or format.",
+        "For each answer, read the request, then the answer, then mark every criterion: **y** if the answer meets"
+        " it fully and correctly and you could point at the passage that shows it, **n** otherwise. When in doubt,"
+        " n. Judge substance only, not length, tone or format. You do not know which setup wrote the answer.",
         "",
     ]
-    key = {"edition": edition, "seed": seed, "items": []}
-    for i, p in enumerate(chosen, start=1):
-        repo_first = rng.random() < 0.5
-        mine = answer(p["arm"], p["task"], p["run"])
-        theirs = answer("baseline", p["task"], p["baseline_run"])
-        one, two = (mine, theirs) if repo_first else (theirs, mine)
-        t = by_task[p["task"]]
-        sheet += [
-            f"## Item {i}",
-            "",
-            "### Request",
-            "",
-            t.prompt.strip(),
-            "",
-            "### Criteria",
-            "",
-            numbered(t.rubric),
-            "",
-            "### Answer 1",
-            "",
-            one.strip(),
-            "",
-            "### Answer 2",
-            "",
-            two.strip(),
-            "",
-            "**Better:** ",
-            "",
-            "---",
-            "",
-        ]
-        key["items"].append(
-            {
-                "item": i,
-                "arm": p["arm"],
-                "task": p["task"],
-                "run": p["run"],
-                "baseline_run": p["baseline_run"],
-                "repo_is": 1 if repo_first else 2,
-                "judge": p["verdict"],
-            }
-        )
+    key = {"edition": edition, "model": model, "seed": seed, "items": []}
+    for i, r in enumerate(chosen, start=1):
+        t = by_task[r["task"]]
+        sheet += [f"## Item {i}", "", "### Request", "", t.prompt.strip(), "", "### Answer", "",
+                  answer(r["arm"], r["task"], r["run"]).strip(), "", "### Criteria", ""]  # fmt: skip
+        for c, text in enumerate(t.rubric, start=1):
+            sheet += [f"**C{c}.** {text}", "", "Met (y/n): ", ""]
+        sheet += ["---", ""]
+        key["items"].append({"item": i, "arm": r["arm"], "task": r["task"], "run": r["run"], "judge": r["criteria"]})
     out.mkdir(parents=True, exist_ok=True)
     (out / "sheet.md").write_text("\n".join(sheet), encoding="utf-8")
     (out / "key.json").write_text(json.dumps(key, indent=2) + "\n")
     return {"items": len(chosen), "sheet": str(out / "sheet.md"), "key": str(out / "key.json")}
 
 
-def read_sheet(text: str) -> dict[int, str]:
-    """``{item: "1" | "2" | "tie"}`` from a filled sheet; blank items are left out."""
-    picks = {}
-    for m in re.finditer(r"^## Item (\d+)\b.*?^\*\*Better:\*\*[ \t]*(\S*)", text, flags=re.M | re.S):
-        value = m.group(2).strip().lower().rstrip(".")
-        if value in ("1", "2", "tie"):
-            picks[int(m.group(1))] = value
-    return picks
+_ITEM = re.compile(r"^## Item (\d+)\b(.*?)(?=^## Item \d+\b|\Z)", re.M | re.S)
+_CRIT = re.compile(r"^\*\*C(\d+)\.\*\*.*?^Met \(y/n\):[ \t]*(\S*)", re.M | re.S)
+_YES, _NO = {"y", "yes", "met", "1"}, {"n", "no", "not", "0"}
 
 
-def kappa(a: list[str], b: list[str], labels=LABELS) -> float | None:
+def read_sheet(text: str) -> dict[tuple[int, int], bool]:
+    """``{(item, criterion): met}`` from a filled sheet; blank or unreadable marks are left out."""
+    marks = {}
+    for item in _ITEM.finditer(text):
+        for m in _CRIT.finditer(item.group(2)):
+            value = m.group(2).strip().lower().rstrip(".")
+            if value in _YES or value in _NO:
+                marks[(int(item.group(1)), int(m.group(1)))] = value in _YES
+    return marks
+
+
+def kappa(a: list, b: list, labels=LABELS) -> float | None:
     n = len(a)
     if not n:
         return None
@@ -135,25 +116,37 @@ def kappa(a: list[str], b: list[str], labels=LABELS) -> float | None:
 def score(edition: str, model: str, *, root: Path = ROOT) -> dict:
     out = judge_folder(edition, model, root) / "calibration"
     key = json.loads((out / "key.json").read_text())
-    picks = read_sheet((out / "sheet.md").read_text(encoding="utf-8"))
-    human, judge = [], []
+    marks = read_sheet((out / "sheet.md").read_text(encoding="utf-8"))
+    human, judge, answers, gaps = [], [], 0, []
     for it in key["items"]:
-        pick = picks.get(it["item"])
-        if pick is None:
+        bits = [b == "1" for b in it["judge"]]
+        mine = [(c, marks[(it["item"], c)]) for c in range(1, len(bits) + 1) if (it["item"], c) in marks]
+        if not mine:
             continue
-        label = "tie" if pick == "tie" else "win" if int(pick) == it["repo_is"] else "loss"
-        human.append(label)
-        judge.append(it["judge"])
+        for c, h in mine:
+            human.append(h)
+            judge.append(bits[c - 1])
+        if len(mine) == len(bits):  # a fully labelled answer: compare the scores too
+            answers += 1
+            gaps.append(sum(bits) - sum(h for _c, h in mine))
     n = len(human)
     agreement = sum(h == j for h, j in zip(human, judge, strict=True)) / n if n else None
     result = {
-        "labelled": n,
+        "criteria_labelled": n,
+        "answers_labelled": answers,
         "agreement": agreement,
         "kappa": kappa(human, judge),
-        "passes": agreement is not None and agreement >= THRESHOLD and n >= 30,
+        "passes": agreement is not None and agreement >= THRESHOLD and answers >= MIN_ANSWERS,
         "threshold": THRESHOLD,
-        "human": {lab: human.count(lab) for lab in LABELS},
-        "judge": {lab: judge.count(lab) for lab in LABELS},
+        "min_answers": MIN_ANSWERS,
+        # the judge's errors, by direction: lenient = met where the person said not met
+        "judge_lenient": sum(1 for h, j in zip(human, judge, strict=True) if j and not h),
+        "judge_strict": sum(1 for h, j in zip(human, judge, strict=True) if h and not j),
+        "met_rate_human": sum(human) / n if n else None,
+        "met_rate_judge": sum(judge) / n if n else None,
+        # judge score minus human score, per fully labelled answer (points out of 10)
+        "mean_score_gap": sum(gaps) / len(gaps) if gaps else None,
+        "within_one_point": sum(1 for g in gaps if abs(g) <= 1) / len(gaps) if gaps else None,
     }
     (out / "agreement.json").write_text(json.dumps(result, indent=2) + "\n")
     return result

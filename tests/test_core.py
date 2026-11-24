@@ -6,6 +6,7 @@ import json
 
 import pytest
 import yaml
+from conftest import FIXTURE_TASKS
 
 from harness import arms, blind, stats, suites, traces
 from harness.data import (
@@ -80,7 +81,7 @@ def test_repo_tasks_are_valid():
     tasks = load_tasks()
     assert {t.id for t in tasks} >= {"T01", "T12"}
     for t in tasks:
-        assert len(t.rubric) == 8
+        assert len(t.rubric) == 10
         assert "skill" not in t.prompt.lower()  # a brief never names a skill
         assert "in your reply" in t.prompt  # the answer must come back in the conversation
 
@@ -90,7 +91,7 @@ def test_task_errors(tmp_path):
     d.mkdir()
     (d / "prompt.md").write_text("brief\n")
     (d / "rubric.md").write_text("1. only one\n")
-    with pytest.raises(DataError, match="8 numbered criteria"):
+    with pytest.raises(DataError, match="10 numbered criteria"):
         load_tasks(tmp_path)
     with pytest.raises(DataError, match="no task folder for T09"):
         load_tasks(tmp_path, ["T09"])
@@ -276,7 +277,7 @@ def test_baseline_is_the_host_alone(tmp_path):
 
 
 def test_write_case(tmp_path):
-    [task] = load_tasks(ids=["T01"])
+    [task] = load_tasks(FIXTURE_TASKS, ids=["T01"])
     case = suites.write_case(tmp_path, task, ["/h/plugins/p"], {"max_turns": 9, "allowed_tools": ["Read", "Skill"]}, 2)
     meta, body = split_frontmatter((case / "prompt.md").read_text())
     assert meta == {
@@ -414,7 +415,7 @@ def test_task_folder_errors(tmp_path):
         d = tmp_path / name
         d.mkdir()
         (d / "prompt.md").write_text("brief\n")
-        (d / "rubric.md").write_text("".join(f"{i}. c\n" for i in range(1, 9)))
+        (d / "rubric.md").write_text("".join(f"{i}. c\n" for i in range(1, 11)))
     with pytest.raises(DataError, match="already used"):
         load_tasks(tmp_path)
     (tmp_path / "T04-metric-drop-v2").rename(tmp_path / "T13_pricing")
@@ -441,9 +442,9 @@ def test_figures_are_well_formed_svg(tmp_path):
             "repo": "acme/pm",
             "rank": 1,
             "tied": "False",
-            "win_rate": "0.7",
-            "ci_low": "0.55",
-            "ci_high": "0.85",
+            "gain": "1.4",
+            "gain_low": "0.6",
+            "gain_high": "2.3",
             "token_overhead": "4.2",
             "median_seconds": "80",
             "trigger_rate": "0.9",
@@ -454,29 +455,51 @@ def test_figures_are_well_formed_svg(tmp_path):
             "repo": "beta/pm <x>",
             "rank": 2,
             "tied": "False",
-            "win_rate": "0.3",
-            "ci_low": "",
-            "ci_high": "",
+            "gain": "-0.8",
+            "gain_low": "",
+            "gain_high": "",
             "token_overhead": "",
             "median_seconds": "",
             "trigger_rate": "0",
             "flags": "",
         },
     ]
-    pairs = [{"arm": "a", "task": "T01", "verdict": "win"}, {"arm": "b", "task": "T04", "verdict": "loss"}]
-    paths = plots.write_all(tmp_path, repos, pairs, held={"T04"})
-    assert [p.name for p in paths] == [
-        "1-win-rate.svg",
-        "2-quality-vs-cost.svg",
-        "3-task-heatmap.svg",
-        "4-trigger-vs-win.svg",
+    per_task = [
+        {"arm": "a", "task": "T01", "score": 7.0, "baseline": 5.0, "gain": 2.0},
+        {"arm": "b", "task": "T01", "score": 4.5, "baseline": 5.0, "gain": -0.5},
+        {"arm": "b", "task": "held-out", "score": None, "baseline": None, "gain": -3.5},
     ]
+    (tmp_path / "1-win-rate.svg").write_text("old")  # a figure of the pairwise era is removed
+    paths = plots.write_all(tmp_path, repos, per_task)
+    assert [p.name for p in paths] == ["1-gain.svg", "2-quality-vs-cost.svg", "3-task-heatmap.svg",
+                                       "4-trigger-vs-gain.svg"]  # fmt: skip
+    assert not (tmp_path / "1-win-rate.svg").exists()
     for p in paths:
         root = ET.fromstring(p.read_text())  # well-formed, names escaped
         assert root.tag.endswith("svg")
     heat = (tmp_path / "3-task-heatmap.svg").read_text()
-    assert "held-out" in heat and "T04" not in heat
-    assert "⚑ cost" in (tmp_path / "1-win-rate.svg").read_text()
+    assert "held-out" in heat and "var(--b3)" in heat and "var(--r1)" in heat and "var(--r4)" in heat
+    assert "+2.0" in heat and "-3.5" in heat  # every cell carries its value: colour is never alone
+    bars = (tmp_path / "1-gain.svg").read_text()
+    assert "⚑ cost" in bars and "+1.4 [+0.6, +2.3]" in bars and "-0.8" in bars
+
+
+def test_gain_is_unpaired_and_needs_three_tasks():
+    base = {"T01": [5, 6, 5], "T02": [6, 5, 6], "T03": [6, 6, 7]}
+    better = {"T01": [7, 8, 7], "T02": [7, 8], "T03": [8, 9, 8]}  # run counts may differ: runs are not paired
+    g = stats.gain(better, base, draws=2000)
+    assert g["gain"] == pytest.approx((2.0 + (7.5 - 17 / 3) + 2.0) / 3)  # each task counts once
+    assert 0 < g["gain_low"] < g["gain"] < g["gain_high"] and g["beats_baseline"] == "yes"
+    assert g["tasks_better"] == 3 and g["tasks_worse"] == 0 and g["interval_unit"] == "tasks"
+    assert stats.gain(base, better, draws=2000)["beats_baseline"] == "no"
+    mixed = {"T01": [7, 8, 7], "T02": [4, 5, 4], "T03": [6, 7, 6]}
+    assert stats.gain(mixed, base, draws=2000)["beats_baseline"] == "tie"
+    pilot = stats.gain({"T01": [7, 8, 7]}, {"T01": [5, 6, 5]}, draws=2000)
+    assert pilot["beats_baseline"] == "n/a (pilot)" and pilot["interval_unit"] == "runs"
+    assert stats.gain({"T01": [7]}, {"T01": [5]})["beats_baseline"] == "n/a"
+    assert stats.gain({"T09": [7]}, base)["gain"] is None  # no shared task
+    # Every task counts once, whatever its number of runs.
+    assert stats.mean_gain({"T01": [6], "T02": [6, 6, 6, 6]}, {"T01": [5], "T02": [3]}) == pytest.approx(2.0)
 
 
 def test_rubric_point_needs_evidence():
@@ -486,3 +509,35 @@ def test_rubric_point_needs_evidence():
     assert judge.met(data, 3) == [True, False, False]
     assert judge.met({"met": [True, False, True]}, 3) == [True, False, True]  # older replies without evidence
     assert "No quote, not met." in (judge.JUDGE_DIR / "rubric_prompt.md").read_text()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- Prompts and drafts will not be saved by the vendor; the DPA states no training on our data.",
+        "We will not create a new channel for v1.",
+        "Agents cannot export it to a file outside the CRM.",
+        "| Risk | Owner |",
+    ],
+)
+def test_blind_keeps_third_person_content(line):
+    assert blind.blind(line + "\n") == line + "\n"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Following the skill's template, I left out the rollout plan.",
+        "The skill asks for a risk register, so here it is.",
+        "Drafted with phuryn-pm-skills in mind.",
+        "See prd-template.md for the full version.",
+        "I haven't saved this; I can write it to a file if you want.",
+    ],
+)
+def test_blind_catches_more_tells(line):
+    assert blind.blind(line + "\nKeep.\n", ["phuryn-pm-skills", "pre-mortem"]) == "Keep.\n"
+
+
+def test_blind_table_rows_keep_their_columns():
+    row = "| Risk | Mitigation from the `create-prd` skill | Owner |"
+    assert blind.blind(row + "\n") == "| Risk | | Owner |\n"

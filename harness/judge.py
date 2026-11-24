@@ -1,17 +1,19 @@
-"""Blind grading of kept answers: pairwise against the baseline, plus a rubric score.
+"""Blind grading of kept answers against each task's strict rubric (0 to 10).
 
-The judge is any model: a Claude id (``claude-opus-5-5``) runs on the user's Claude account
-through ``claude -p``; an id with a slash (``vendor/model``) runs through OpenRouter. Each
-judge writes to its own folder, results/<edition>/judges/<model>/, so several judges can grade
-the same answers and be compared.
+Each answer is judged alone, blinded, against its task's criteria: a criterion counts only if
+the judge quotes the passage of the answer that proves it, and the quote is found in the answer
+(PRD §5.4). Failed runs score 0 without a call. The judge is any model: a Claude id
+(``claude-opus-5-5``) runs on the user's Claude account through ``claude -p``; ``vendor/model``
+runs through OpenRouter; ``typesafe/jev-*`` is TypeSafe's decision model. Each judge writes to
+its own folder, results/<edition>/judges/<model>/, so several judges can grade the same answers.
 
-Pairwise: run n of a repo on a task is paired with run n of the baseline on the same task.
-The judge sees the brief, the rubric and both answers (blinded, labelled A and B) twice, the
-order swapped; ``stats.pair_verdict`` turns the two picks into win / tie / loss.
-Rubric: each answer alone, one point per criterion met (0 to 8).
+A pairwise comparison against the baseline (both orders) is still available, off by default
+(config ``judge.pairwise``): the rubric is the benchmark's quality measure.
 
-Every reply is cached by the hash of (model, system, prompt), so a rerun never pays twice.
-Writes pairs.csv, rubric.csv, judge_calls.csv and judge.json in the judge's folder.
+Every usable reply is cached under a key that covers the model, the judge's settings and the
+exact request, so a rerun never pays twice and a changed setting is never served a stale
+verdict. Every paid call is appended to judge_ledger.jsonl. Rows about held-out tasks go to the
+git-ignored private/ subfolder.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from .data import BASELINE, ROOT, Task, outputs_root, runs_root
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
+CLIENT_VERSION = "judge-2"  # bump when the way replies are read changes: old cache entries become misses
 
 
 def provider(model: str) -> str:
@@ -86,19 +89,53 @@ def winner(data: dict) -> str:
     raise ValueError(f"unusable winner {data.get('winner')!r}")
 
 
-def met(data: dict, n: int) -> list[bool]:
-    """The criteria met. With an ``evidence`` list (the strict rubric prompt), a criterion marked
-    met without a quote counts as not met: no evidence, no point."""
+def _norm(text: str) -> str:
+    text = text.lower().replace("’", "'").replace("“", '"').replace("”", '"')
+    text = re.sub(r"[*_`#>|]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def quoted(quote: str, answer: str) -> bool:
+    """The judge's quote is really in the answer (whitespace, case and markdown ignored; an
+    ellipsis may join fragments, each of which must be found)."""
+    target = _norm(answer)
+    parts = [p.strip(" \"'.,;:") for p in re.split(r"\.\.\.|…", _norm(quote))]
+    parts = [p for p in parts if len(p) >= 4]
+    return bool(parts) and all(p in target for p in parts)
+
+
+def met(data: dict, n: int, answer: str | None = None) -> list[bool]:
+    """The criteria met.
+
+    With an ``evidence`` list (the strict rubric prompt), a criterion marked met counts only if
+    its quote is non-empty and, when ``answer`` is given, found in the answer. An evidence list of
+    the wrong length makes the reply unusable (it is retried, not graded leniently).
+    """
     values = data.get("met")
     if not isinstance(values, list) or len(values) != n or not all(isinstance(v, bool) for v in values):
         raise ValueError(f"'met' must be a list of {n} true/false values")
     evidence = data.get("evidence")
-    if isinstance(evidence, list) and len(evidence) == n:
-        values = [v and isinstance(e, str) and bool(e.strip()) for v, e in zip(values, evidence, strict=True)]
-    return values
+    if evidence is None:
+        return values
+    if not isinstance(evidence, list) or len(evidence) != n:
+        raise ValueError(f"'evidence' must be a list of {n} quotes")
+    out = []
+    for v, e in zip(values, evidence, strict=True):
+        ok = v and isinstance(e, str) and bool(e.strip())
+        if ok and answer is not None:
+            ok = quoted(e, answer)
+        out.append(ok)
+    return out
 
 
 # ── collecting kept runs ──────────────────────────────────────────────────────
+
+
+def _arm_fingerprint(root: Path, edition: str, arm: str) -> str | None:
+    path = root / "runs" / edition / arm / "arm.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text()).get("fingerprint")
 
 
 def kept(
@@ -111,15 +148,17 @@ def kept(
     """``{arm: {task: [(run, meta, answer_text), ...]}}`` from runs/ and outputs/, runs in order.
 
     Failed runs (the agent's own timeout or turn cap) are included with an empty answer: they
-    are scored as losses. Runs made with another brief, executor model or executor settings than
-    the current ones are left out, with a warning: ``harness run`` moves them aside and reruns
-    them. The judge, the summary and calibration all read runs through this function, so they
-    always describe the same set.
+    score 0. A run is left out, with a warning, when its brief, executor model or settings, or
+    the arm's files (its fingerprint against the arm's current arm.json) are not the current
+    ones: ``harness run`` moves such runs aside and reruns them. A run of a held-out task whose
+    brief is not loaded (no private folder configured) stops the command instead of vanishing.
+    The judge, the summary and calibration all read runs through this function.
     """
     exec_fp = run.executor_fingerprint(executor) if executor else None
     out: dict = {}
     skipped = 0
     hashes = {t.id: suites.task_hash(t) for t in (tasks or {}).values()}
+    fps: dict = {}
     files = sorted(
         [f for held in (False, True) for f in (root / runs_root(held) / edition).glob("*/T*/*.json")],
         key=lambda p: (p.parent.parent.name, p.parent.name, int(p.stem)),
@@ -127,23 +166,32 @@ def kept(
     for meta_file in files:
         meta = json.loads(meta_file.read_text())
         arm, task, n = meta_file.parent.parent.name, meta_file.parent.name, int(meta_file.stem)
+        held = meta_file.parents[3].name == runs_root(True)
+        if held and hashes and task not in hashes:
+            raise SystemExit(
+                f"held-out runs found for {task} but its brief is not loaded: set PMSB_PRIVATE_TASKS"
+                " (or tasks.private_dir) before judging or summarizing"
+            )
+        if arm not in fps:
+            fps[arm] = _arm_fingerprint(root, edition, arm)
         stale = (
             (hashes and meta.get("task_hash") != hashes.get(task))
             or (model and meta.get("model") != model)
-            or (exec_fp and meta.get("executor_fingerprint") not in (None, exec_fp))
+            or (exec_fp and meta.get("executor_fingerprint") != exec_fp)
+            or (exec_fp and fps[arm] and meta.get("arm_fingerprint") != fps[arm])
         )
         if stale:
             skipped += 1
             continue
         if meta.get("status", "ok") not in ("ok", "failed"):
             continue
-        held = meta_file.parents[3].name == runs_root(True)
         answer_file = root / outputs_root(held) / edition / arm / task / f"{n}.md"
         answer = answer_file.read_text(encoding="utf-8") if answer_file.is_file() else ""
         out.setdefault(arm, {}).setdefault(task, []).append((n, meta, answer))
     if skipped:
         print(
-            f"⚠ {skipped} run(s) left out: made with another brief or executor model (rerun `harness run`)",
+            f"⚠ {skipped} run(s) left out: made with another brief, executor setting or arm content"
+            " (rerun `harness run`)",
             file=sys.stderr,
         )
     return out
@@ -175,9 +223,13 @@ def blind_names(runs: dict) -> list[str]:
 # ── jobs ──────────────────────────────────────────────────────────────────────
 
 
-def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path = JUDGE_DIR) -> list[dict]:
-    """Every judge call to make: two pairwise orders per pair, one rubric call per answer."""
-    pair_t, rubric_t = template("pairwise_prompt.md", judge_dir), template("rubric_prompt.md", judge_dir)
+def jobs(
+    runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path = JUDGE_DIR, *, pairwise: bool = False
+) -> list[dict]:
+    """Every judge call to make: one rubric call per answer (and two pairwise orders per pair
+    when ``pairwise``). A failed run gets a decided job (score 0, no call)."""
+    rubric_t = template("rubric_prompt.md", judge_dir)
+    pair_t = template("pairwise_prompt.md", judge_dir) if pairwise else ""
     out = []
     base = runs.get(BASELINE, {})
     for arm in sorted(runs):
@@ -186,18 +238,11 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
             if task is None:
                 continue
             rubric = numbered(task.rubric)
+            n_crit = len(task.rubric)
             for n, meta, answer in items:
                 if failed(meta):
-                    out.append(
-                        {
-                            "kind": "rubric",
-                            "arm": arm,
-                            "task": task_id,
-                            "run": n,
-                            "decided": [False] * len(task.rubric),
-                            "n_criteria": len(task.rubric),
-                        }
-                    )
+                    out.append({"kind": "rubric", "arm": arm, "task": task_id, "run": n, "n_criteria": n_crit,
+                                "decided": [False] * n_crit})  # fmt: skip
                     continue
                 text = blind.blind(answer, names)
                 out.append(
@@ -206,98 +251,122 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
                         "arm": arm,
                         "task": task_id,
                         "run": n,
-                        "prompt": rubric_t.format(
-                            brief=task.prompt.strip(), rubric=rubric, answer=text, n=len(task.rubric)
-                        ),
+                        "prompt": rubric_t.format(brief=task.prompt.strip(), rubric=rubric, answer=text, n=n_crit),
                         "item": {"brief": task.prompt.strip(), "criteria": task.rubric, "answer": text},
-                        "n_criteria": len(task.rubric),
+                        "answer": text,
+                        "n_criteria": n_crit,
                     }
                 )
-            if arm == BASELINE:
+            if arm == BASELINE or not pairwise:
                 continue
-            # Run n of the repo meets run n of the baseline; extra runs on either side stay unpaired.
-            for (n, m, mine), (bn, bm, theirs) in zip(items, base.get(task_id, []), strict=False):
-                if m.get("claude_version") != bm.get("claude_version"):
-                    out.append(
-                        {
-                            "kind": "skip",
-                            "arm": arm,
-                            "task": task_id,
-                            "run": n,
-                            "reason": f"Claude Code {m.get('claude_version')} vs baseline {bm.get('claude_version')}",
-                        }
-                    )
-                    continue
-                if failed(m) or failed(bm):
-                    # A failed run loses to an answer; two failed runs tie. No judge call.
-                    pick = {(True, False): ("B", "A"), (False, True): ("A", "B"), (True, True): ("tie", "tie")}
-                    first, second = pick[(failed(m), failed(bm))]
-                    for order, value in (("first", first), ("second", second)):
-                        out.append(
-                            {
-                                "kind": "pairwise",
-                                "order": order,
-                                "arm": arm,
-                                "task": task_id,
-                                "run": n,
-                                "baseline_run": bn,
-                                "decided": value,
-                            }
-                        )
-                    continue
-                a, b = blind.blind(mine, names), blind.blind(theirs, names)
-                for order, (x, y) in (("first", (a, b)), ("second", (b, a))):
-                    out.append(
-                        {
-                            "kind": "pairwise",
-                            "order": order,
-                            "arm": arm,
-                            "task": task_id,
-                            "run": n,
-                            "baseline_run": bn,
-                            "prompt": pair_t.format(brief=task.prompt.strip(), rubric=rubric, answer_a=x, answer_b=y),
-                            "item": {"brief": task.prompt.strip(), "rubric": rubric, "answer_a": x, "answer_b": y},
-                        }
-                    )
+            out += _pair_jobs(
+                arm, task_id, task, items, base.get(task_id, []), names=names, pair_t=pair_t, rubric=rubric
+            )
     for j in out:
         j["held_out"] = tasks[j["task"]].held_out
     return out
 
 
-def cache_key(model: str, system: str, prompt: str) -> str:
-    return hashlib.sha256(json.dumps([model, system, prompt]).encode()).hexdigest()
+def _pair_jobs(arm, task_id, task, items, base_items, *, names, pair_t, rubric) -> list[dict]:
+    out = []
+    # Run n of the repo meets run n of the baseline; extra runs on either side stay unpaired.
+    for (n, m, mine), (bn, bm, theirs) in zip(items, base_items, strict=False):
+        common = {"kind": "pairwise", "arm": arm, "task": task_id, "run": n, "baseline_run": bn}
+        if m.get("claude_version") != bm.get("claude_version"):
+            reason = f"Claude Code {m.get('claude_version')} vs baseline {bm.get('claude_version')}"
+            out.append({**common, "kind": "skip", "reason": reason})
+            continue
+        if failed(m) or failed(bm):
+            pick = {(True, False): ("B", "A"), (False, True): ("A", "B"), (True, True): ("tie", "tie")}
+            for order, value in zip(("first", "second"), pick[(failed(m), failed(bm))], strict=True):
+                out.append({**common, "order": order, "decided": value})
+            continue
+        a, b = blind.blind(mine, names), blind.blind(theirs, names)
+        for order, (x, y) in (("first", (a, b)), ("second", (b, a))):
+            out.append({
+                **common, "order": order,
+                "prompt": pair_t.format(brief=task.prompt.strip(), rubric=rubric, answer_a=x, answer_b=y),
+                "item": {"brief": task.prompt.strip(), "rubric": rubric, "answer_a": x, "answer_b": y},
+            })  # fmt: skip
+    return out
+
+
+def settings(model: str, jcfg: dict) -> dict:
+    """What, besides the request, decides a verdict: part of every cache key and of judge.json."""
+    out = {"client": CLIENT_VERSION, "env": dict(sorted((jcfg.get("env") or {}).items()))}
+    if provider(model) == "claude":
+        out["sampling"] = "claude -p default (no temperature option)"
+    elif jev.is_decision(model):
+        out["sampling"] = f"decision model, cut-offs {jev.CUTOFFS}"
+    else:
+        out["sampling"] = "temperature 0"
+        out["max_tokens"] = jcfg.get("max_tokens", 4000)
+    return out
+
+
+def cache_key(model: str, system: str, job: dict, judge_settings: dict | None = None) -> str:
+    if jev.is_decision(model):  # Jev never sees the prompt: key on its own request body
+        body = (
+            jev.pairwise_request(model, job["item"])
+            if job["kind"] == "pairwise"
+            else jev.rubric_request(model, job["item"])
+        )
+        payload = json.dumps(body, sort_keys=True)
+    else:
+        payload = job["prompt"]
+    blob = json.dumps([model, system, payload, judge_settings or {}], sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
 
 
 def usable(job: dict, text: str):
     """The verdict in a reply for this job (a winner or the criteria met); raises if unusable."""
     data = parse_json(text)
-    return winner(data) if job["kind"] == "pairwise" else met(data, job["n_criteria"])
+    if job["kind"] == "pairwise":
+        return winner(data)
+    return met(data, job["n_criteria"], job.get("answer"))
+
+
+def _ledger_keys(ledger: Path | None) -> set:
+    if ledger is None or not ledger.is_file():
+        return set()
+    return {json.loads(line).get("key") for line in ledger.read_text().splitlines() if line.strip()}
 
 
 def run_jobs(
-    todo: list[dict], model: str, system: str, cache_dir: Path, *, workers: int = 4, call, ledger: Path | None = None
+    todo: list[dict],
+    model: str,
+    system: str,
+    cache_dir: Path,
+    *,
+    workers: int = 4,
+    call,
+    ledger: Path | None = None,
+    judge_settings: dict | None = None,
 ) -> list[dict]:
     """Call the judge for every job; returns jobs with their reply.
 
     Only a reply with a usable verdict is cached, so a rerun retries the others. Every call that
-    was made, usable or not, is appended to ``ledger`` (judge_ledger.jsonl): the evaluation's
-    real spend, which reruns never overwrite.
+    was made, usable or not, is appended to ``ledger`` (judge_ledger.jsonl) with its cache key; a
+    cached verdict with no ledger row (paid before the ledger existed) is added once, flagged.
     """
     cache_dir.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
+    in_ledger = _ledger_keys(ledger)
 
-    def record(job, reply):
+    def record(job, reply, key, backfilled=False):
         if ledger is None:
             return
-        row = {k: job.get(k) for k in ("kind", "order", "arm", "task", "run")}
-        row.update({k: reply.get(k) for k in ("cost_usd", "input_tokens", "output_tokens", "error")})
+        row = {k: job.get(k) for k in ("kind", "order", "arm", "task", "run", "held_out")}
+        row.update({k: reply.get(k) for k in ("cost_usd", "input_tokens", "output_tokens", "error", "long_context")})
+        row.update({"key": key, "backfilled": backfilled})
         with lock, open(ledger, "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
+            in_ledger.add(key)
 
     def one(job):
         if "decided" in job:  # a failed run: no judge call
             return {**job, "text": "", "cost_usd": 0.0, "error": None, "cached": False}
-        key = cache_key(model, system, job["prompt"])
+        key = cache_key(model, system, job, judge_settings)
         # A held-out task's replies quote its brief: they go to a git-ignored folder.
         folder = cache_dir.with_name("cache-private") if job.get("held_out") else cache_dir
         folder.mkdir(parents=True, exist_ok=True)
@@ -306,6 +375,8 @@ def run_jobs(
             try:  # an unreadable or unusable cache entry is a miss, never a crash
                 reply = json.loads(path.read_text())
                 usable(job, reply["text"])
+                if key not in in_ledger:
+                    record(job, reply, key, backfilled=True)
                 return {**job, **reply, "cached": True}
             except (OSError, ValueError, KeyError, TypeError):
                 path.unlink(missing_ok=True)
@@ -322,16 +393,19 @@ def run_jobs(
             }
             try:
                 usable(job, reply["text"])
+            except (ValueError, json.JSONDecodeError) as e:
+                reply["error"] = f"unusable reply: {e}"
+            record(job, reply, key)  # before the cache write: a crash never leaves an unledgered entry
+            if not reply["error"]:
                 tmp = path.with_suffix(".tmp")
                 tmp.write_text(json.dumps(reply) + "\n")
                 os.replace(tmp, path)  # atomic: a crash never leaves a truncated entry
-            except (ValueError, json.JSONDecodeError) as e:
-                reply["error"] = f"unusable reply: {e}"
+            return {**job, **reply, "cached": False}
         except openrouter.BilledError as e:
             reply = {"text": "", "cost_usd": e.cost_usd, "error": str(e)}
         except Exception as e:
             reply = {"text": "", "cost_usd": None, "error": f"{type(e).__name__}: {e}"[:300]}
-        record(job, reply)
+        record(job, reply, key)
         return {**job, **reply, "cached": False}
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
@@ -365,7 +439,9 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                 "cost_usd": j.get("cost_usd"),
                 "cached": j.get("cached"),
                 "no_call": "decided" in j,
-                "error": error,
+                "long_context": j.get("long_context"),
+                "held_out": j.get("held_out", False),
+                "error": None if error is None else str(error)[:200],
             }
         )
         if j["kind"] == "rubric":
@@ -375,12 +451,18 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                     "task": j["task"],
                     "run": j["run"],
                     "score": None if value is None else sum(value),
+                    "max": j["n_criteria"],
                     "criteria": "" if value is None else "".join("1" if v else "0" for v in value),
-                    "error": error,
+                    "judged": "decided" not in j,
+                    "held_out": j.get("held_out", False),
+                    "error": None if error is None else str(error)[:200],
                 }
             )
         else:
-            entry = picks.setdefault((j["arm"], j["task"], j["run"], j["baseline_run"]), {"judged": "decided" not in j})
+            entry = picks.setdefault(
+                (j["arm"], j["task"], j["run"], j["baseline_run"]),
+                {"judged": "decided" not in j, "held_out": j.get("held_out", False)},
+            )
             entry[j["order"]] = value
     pairs = []
     for (arm, task, n, brun), p in sorted(picks.items()):
@@ -393,11 +475,19 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                 "first": p.get("first"),
                 "second": p.get("second"),
                 "verdict": stats.pair_verdict(p.get("first"), p.get("second")),
-                # False when a failed run decided the pair: no judge saw it (calibration skips it).
                 "judged": p["judged"],
+                "held_out": p["held_out"],
             }
         )
     return pairs, rubric_rows, calls
+
+
+def write_split(folder: Path, name: str, rows: list[dict]) -> None:
+    """Public rows to <folder>/<name>; held-out rows to <folder>/private/<name> (git-ignored)."""
+    write_csv(folder / name, [r for r in rows if not r.get("held_out")])
+    private = [r for r in rows if r.get("held_out")]
+    if private or (folder / "private" / name).exists():
+        write_csv(folder / "private" / name, private)
 
 
 def judge_edition(
@@ -412,30 +502,40 @@ def judge_edition(
     judge_dir: Path = JUDGE_DIR,
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model)."""
-    runs = kept(edition, root, {t.id: t for t in tasks}, config["executor"].get("model"), config["executor"])
+    jcfg = config["judge"]
+    model = model or jcfg["model"]
+    pairwise = bool(jcfg.get("pairwise", False))
+    task_map = {t.id: t for t in tasks}
+    runs = kept(edition, root, task_map, config["executor"].get("model"), config["executor"])
     if BASELINE not in runs:
         raise SystemExit(f"no baseline runs in runs/{edition}: run the baseline arm first")
     names = blind_names(runs)
-    todo = jobs(runs, {t.id: t for t in tasks}, names, judge_dir)
-    skipped = [j for j in todo if j["kind"] == "skip"]
-    todo = [j for j in todo if j["kind"] != "skip"]
-    for j in skipped:
+    todo = jobs(runs, task_map, names, judge_dir, pairwise=pairwise)
+    for j in [j for j in todo if j["kind"] == "skip"]:
         print(f"⚠ {j['arm']}/{j['task']} run {j['run']} not paired: {j['reason']}", file=sys.stderr)
-    jcfg = config["judge"]
-    model = model or jcfg["model"]
+    todo = [j for j in todo if j["kind"] != "skip"]
+    if jev.is_decision(model) and not jcfg.get("allow_held_out_on_jev", False):
+        held = [j for j in todo if j.get("held_out")]
+        if held:  # the Decisions API takes no no-retention routing: private briefs are not sent
+            print(f"⚠ {len(held)} held-out job(s) not sent to {model} (set judge.allow_held_out_on_jev)",
+                  file=sys.stderr)  # fmt: skip
+            todo = [j for j in todo if not j.get("held_out")]
     system = template("system.md", judge_dir)
+    judge_settings = settings(model, jcfg)
     out = judge_folder(edition, model, root)
     todo_calls = [j for j in todo if "decided" not in j]
     cached = sum(
         1
         for j in todo_calls
         if (
-            out / ("cache-private" if j.get("held_out") else "cache") / f"{cache_key(model, system, j['prompt'])}.json"
+            out
+            / ("cache-private" if j.get("held_out") else "cache")
+            / f"{cache_key(model, system, j, judge_settings)}.json"
         ).is_file()
     )
     print(
         f"{len(todo_calls)} judge calls ({cached} cached) with {model}; "
-        f"{sum(len(j['prompt']) for j in todo_calls) // 4:,} prompt tokens (rough)",
+        f"{sum(len(j.get('prompt', '')) for j in todo_calls) // 4:,} prompt tokens (rough)",
         file=sys.stderr,
     )
     if dry_run:
@@ -450,11 +550,13 @@ def judge_edition(
         workers=jcfg.get("concurrency", 4),
         call=call,
         ledger=out / "judge_ledger.jsonl",
+        judge_settings=judge_settings,
     )
     pairs, rubric_rows, calls = read_replies(done)
-    write_csv(out / "pairs.csv", pairs)
-    write_csv(out / "rubric.csv", rubric_rows)
-    write_csv(out / "judge_calls.csv", calls)
+    write_split(out, "rubric.csv", rubric_rows)
+    write_split(out, "judge_calls.csv", calls)
+    if pairwise:
+        write_split(out, "pairs.csv", pairs)
     removed = {
         arm: round(
             sum(blind.removed_share(a, names) for items in tasks_.values() for _n, _m, a in items)
@@ -465,12 +567,14 @@ def judge_edition(
     }
     if removed.get(BASELINE, 0) > 0.01:
         print(
-            f"⚠ blinding removed {removed[BASELINE]:.1%} of baseline text, which holds no real tell: check blind.TELLS",
+            f"⚠ blinding removed {removed[BASELINE]:.1%} of baseline text, which holds no real tell: check blind.py",
             file=sys.stderr,
         )
     meta = {
         "model": model,
         "provider": provider(model),
+        "settings": judge_settings,
+        "pairwise": pairwise,
         "blinded_names": names,
         "share_removed_by_blinding": removed,
     }
@@ -478,4 +582,4 @@ def judge_edition(
     errors = sum(1 for c in calls if c["error"])
     if errors:
         print(f"⚠ {errors} judge call(s) failed or gave an unusable reply: excluded, rerun to retry", file=sys.stderr)
-    return {"calls": len(calls), "errors": errors, "pairs": len(pairs)}
+    return {"calls": len(calls), "errors": errors, "answers": len(rubric_rows), "pairs": len(pairs)}

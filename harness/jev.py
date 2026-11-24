@@ -21,6 +21,9 @@ import json
 from . import openrouter
 
 LONG_CONTEXT_BYTES = 32_000
+# Pairwise: weighted level below the first cut-off is A, above the second B, else a tie.
+# Rubric: a criterion is met at or above the threshold. Part of the judge's cache key.
+CUTOFFS = {"pairwise": (1.5, 2.5), "met": 0.5}
 FRAME = (
     "A product manager sent the request in state.request to an AI assistant. Judge as a demanding senior "
     "product lead would: substance against the criteria in state.criteria, not length, formatting or tone. "
@@ -101,10 +104,11 @@ def call(job: dict, model: str, send=None) -> dict:
         answers = reply.get("answers") or {}
         if job["kind"] == "pairwise":
             s = _score(answers, "preference", len(PREFERENCE))
-            winner = "A" if s < 1.5 else "B" if s > 2.5 else "tie"
+            lo, hi = CUTOFFS["pairwise"]
+            winner = "A" if s < lo else "B" if s > hi else "tie"
             text = json.dumps({"winner": winner, "reasoning": f"decision model, weighted level {s:.2f} of 0-4"})
         else:
-            met = [_score(answers, f"c{i}", 2) >= 0.5 for i in range(1, len(item["criteria"]) + 1)]
+            met = [_score(answers, f"c{i}", 2) >= CUTOFFS["met"] for i in range(1, len(item["criteria"]) + 1)]
             text = json.dumps({"met": met, "reasoning": "decision model"})
     except Exception as e:
         raise openrouter.BilledError(str(e)[:200], billed) from None
