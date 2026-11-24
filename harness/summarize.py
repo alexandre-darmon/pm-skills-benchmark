@@ -202,6 +202,8 @@ def markdown(
     ]
     for r in table1:
         ci = "" if r["ci_low"] is None else f" [{r['ci_low'] * 100:.0f}, {r['ci_high'] * 100:.0f}]"
+        if r.get("interval_unit") == "runs":
+            ci += "†"
         lines.append(
             f"| `{r['repo']}` | {_pct(r['win_rate'])}{ci} | {r['beats_baseline']} | "
             f"{_fmt(r['rubric_mean'], '{:.1f}')} | {r['tasks_won']}/{r['tasks_scored']} | "
@@ -210,6 +212,12 @@ def markdown(
             f"{_fmt(r['median_seconds'], '{:.0f}')} | {_x(r['latency_overhead'])} | "
             f"{_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
         )
+    if any(r.get("interval_unit") == "runs" for r in table1):
+        lines += [
+            "",
+            f"† Fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} tasks: the interval resamples runs, so it covers"
+            " run-to-run noise only, not which tasks were written. Read it as a pilot signal.",
+        ]
     if not any(r["flags"] for r in table1):
         lines += [
             "",

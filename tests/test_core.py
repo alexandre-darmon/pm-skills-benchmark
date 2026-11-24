@@ -327,3 +327,13 @@ def test_blind_sandbox_meta_and_ordinary_skill_words():
     assert "staff skills vary" in out and "team skills matrix" in out and "## Goals" in out
     for tell in ("can't save", "Write access", "Paste it", "create-prd"):
         assert tell not in out
+
+
+def test_interval_unit_follows_the_number_of_tasks():
+    one = stats.win_rate({"T01": ["win", "loss", "tie"]}, draws=2000)
+    assert one["interval_unit"] == "runs" and one["ci_low"] < one["win_rate"] < one["ci_high"]
+    assert one["beats_baseline"] == "tie"  # 3 runs of one task decide nothing
+    single = stats.win_rate({"T01": ["win"]})
+    assert single["interval_unit"] is None and single["beats_baseline"] == "n/a"
+    many = stats.win_rate({f"T{i}": ["win", "tie"] for i in range(4)}, draws=500)
+    assert many["interval_unit"] == "tasks"

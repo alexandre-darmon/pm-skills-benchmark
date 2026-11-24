@@ -52,14 +52,20 @@ def pair_verdict(first: str | None, second: str | None) -> str | None:
     return one if one == two else "tie"
 
 
-def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=0.95) -> dict:
-    """Win rate over tasks with an interval, from per-task lists of verdicts.
+MIN_TASKS_FOR_TASK_INTERVAL = 3
 
-    Runs of a task are averaged first (one point per task), then tasks are resampled: the
-    interval says how much the rate depends on which tasks were written, not on run noise
-    alone. Pairs without a verdict are left out and counted.
+
+def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=0.95) -> dict:
+    """Win rate with an interval, from per-task lists of verdicts.
+
+    With at least ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks, runs of a task are averaged first (one
+    point per task) and tasks are resampled: the interval says how much the rate depends on
+    which tasks were written. With fewer tasks there is nothing to resample across, so the pairs
+    themselves are resampled and the interval only covers run-to-run noise (``interval_unit``
+    says which). With fewer than two scored pairs there is no interval and no verdict. Pairs
+    without a verdict are left out and counted.
     """
-    per_task, counts = {}, {"win": 0, "tie": 0, "loss": 0, "errors": 0}
+    per_task, counts, points_all = {}, {"win": 0, "tie": 0, "loss": 0, "errors": 0}, []
     for task, verdicts in verdicts_by_task.items():
         points = []
         for v in verdicts:
@@ -70,10 +76,16 @@ def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=
                 points.append(VERDICT_POINTS[v])
         if points:
             per_task[task] = sum(points) / len(points)
+            points_all += points
     scored = counts["win"] + counts["tie"] + counts["loss"]
     rate = (counts["win"] + counts["tie"] / 2) / scored if scored else None
-    tasks_scores = list(per_task.values())
-    lo, hi = bootstrap_ci([tasks_scores], draws=draws, level=level) if tasks_scores else (None, None)
+    if len(per_task) >= MIN_TASKS_FOR_TASK_INTERVAL:
+        unit, groups = "tasks", [list(per_task.values())]
+    elif len(points_all) >= 2:
+        unit, groups = "runs", [points_all]
+    else:
+        unit, groups = None, None
+    lo, hi = bootstrap_ci(groups, draws=draws, level=level) if groups else (None, None)
     if lo is not None:  # the Rao-Wu stretch can step past the bounds of a rate
         lo, hi = max(0.0, lo), min(1.0, hi)
     return {
@@ -82,6 +94,7 @@ def win_rate(verdicts_by_task: dict[str, list[str | None]], draws=10_000, level=
         "win_rate": rate,
         "ci_low": lo,
         "ci_high": hi,
+        "interval_unit": unit,
         "tasks_won": sum(1 for s in per_task.values() if s > 0.5),
         "tasks_scored": len(per_task),
         "beats_baseline": verdict_vs_baseline(lo, hi),
