@@ -109,7 +109,9 @@ Rules:
 
 ### 5.1 Tasks
 
-Twelve tasks covering the common PM job. Each task is one self-contained brief (300 to 600 words of realistic context: company, numbers, constraints) and one instruction. No brief mentions a skill, a framework or a repo.
+Twelve tasks covering the common PM job. Each task is one self-contained brief (450 to 900 words of realistic context: company, numbers, constraints; longer when the brief embeds material such as interview transcripts or a PRD to critique) and one instruction. No brief mentions a skill, a framework or a repo.
+
+**Complex cases, on purpose.** A first run showed that on a simple brief Claude alone already meets every criterion, so nothing can be measured. Each brief therefore carries at least four interacting constraints, at least two planted traps (a number to compute correctly from the brief, a misleading or contradictory piece of data to catch), a constraint that rules out the obvious answer, and a missing fact that a good answer flags instead of inventing.
 
 | # | Task | What a good output shows |
 | --- | --- | --- |
@@ -140,6 +142,8 @@ Twelve tasks covering the common PM job. Each task is one self-contained brief (
 8. Progressive rollout: one team or shadow mode before general release
 
 Every task has a rubric of the same shape: 8 criteria, each checkable as present or absent. Rubrics are written before any run and published in `tasks/<id>/rubric.md`.
+
+**Strict rubrics.** Each criterion states a precise pass condition (what the answer must contain or decide, the correct value and its tolerance, and where useful the tempting wrong answer that fails it). At least four criteria test what a strong generic answer would miss; at most two are hygiene. Criteria judge substance only, never a template or a named framework. Calibration target: a strong generic answer meets about 3 to 5 of 8, and an excellent one can meet all 8.
 
 Task set rules:
 
@@ -193,8 +197,9 @@ Two measures per output.
 
 **B. Rubric score (0 to 8).**
 
-- Each output is scored alone against its task rubric: one point per criterion present.
-- This shows *where* an output is better, not only whether it is.
+- Each output is scored alone against its task rubric: one point per criterion met.
+- Strict grading: a criterion is met only if it is fully and correctly done, and the judge must quote the passage of the answer that proves it; partial, doubtful or unquoted is not met.
+- Reported per repo as the mean score and as the **rubric gain** over Claude alone (run *n* against run *n*, with an interval), plus the criteria Claude alone misses and which repos meet them. This shows *where* an output is better, not only whether it is.
 
 **Judge rules.**
 
