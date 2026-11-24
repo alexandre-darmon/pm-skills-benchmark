@@ -631,3 +631,13 @@ def test_api_retries_and_rejected_limits_are_read(tmp_path):
 def test_blinding_keeps_pm_content_and_drops_tells(text, kept):
     out = blind.blind(text, ["pre-mortem", "create-prd"]).strip()
     assert (out == text) if kept else (out == "")
+
+
+def test_flat_criteria_are_flagged():
+    from harness import summarize
+
+    cells = [("T01", 1, 1.0, 0.9), ("T01", 2, 0.0, 0.0), ("T01", 3, 0.3, 1.0), ("T09", 1, 1.0, 1.0)]
+    rates = [{"arm": arm, "task": t, "criterion": c, "rate": r}
+             for t, c, base, other in cells for arm, r in (("baseline", base), ("a", other))]  # fmt: skip
+    flat = summarize.flat_criteria(rates, held={"T09"})
+    assert [(f["criterion"], f["kind"]) for f in flat] == [(1, "always met"), (2, "never met")]

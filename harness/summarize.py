@@ -134,6 +134,24 @@ def _gain_pts(g) -> str:
     return text[1:] if int(text) == 0 else text
 
 
+def flat_criteria(criteria: list[dict], held: set[str], high: float = 0.9) -> list[dict]:
+    """Criteria of public tasks that cannot separate the arms: met in at least ``high`` of the runs
+    of every arm (too easy, no room to gain), or met by no arm at all (too hard, or badly posed)."""
+    by_crit: dict = {}
+    for c in criteria:
+        if c["task"] not in held:
+            by_crit.setdefault((c["task"], c["criterion"]), {})[c["arm"]] = c["rate"]
+    out = []
+    for (task, crit), rates in sorted(by_crit.items()):
+        if len(rates) < 2 or BASELINE not in rates:
+            continue
+        kind = "always met" if min(rates.values()) >= high else "never met" if max(rates.values()) == 0 else None
+        if kind:
+            out.append({"task": task, "criterion": crit, "kind": kind, "baseline": rates[BASELINE],
+                        "arms": len(rates)})  # fmt: skip
+    return out
+
+
 def _signed(g, lo=None, hi=None) -> str:
     """A gain in PM Index points (out of 100), signed, with its interval when there is one."""
     if g is None:
@@ -616,6 +634,19 @@ def markdown(
         for h in hard:
             best = ", ".join(f"`{repo}` {rate:.0%}" for repo, rate in h["best"]) or "none higher"
             lines.append(f"| {h['task']} | {h['criterion']} | {h['baseline']:.0%} | {best} |")
+    flat = flat_criteria(criteria or [], held)
+    if flat:
+        lines += [
+            "",
+            "## Table 6: criteria that do not separate",
+            "",
+            "Met in 90% of the runs of every arm, or by no arm at all: they move no score apart and are the first"
+            " to revise before the next edition.",
+            "",
+            "| Task | Criterion | Kind | Claude alone | Arms |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        lines += [f"| {f['task']} | {f['criterion']} | {f['kind']} | {f['baseline']:.0%} | {f['arms']} |" for f in flat]
     lines += [
         "",
         "## Table 3: skills invoked",
