@@ -1,6 +1,8 @@
+<p align="center"><img src="docs/assets/banner.svg" alt="PM Skills Benchmark: does a PM skills repo make Claude better than Claude alone?" width="100%"></p>
+
 # pm-skills-benchmark
 
-Does installing a popular product-management skills repo make Claude better at PM work than Claude with no skills at all?
+Does installing a popular product-management skills repo make Claude better at PM work than Claude with no skills at all? The answer is one number per repo, the **PM Index** (0 to 100): the mean score of its answers on 12 PM tasks against strict criteria, next to Claude alone's.
 
 > **Status: in development.** The method is written ([PRD](PRD.md)), the harness is being built ([plan](PLAN.md)). No results yet.
 
@@ -63,6 +65,10 @@ python -m harness summarize --model openai/gpt-6.1-sol
 Diagnostics: `python -m harness run --skills-only` (each repo's skills without hooks, agents or commands), `python -m harness proxy-check --arm <id> --task T01` (does the generated proxy plugin change triggering?), `python -m harness calibrate sample` then `score` (judge vs human labels), `python -m harness run --baseline-from <edition>` (reuse matching baseline runs).
 
 Every task is also a valid `claude plugin eval` case, so a maintainer can rerun one with the official command.
+
+**Adding a repo to an edition.** Add it to [`contestants.yaml`](contestants.yaml) at a pinned commit, then `make add-repo ID=<its id>`. Only its own runs execute and only its answers are judged: every earlier run stays valid (each run is keyed by the brief, the executor settings and the repo's files) and every earlier verdict comes from the judge's cache. The edition's Claude Code version is pinned; a different version is refused rather than mixed.
+
+**Figures** follow the author's visual identity (Geist, outlined so GitHub renders them the same): `make fonts` once, then `make banner` and `python -m harness summarize`.
 
 ## 10. Editions and right of reply
 

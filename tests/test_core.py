@@ -431,57 +431,64 @@ def test_rubric_continuation_lines_are_kept():
     ]
 
 
-def test_figures_are_well_formed_svg(tmp_path):
+FIGURE_REPOS = [
+    {"arm": "a", "repo": "acme/pm", "rank": 1, "tied": "False", "score": "6.4", "baseline_score": "5.0",
+     "gain": "1.4", "gain_low": "0.6", "gain_high": "2.3", "beats_baseline": "yes", "token_overhead": "4.2",
+     "median_seconds": "80", "trigger_rate": "0.9", "flags": "cost"},
+    {"arm": "b", "repo": "beta/pm <x>", "rank": 2, "tied": "False", "score": "4.2", "baseline_score": "5.0",
+     "gain": "-0.8", "gain_low": "", "gain_high": "", "beats_baseline": "n/a", "token_overhead": "",
+     "median_seconds": "", "trigger_rate": "0", "flags": ""},
+]  # fmt: skip
+FIGURE_TASKS = [
+    {"arm": "a", "task": "T01", "score": 7.0, "baseline": 5.0, "gain": 2.0},
+    {"arm": "b", "task": "T01", "score": 4.5, "baseline": 5.0, "gain": -0.5},
+    {"arm": "b", "task": "held-out", "score": None, "baseline": None, "gain": -3.5},
+]
+
+
+def test_figures_are_well_formed_svg(tmp_path, monkeypatch):
     import xml.etree.ElementTree as ET
 
     from harness import plots
 
-    repos = [
-        {
-            "arm": "a",
-            "repo": "acme/pm",
-            "rank": 1,
-            "tied": "False",
-            "gain": "1.4",
-            "gain_low": "0.6",
-            "gain_high": "2.3",
-            "token_overhead": "4.2",
-            "median_seconds": "80",
-            "trigger_rate": "0.9",
-            "flags": "cost",
-        },
-        {
-            "arm": "b",
-            "repo": "beta/pm <x>",
-            "rank": 2,
-            "tied": "False",
-            "gain": "-0.8",
-            "gain_low": "",
-            "gain_high": "",
-            "token_overhead": "",
-            "median_seconds": "",
-            "trigger_rate": "0",
-            "flags": "",
-        },
-    ]
-    per_task = [
-        {"arm": "a", "task": "T01", "score": 7.0, "baseline": 5.0, "gain": 2.0},
-        {"arm": "b", "task": "T01", "score": 4.5, "baseline": 5.0, "gain": -0.5},
-        {"arm": "b", "task": "held-out", "score": None, "baseline": None, "gain": -3.5},
-    ]
-    (tmp_path / "1-win-rate.svg").write_text("old")  # a figure of the pairwise era is removed
-    paths = plots.write_all(tmp_path, repos, per_task)
-    assert [p.name for p in paths] == ["1-gain.svg", "2-quality-vs-cost.svg", "3-task-heatmap.svg",
+    monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))  # plain <text>: readable in assertions
+    (tmp_path / "1-win-rate.svg").write_text("old")  # a figure of an earlier version is removed
+    paths = plots.write_all(tmp_path, FIGURE_REPOS, FIGURE_TASKS, meta={"edition": "2026-12", "runs": 3})
+    assert [p.name for p in paths] == ["1-pm-index.svg", "2-task-heatmap.svg", "3-quality-vs-cost.svg",
                                        "4-trigger-vs-gain.svg"]  # fmt: skip
     assert not (tmp_path / "1-win-rate.svg").exists()
     for p in paths:
         root = ET.fromstring(p.read_text())  # well-formed, names escaped
         assert root.tag.endswith("svg")
-    heat = (tmp_path / "3-task-heatmap.svg").read_text()
-    assert "held-out" in heat and "var(--b3)" in heat and "var(--r1)" in heat and "var(--r4)" in heat
-    assert "+2.0" in heat and "-3.5" in heat  # every cell carries its value: colour is never alone
-    bars = (tmp_path / "1-gain.svg").read_text()
-    assert "⚑ cost" in bars and "+1.4 [+0.6, +2.3]" in bars and "-0.8" in bars
+        assert "#8C52EE" in p.read_text() or p.name == "2-task-heatmap.svg"  # the charter's violet
+    heat = (tmp_path / "2-task-heatmap.svg").read_text()
+    assert "held-out" in heat and plots.GREEN[2] in heat and plots.RED[0] in heat and plots.RED[3] in heat
+    assert ">+20<" in heat and ">-35<" in heat  # every cell carries its value: colour is never alone
+    index = (tmp_path / "1-pm-index.svg").read_text()
+    assert ">64<" in index and "+14  [+6, +23]" in index and "cost flag" in index and "edition 2026-12" in index
+    assert "beta/pm &lt;x&gt;" in index
+
+
+def test_heatmap_scale_runs_red_gray_green():
+    from harness import plots
+
+    assert plots._diverging(0.1) == (plots.MID, False)
+    assert plots._diverging(-0.6)[0] == plots.RED[0] and plots._diverging(-3.2) == (plots.RED[3], True)
+    assert plots._diverging(1.5)[0] == plots.GREEN[1] and plots._diverging(2.5) == (plots.GREEN[2], True)
+
+
+def test_figures_outline_text_with_geist(tmp_path, monkeypatch):
+    from harness import plots
+
+    pytest.importorskip("fontTools")
+    import os
+    from pathlib import Path
+
+    folder = Path(os.environ.get(plots.FONT_DIR_ENV) or plots.FONT_DIR)
+    if not all((folder / f).is_file() for f in plots.FONT_FILES.values()):
+        pytest.skip("Geist fonts not fetched (make fonts)")
+    svg = plots.pm_index(FIGURE_REPOS, {"edition": "2026-12"})
+    assert "<text" not in svg and svg.count("<path") > 20  # every label is a path: same rendering everywhere
 
 
 def test_gain_is_unpaired_and_needs_three_tasks():

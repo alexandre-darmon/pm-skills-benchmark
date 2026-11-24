@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -363,10 +364,10 @@ def run_jobs(
             f.write(json.dumps(row) + "\n")
             in_ledger.add(key)
 
-    def one(job):
-        if "decided" in job:  # a failed run: no judge call
-            return {**job, "text": "", "cost_usd": 0.0, "error": None, "cached": False}
-        key = cache_key(model, system, job, judge_settings)
+    key_locks: dict = {}
+    locks_guard = threading.Lock()
+
+    def call_or_cache(job, key):
         # A held-out task's replies quote its brief: they go to a git-ignored folder.
         folder = cache_dir.with_name("cache-private") if job.get("held_out") else cache_dir
         folder.mkdir(parents=True, exist_ok=True)
@@ -395,18 +396,29 @@ def run_jobs(
                 usable(job, reply["text"])
             except (ValueError, json.JSONDecodeError) as e:
                 reply["error"] = f"unusable reply: {e}"
-            record(job, reply, key)  # before the cache write: a crash never leaves an unledgered entry
-            if not reply["error"]:
-                tmp = path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(reply) + "\n")
-                os.replace(tmp, path)  # atomic: a crash never leaves a truncated entry
-            return {**job, **reply, "cached": False}
         except openrouter.BilledError as e:
             reply = {"text": "", "cost_usd": e.cost_usd, "error": str(e)}
         except Exception as e:
             reply = {"text": "", "cost_usd": None, "error": f"{type(e).__name__}: {e}"[:300]}
-        record(job, reply, key)
+        record(job, reply, key)  # before the cache write: a crash never leaves an unledgered entry
+        if not reply["error"]:
+            try:  # a unique temporary file, then an atomic rename: never a truncated or shared entry
+                fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(json.dumps(reply) + "\n")
+                os.replace(tmp, path)
+            except OSError as e:  # the verdict stands; only the cache entry is missing
+                print(f"⚠ judge cache not written ({e}); the next pass will call again", file=sys.stderr)
         return {**job, **reply, "cached": False}
+
+    def one(job):
+        if "decided" in job:  # a failed run: no judge call
+            return {**job, "text": "", "cost_usd": 0.0, "error": None, "cached": False}
+        key = cache_key(model, system, job, judge_settings)
+        with locks_guard:
+            key_lock = key_locks.setdefault(key, threading.Lock())
+        with key_lock:  # identical requests in one pass: one call, the others read its cache entry
+            return call_or_cache(job, key)
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         return list(pool.map(one, todo))

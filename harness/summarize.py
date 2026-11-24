@@ -121,12 +121,22 @@ def _hard_criteria(criteria: list[dict], table1: list[dict], held: set[str]) -> 
     return out
 
 
+def _index(score) -> str:
+    """A rubric score (out of RUBRIC_SIZE) as PM Index points out of 100."""
+    return "—" if score is None else f"{score * 100 / RUBRIC_SIZE:.0f}"
+
+
+def _gain_pts(g) -> str:
+    text = f"{g * 100 / RUBRIC_SIZE:+.0f}"
+    return text[1:] if int(text) == 0 else text
+
+
 def _signed(g, lo=None, hi=None) -> str:
-    """A gain in points, signed, with its interval when there is one."""
+    """A gain in PM Index points (out of 100), signed, with its interval when there is one."""
     if g is None:
         return "—"
-    ci = "" if lo is None else f" [{lo:+.1f}, {hi:+.1f}]"
-    return f"{g:+.1f}{ci}"
+    ci = "" if lo is None or hi is None else f" [{_gain_pts(lo)}, {_gain_pts(hi)}]"
+    return f"{_gain_pts(g)}{ci}"
 
 
 def _x(x):
@@ -213,7 +223,7 @@ def repo_table(
         my_scores = scores_by_task(rubric, arm)
         gain = stats.gain(my_scores, base_scores, draws=draws, level=level)
         invoked = {(r["task"], str(r["run"])) for r in mine if str(r["invoked"]) == "1"}
-        flat = [s for v in my_scores.values() for s in v]
+        shared = [t for t in my_scores if t in base_scores]
         tokens = stats.median([_num(r["tokens_fresh"]) for r in mine])
         secs = stats.median([_num(r["seconds"]) for r in mine])
         tok_x = tokens / base_tokens if tokens and base_tokens else None
@@ -231,7 +241,9 @@ def repo_table(
         row = {
             "arm": arm,
             "repo": c.repo if c else arm,
-            "score": sum(flat) / len(flat) if flat else None,
+            # each task counts once, as in the gain: score - baseline_score == gain
+            "score": stats.macro_mean([my_scores[t] for t in shared]) if shared else None,
+            "baseline_score": stats.macro_mean([base_scores[t] for t in shared]) if shared else None,
             **gain,
             "gain_triggered": stats.mean_gain(scores_by_task(rubric, arm, invoked), base_scores),
             "runs": len(mine),
@@ -402,18 +414,19 @@ def markdown(
     beats = sum(1 for r in table1 if r["beats_baseline"] == "yes")
     named = picks(table1)
     versions = sorted({r["claude_version"] for r in runs if r.get("claude_version")})
-    base = [s for v in scores_by_task(rubric, BASELINE).values() for s in v]
-    base_mean = sum(base) / len(base) if base else None
+    base_tasks = [v for v in scores_by_task(rubric, BASELINE).values() if v]
+    base_mean = stats.macro_mean(base_tasks) if base_tasks else None
     lines = [
         f"# Results, edition {edition}",
         "",
         f"**{beats} of {len(table1)} repos beat Claude alone.** Best quality: **{named['best_quality']}**. "
-        f"Claude alone scores **{_fmt(base_mean, '{:.1f}')}/{RUBRIC_SIZE}** on average.",
+        f"PM Index of Claude alone: **{_index(base_mean)}**/100.",
         "",
         f"Executor: `{config['executor'].get('model')}` on Claude Code {', '.join(versions) or '?'} · "
         f"Judge: `{judge_model}` · Each answer is scored blind against its task's {RUBRIC_SIZE} strict criteria"
-        " (met only with a quoted passage that proves it). Gain = repo's score minus Claude alone's, task by task,"
-        f" averaged over tasks; {level}% interval resampling tasks, then each arm's runs. "
+        " (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting"
+        " once. Gain = repo's index minus Claude alone's on the same tasks;"
+        f" {level}% interval resampling tasks, then each arm's runs. "
         '"Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.',
     ]
     if len(versions) > 1:
@@ -423,7 +436,7 @@ def markdown(
         "",
         "## Table 1: per repo",
         "",
-        f"| Rank | Repo | Score (0-{RUBRIC_SIZE}) | Gain vs Claude alone [interval] | Beats Claude alone "
+        "| Rank | Repo | PM Index (0-100) | Gain vs Claude alone [interval] | Beats Claude alone "
         "| Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) "
         "| Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -434,7 +447,7 @@ def markdown(
             ci += "†"
         rank = f"{r['rank']}{'=' if r['tied'] else ''}"
         lines.append(
-            f"| {rank} | `{r['repo']}` | {_fmt(r['score'], '{:.1f}')} | {ci} | {r['beats_baseline']} | "
+            f"| {rank} | `{r['repo']}` | {_index(r['score'])} | {ci} | {r['beats_baseline']} | "
             f"{r['tasks_better']} / {r['tasks_worse']} of {r['tasks_scored']} | "
             f"{_pct(r['trigger_rate'])} | {_signed(r['gain_triggered'])} | {r['failed_runs']}/{r['runs']} | "
             f"{_fmt(r['median_usd'], '${:.3f}')} | {_x(r['token_overhead'])} | "
@@ -479,14 +492,14 @@ def markdown(
     base_by_task = scores_by_task(rubric, BASELINE)
     lines += [
         "",
-        f"## Table 2: per task, score out of {RUBRIC_SIZE} (gain vs Claude alone)"
+        "## Table 2: PM Index per task (gain vs Claude alone)"
         + (f"; the {len(held)} held-out tasks in one column, gain only" if held else ""),
         "",
         "| Repo | " + " | ".join(tasks) + " |",
         "| --- | " + " | ".join("---" for _ in tasks) + " |",
         "| Claude alone | "
         + " | ".join(
-            "—" if t == "held-out" or t not in base_by_task else f"{sum(base_by_task[t]) / len(base_by_task[t]):.1f}"
+            "—" if t == "held-out" or t not in base_by_task else _index(sum(base_by_task[t]) / len(base_by_task[t]))
             for t in tasks
         )
         + " |",
@@ -500,7 +513,7 @@ def markdown(
             elif g["score"] is None:
                 cells.append(_signed(g["gain"]))
             else:
-                cells.append(f"{g['score']:.1f} ({g['gain']:+.1f})")
+                cells.append(f"{_index(g['score'])} ({_gain_pts(g['gain'])})")
         lines.append(f"| `{r['repo']}` | " + " | ".join(cells) + " |")
     hard = _hard_criteria(criteria or [], table1, held)
     if hard:
@@ -655,8 +668,13 @@ def summarize(
     per_task = task_gains(rubric, held)
     write_csv(jdir / "task_gains.csv", per_task)
     plots.write_all(
-        jdir / "figures", repo_rows, per_task, guardrail=config.get("guardrails", {}).get("cost_multiplier", 3)
-    )
+        jdir / "figures",
+        repo_rows,
+        per_task,
+        guardrail=config.get("guardrails", {}).get("cost_multiplier", 3),
+        meta={"edition": edition, "executor": config["executor"].get("model"),
+              "runs": config["executor"].get("runs_per_task")},
+    )  # fmt: skip
     md = markdown(
         edition,
         table1,

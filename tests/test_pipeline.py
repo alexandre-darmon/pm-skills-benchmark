@@ -181,9 +181,9 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert (jdir / "summary.md").read_text() == (root / "results" / "test" / "summary.md").read_text()
     assert out == {"repos": 1, "beats": 0}  # 2 tasks: no verdict before 3 tasks, even with a gain everywhere
     md = (root / "results" / "test" / "summary.md").read_text()
-    assert "**0 of 1 repos beat Claude alone.**" in md and "Claude alone scores **4.0/10**" in md
-    assert "| 1 | `acme/pm` | 6.0 | +2.0 [+2.0, +2.0]† | n/a (pilot) | 2 / 0 of 2 | 100% | +2.0 | 0/4 |" in md
-    assert "| Claude alone | 4.0 | 4.0 |" in md and "| `acme/pm` | 6.0 (+2.0) | 6.0 (+2.0) |" in md
+    assert "**0 of 1 repos beat Claude alone.**" in md and "PM Index of Claude alone: **40**/100" in md
+    assert "| 1 | `acme/pm` | 60 | +20 [+20, +20]† | n/a (pilot) | 2 / 0 of 2 | 100% | +20 | 0/4 |" in md
+    assert "| Claude alone | 40 | 40 |" in md and "| `acme/pm` | 60 (+20) | 60 (+20) |" in md
     assert "## Table 5: the criteria Claude alone misses" in md  # the baseline met criteria 5-10 in no run
     assert "1.5×" in md  # 30 s against 20 s
     assert "| plug:write-prd ×2 |" in md.replace("| `acme` | T01 | 2/2 ", "| ")
@@ -191,7 +191,7 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert "pairwise" not in md.lower() and "Position bias" not in md
     assert not (jdir / "position_bias.json").exists()
     figures = sorted(f.name for f in (root / "results" / "test" / "figures").iterdir())
-    assert figures == ["1-gain.svg", "2-quality-vs-cost.svg", "3-task-heatmap.svg", "4-trigger-vs-gain.svg"]
+    assert figures == ["1-pm-index.svg", "2-task-heatmap.svg", "3-quality-vs-cost.svg", "4-trigger-vs-gain.svg"]
     gains = read_csv(jdir / "task_gains.csv")
     assert {(g["task"], float(g["gain"])) for g in gains} == {("T01", 2.0), ("T12", 2.0)}
     runs_csv = read_csv(root / "results" / "test" / "runs.csv")
@@ -868,8 +868,8 @@ def test_held_out_tasks_stay_private_and_aggregate(workspace, tmp_path, monkeypa
     summarize.summarize("ho", [c], CONFIG, root=root, tasks=tasks)
     md = (root / "results" / "ho" / "summary.md").read_text()
     assert "| Repo | T01 | held-out |" in md and "T12" not in md
-    assert "## Public and held-out tasks" in md and "| `acme/pm` | +2.0 | +2.0 | no |" in md
-    assert "| `acme/pm` | 6.0 (+2.0) | +2.0 |" in md  # the held-out column shows the pooled gain only
+    assert "## Public and held-out tasks" in md and "| `acme/pm` | +20 | +20 | no |" in md
+    assert "| `acme/pm` | 60 (+20) | +20 |" in md  # the held-out column shows the pooled gain only
     assert "T12" not in (jdir / "criteria.csv").read_text() and "T12" not in (jdir / "task_gains.csv").read_text()
     cost = read_csv(jdir / "eval_cost.csv")
     assert [r["task"] for r in cost] == ["T01", "held-out", "TOTAL"]
@@ -1077,3 +1077,51 @@ def test_rubric_gain_and_hard_criteria():
     hard = summarize._hard_criteria(crit, [{"arm": "acme", "repo": "acme/pm"}], held=set())
     assert [(h["criterion"], h["baseline"]) for h in hard] == [(6, 0.0), (7, 0.0), (8, 0.0), (9, 0.0), (10, 0.0)]
     assert hard[0]["best"] == [("acme/pm", 1.0)] and hard[1]["best"] == [("acme/pm", 0.5)] and hard[-1]["best"] == []
+
+
+def test_identical_answers_share_one_judge_call(workspace, tmp_path, monkeypatch):
+    root, _ = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(FIXTURE_TASKS, ids=["T01"])
+    call, _ = scripted_eval(tmp_path, [[OK, OK, OK]])  # three baseline runs, the same answer
+    run.run_arm(None, [task], "same", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    seen = []
+    big = {**CONFIG, "judge": {**CONFIG["judge"], "concurrency": 3}}
+    result = judge.judge_edition("same", [task], big, root=root, call=rubric_judge(seen), judge_dir=root / "judge")
+    assert result["errors"] == 0 and len(seen) == 1  # one paid call, the two others read its cache entry
+    jdir = root / "results" / "same" / "judges" / "vendor--judge-1"
+    assert len((jdir / "judge_ledger.jsonl").read_text().splitlines()) == 1
+    assert [p.suffix for p in (jdir / "cache").iterdir()] == [".json"]  # no temporary file left
+
+
+def test_a_repo_added_later_runs_and_is_judged_alone(workspace, tmp_path, monkeypatch):
+    """Adding a contestant to an edition: only its runs and its answers cost anything."""
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01", "T12"])
+
+    def answers(host, case, i):  # the newcomer writes its own answers
+        kw = answers_for(host, case, i)
+        return {**kw, "answer": f"Better answer from the newcomer {i}."} if "beta" in str(host) else kw
+
+    call, calls = fake_eval(tmp_path, answers)
+    kw = {"cache": tmp_path / "c", "build": tmp_path / "b", "root": root, "call": call}
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "inc", EXECUTOR, 2, **kw)
+    judge.judge_edition("inc", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    summarize.summarize("inc", [c], CONFIG, root=root, tasks=tasks)
+
+    newcomer = Contestant(id="beta", repo="beta/pm", url=c.url, commit=c.commit, mode="plugin", plugins=["plug"],
+                          coverage={"T01": ["write-prd"], "T12": []})  # fmt: skip
+    n = len(calls)
+    for arm in (None, c):  # `make bench` again: every earlier run is still valid, nothing is called
+        run.run_arm(arm, tasks, "inc", EXECUTOR, 2, **kw)
+    assert len(calls) == n
+    run.run_arm(newcomer, tasks, "inc", EXECUTOR, 2, **kw)
+    assert len(calls) == n + 2 and all("/beta" in cmd[3] for cmd in calls[n:])  # one eval call per task
+    seen = []
+    judge.judge_edition("inc", tasks, CONFIG, root=root, call=rubric_judge(seen), judge_dir=root / "judge")
+    assert len(seen) == 4  # the newcomer's 2 tasks × 2 runs; the others come from the cache
+    summarize.summarize("inc", [c, newcomer], CONFIG, root=root, tasks=tasks)
+    md = (root / "results" / "inc" / "summary.md").read_text()
+    assert "`acme/pm`" in md and "`beta/pm`" in md and "**0 of 2 repos beat Claude alone.**" in md

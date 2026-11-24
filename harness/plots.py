@@ -1,17 +1,18 @@
-"""The four figures of PRD §6.2, as self-contained SVG files (no plotting dependency).
+"""The four figures of PRD §6.2, as self-contained SVG files in the author's visual identity.
 
-1. gain bars: each repo's rubric gain over Claude alone, in points out of 10, with its interval
-   and the zero line (the signature image);
-2. quality vs cost: gain against fresh-token overhead, point size = median latency, the 3×
-   guardrail as a dashed line;
-3. task heatmap: repos × tasks, cell = gain on that task, diverging blue (better than Claude
-   alone) / red (worse) around a gray zero;
+1. PM Index: per repo, Claude alone (white circle) and Claude with the repo (violet dot) on the
+   0-100 scale, the 95 % interval of the gain as a band, and the numbers in columns (the
+   signature image);
+2. task heatmap: repos × tasks, cell = gain on that task in points out of 10, from red (below
+   Claude alone) through a light gray (no difference) to green (above), value in every cell;
+3. quality vs cost: gain against fresh-token overhead, the 3× guardrail dashed;
 4. trigger rate vs gain.
 
-Colours follow the dataviz reference palette (one series hue, a blue <-> red diverging pair
-with a gray midpoint, recessive chrome), with light and dark steps switched by
-``prefers-color-scheme`` inside the SVG. Every mark carries a ``<title>`` tooltip and every
-heatmap cell its value as text, so colour never carries meaning alone; every chart has a table
+The style is the one of the author's other repos (ai-pm-skills): a light card with a lavender
+glow, Geist for text, Geist Mono for labels, ink #0A0A0A and violet #8C52EE. With fontTools and
+the Geist TTFs (``make fonts``, or a folder in $PMSB_FONTS), text is outlined so it renders the
+same everywhere, GitHub included; without them it falls back to <text> in Geist or the system
+font. No plotting dependency. Every mark carries a <title> tooltip and every chart has a table
 twin in summary.md.
 """
 
@@ -19,68 +20,37 @@ from __future__ import annotations
 
 import html
 import math
+import os
 from pathlib import Path
+from typing import ClassVar
 
-OLD_FIGURES = ("1-win-rate.svg", "4-trigger-vs-win.svg")  # names of the pairwise era
-FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
-STYLE = """
-<style>
-  svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --grid:#e1e0d9; --axis:#c3c2b7;
-        --series:#2a78d6; --mid:#f0efec; --b1:#b7d3f6; --b2:#6da7ec; --b3:#2a78d6; --b4:#184f95;
-        --r1:#f7cdcc; --r2:#ee9493; --r3:#e34948; --r4:#a8302f; --flag:#d03b3b; --on-strong:#ffffff; }
-  @media (prefers-color-scheme: dark) {
-    svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --grid:#2c2c2a; --axis:#383835;
-          --series:#3987e5; --mid:#383835; --b1:#184f95; --b2:#256abf; --b3:#5598e7; --b4:#9ec5f4;
-          --r1:#6e2524; --r2:#a8302f; --r3:#e66767; --r4:#f4a9a8; --on-strong:#0b0b0b; }
-  }
-  .bg { fill: var(--surface); }
-  .t { fill: var(--ink); font: 600 15px FONTFAMILY; }
-  .st { fill: var(--ink2); font: 12px FONTFAMILY; }
-  .lab { fill: var(--ink2); font: 12px FONTFAMILY; }
-  .val { fill: var(--ink); font: 12px FONTFAMILY; font-variant-numeric: tabular-nums; }
-  .tick { fill: var(--muted); font: 11px FONTFAMILY; font-variant-numeric: tabular-nums; }
-  .grid { stroke: var(--grid); stroke-width: 1; }
-  .axis { stroke: var(--axis); stroke-width: 1; }
-  .ref { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 4 3; }
-  .bar { fill: var(--series); }
-  .ci { stroke: var(--ink); stroke-width: 1.5; }
-  .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
-  .flag { fill: var(--flag); font: 600 11px FONTFAMILY; }
-  .cell { fill: var(--ink); font: 11px FONTFAMILY; font-variant-numeric: tabular-nums; }
-  .cell.strong { fill: var(--on-strong); }
-</style>
-""".replace("FONTFAMILY", FONT)
+ROOT = Path(__file__).resolve().parent.parent
+# Names used by earlier versions: removed when the figures are written again.
+OLD_FIGURES = ("1-win-rate.svg", "4-trigger-vs-win.svg", "1-gain.svg", "2-quality-vs-cost.svg", "3-task-heatmap.svg")
+FONT_FILES = {"sans": "Geist-Regular.ttf", "medium": "Geist-Medium.ttf", "mono": "GeistMono-Regular.ttf"}
+FONT_DIR_ENV = "PMSB_FONTS"
+FONT_DIR = ROOT / ".cache" / "fonts"
+
+INK, MUTED, FAINT, BORDER, VIOLET, WHITE = "#0A0A0A", "#5F5F66", "#6B6B70", "#E3E1E8", "#8C52EE", "#FFFFFF"
+W, MARGIN = 1280, 56
+# Diverging scale for gains, red below Claude alone, green above, a light gray around zero. The
+# red leans orange and the green leans teal, so the two ends stay apart for most colour-blind
+# readers; the value is written in every cell all the same.
+RED = ("#F6D3CC", "#EE9C8E", "#D9583F", "#B03A2B")
+GREEN = ("#CDEBDF", "#8CCFB5", "#2E9C7A", "#17785F")
+MID = "#E6E3EA"
 
 
 def _num(x):
     try:
-        return float(x)
+        v = float(x)
     except (TypeError, ValueError):
         return None
+    return v if math.isfinite(v) else None
 
 
 def _esc(s) -> str:
     return html.escape(str(s), quote=True)
-
-
-def _svg(width: int, height: int, title: str, subtitle: str, body: list[str]) -> str:
-    return "\n".join(
-        [
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-            f'viewBox="0 0 {width} {height}" role="img" aria-label="{_esc(title)}">',
-            f"<title>{_esc(title)}</title>",
-            STYLE,
-            f'<rect class="bg" width="{width}" height="{height}" rx="8"/>',
-            f'<text class="t" x="16" y="26">{_esc(title)}</text>',
-            f'<text class="st" x="16" y="44">{_esc(subtitle)}</text>',
-            *body,
-            "</svg>",
-        ]
-    )
-
-
-def _short(repo: str) -> str:
-    return repo if len(repo) <= 34 else repo[:33] + "…"
 
 
 def _pts(v: float, digits: int = 1) -> str:
@@ -89,209 +59,375 @@ def _pts(v: float, digits: int = 1) -> str:
     return text[1:] if float(text) == 0 else text
 
 
-def _span(values, floor: float = 1.0) -> float:
-    """Half-width of a symmetric axis around 0 that holds every value, rounded up to a whole point."""
-    m = max([abs(v) for v in values if v is not None] + [floor])
-    return float(math.ceil(m))
+# ── text: outlined Geist when available, <text> otherwise ─────────────────────
 
 
-def _ticks(span: float) -> list[float]:
-    step = 1.0 if span <= 3 else 2.0 if span <= 6 else 5.0
-    n = int(span // step)
-    return [i * step for i in range(-n, n + 1)]
+class _Outlined:
+    def __init__(self, path: Path):
+        from fontTools.ttLib import TTFont  # noqa: PLC0415 (optional dependency)
+
+        self.font = TTFont(path)
+        self.glyphs, self.cmap = self.font.getGlyphSet(), self.font.getBestCmap()
+        self.upem = self.font["head"].unitsPerEm
+        self.fallback = self.cmap.get(ord("?"))
+
+    def width(self, s: str, size: float) -> float:
+        return sum(self.glyphs[self.cmap.get(ord(c), self.fallback)].width for c in s) * size / self.upem
+
+    def __call__(self, s: str, x: float, y: float, size: float, fill: str, anchor: str = "start") -> str:  # noqa: PLR0917
+        from fontTools.pens.svgPathPen import SVGPathPen  # noqa: PLC0415
+        from fontTools.pens.transformPen import TransformPen  # noqa: PLC0415
+
+        x -= {"start": 0, "middle": self.width(s, size) / 2, "end": self.width(s, size)}[anchor]
+        scale = size / self.upem
+        pen = SVGPathPen(self.glyphs, ntos=lambda v: f"{v:.2f}".rstrip("0").rstrip("."))
+        for ch in s:
+            glyph = self.glyphs[self.cmap.get(ord(ch), self.fallback)]
+            glyph.draw(TransformPen(pen, (scale, 0, 0, -scale, x, y)))
+            x += glyph.width * scale
+        return f'<path d="{pen.getCommands()}" fill="{fill}"/>'
 
 
-def gain_bars(repos: list[dict]) -> str:
-    """Figure 1: one horizontal bar per repo from the zero line, interval whiskers."""
-    rows = [r for r in repos if _num(r.get("gain")) is not None]
-    left, right, top, row_h = 250, 210, 70, 30
-    width = 880
-    plot_w = width - left - right
-    height = top + row_h * max(1, len(rows)) + 40
-    span = _span([_num(r.get(k)) for r in rows for k in ("gain", "gain_low", "gain_high")])
+class _Plain:
+    FAMILY: ClassVar[dict] = {"sans": "Geist, system-ui, sans-serif", "medium": "Geist, system-ui, sans-serif",
+              "mono": '"Geist Mono", ui-monospace, monospace'}  # fmt: skip
 
-    def x(v):
-        return left + plot_w * (v + span) / (2 * span)
+    def __init__(self, kind: str):
+        self.kind = kind
 
-    body = []
-    for v in _ticks(span):
-        body.append(f'<line class="grid" x1="{x(v):.1f}" y1="{top - 6}" x2="{x(v):.1f}" y2="{height - 34}"/>')
-        body.append(f'<text class="tick" x="{x(v):.1f}" y="{height - 18}" text-anchor="middle">{_pts(v, 0)}</text>')
-    for i, r in enumerate(rows):
-        y = top + i * row_h
-        g, lo, hi = _num(r["gain"]), _num(r.get("gain_low")), _num(r.get("gain_high"))
-        rank = f"{r.get('rank', '')}{'=' if str(r.get('tied')) == 'True' else ''}"
-        body.append(f'<text class="lab" x="{left - 10}" y="{y + 15}" text-anchor="end">{_esc(rank)}  '
-                    f"{_esc(_short(r['repo']))}</text>")  # fmt: skip
-        ci = f" [{_pts(lo)}, {_pts(hi)}]" if lo is not None and hi is not None else ""
-        tip = f"{r['repo']}: {_pts(g)} points{ci}"
-        x0, x1 = sorted((x(0), x(g)))
-        w = max(2.0, x1 - x0)
-        if g >= 0:  # rounded at the data end, square at the zero line
-            d = f"M{x0:.1f},{y + 6} h{w - 4:.1f} a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h{-(w - 4):.1f} z"
-        else:
-            d = f"M{x1:.1f},{y + 6} h{-(w - 4):.1f} a4,4 0 0 0 -4,4 v4 a4,4 0 0 0 4,4 h{w - 4:.1f} z"
-        body.append(f'<path class="bar" d="{d}"><title>{_esc(tip)}</title></path>')
-        if lo is not None and hi is not None:
-            body.append(f'<line class="ci" x1="{x(lo):.1f}" y1="{y + 12}" x2="{x(hi):.1f}" y2="{y + 12}"/>')
-            for e in (lo, hi):
-                body.append(f'<line class="ci" x1="{x(e):.1f}" y1="{y + 7}" x2="{x(e):.1f}" y2="{y + 17}"/>')
-        label = f"{_pts(g)}{ci}"
-        body.append(f'<text class="val" x="{x(span) + 8:.1f}" y="{y + 16}">{label}</text>')
-        flags = [f for f in str(r.get("flags") or "").split(";") if f]
-        if flags:
-            body.append(
-                f'<text class="flag" x="{width - 12}" y="{y + 16}" text-anchor="end">⚑ {_esc(", ".join(flags))}</text>'
-            )
-    body.append(f'<line class="ref" x1="{x(0):.1f}" y1="{top - 10}" x2="{x(0):.1f}" y2="{height - 34}"/>')
-    body.append(f'<text class="tick" x="{x(0) + 4:.1f}" y="{top - 12}">Claude alone</text>')
-    return _svg(
-        width,
-        height,
-        "Rubric gain over Claude alone (points out of 10)",
-        "Bars: repo's score minus Claude alone's, averaged over tasks. Whiskers: interval. Right of the line = better.",
-        body,
-    )
+    def width(self, s: str, size: float) -> float:
+        return len(s) * size * (0.6 if self.kind == "mono" else 0.54)
 
-
-def _scatter(points, *, xkey, xlabel, xmax, title, subtitle, xfmt, xticks, vline=None, sizekey=None):
-    left, right, top, bottom = 70, 30, 70, 50
-    width, height = 760, 460
-    pw, ph = width - left - right, height - top - bottom
-    span = _span([_num(p.get("gain")) for p in points])
-
-    def x(v):
-        return left + pw * min(v, xmax) / xmax
-
-    def y(v):
-        return top + ph * (1 - (v + span) / (2 * span))
-
-    body = []
-    for v in _ticks(span):
-        body.append(f'<line class="grid" x1="{left}" y1="{y(v):.1f}" x2="{width - right}" y2="{y(v):.1f}"/>')
-        body.append(f'<text class="tick" x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{_pts(v, 0)}</text>')
-    for v in xticks:
-        body.append(f'<text class="tick" x="{x(v):.1f}" y="{height - bottom + 18}" text-anchor="middle">'
-                    f"{xfmt(v)}</text>")  # fmt: skip
-    body.append(f'<line class="axis" x1="{left}" y1="{height - bottom}" x2="{width - right}" y2="{height - bottom}"/>')
-    body.append(f'<line class="ref" x1="{left}" y1="{y(0):.1f}" x2="{width - right}" y2="{y(0):.1f}"/>')
-    body.append(f'<text class="tick" x="{width - right}" y="{y(0) - 6:.1f}" text-anchor="end">Claude alone</text>')
-    if vline is not None:
-        body.append(f'<line class="ref" x1="{x(vline):.1f}" y1="{top}" x2="{x(vline):.1f}" y2="{height - bottom}"/>')
-        body.append(f'<text class="tick" x="{x(vline) + 4:.1f}" y="{top + 12}">guardrail {xfmt(vline)}</text>')
-    body.append(f'<text class="tick" x="{left + pw / 2:.1f}" y="{height - 10}" text-anchor="middle">{xlabel}</text>')
-    body.append(f'<text class="tick" x="16" y="{top - 14}">Gain (points)</text>')
-    sizes = [_num(p.get(sizekey)) for p in points] if sizekey else []
-    smax = max([s for s in sizes if s] or [1])
-    for p in points:
-        xv, yv = _num(p.get(xkey)), _num(p.get("gain"))
-        if xv is None or yv is None:
-            continue
-        r = 5 + (7 * (_num(p.get(sizekey)) or 0) / smax if sizekey else 0)
-        tip = f"{p['repo']}: gain {_pts(yv)}, {xlabel.lower()} {xfmt(xv)}"
-        body.append(
-            f'<circle class="dot" cx="{x(xv):.1f}" cy="{y(yv):.1f}" r="{r:.1f}"><title>{_esc(tip)}</title></circle>'
+    def __call__(self, s: str, x: float, y: float, size: float, fill: str, anchor: str = "start") -> str:  # noqa: PLR0917
+        weight = ' font-weight="500"' if self.kind == "medium" else ""
+        return (
+            f'<text x="{x:.1f}" y="{y:.1f}" font-family=\'{self.FAMILY[self.kind]}\' font-size="{size}"{weight} '
+            f'fill="{fill}" text-anchor="{anchor}">{_esc(s)}</text>'
         )
-        right_half = x(xv) > left + pw * 0.6  # label on the left, so it never runs off the plot
-        lx, anchor = (x(xv) - r - 4, "end") if right_half else (x(xv) + r + 4, "start")
-        body.append(f'<text class="lab" x="{lx:.1f}" y="{y(yv) + 4:.1f}" text-anchor="{anchor}">'
-                    f'{_esc(_short(p["repo"]))}</text>')  # fmt: skip
-    return _svg(width, height, title, subtitle, body)
 
 
-def quality_vs_cost(repos: list[dict], guardrail: float = 3.0) -> str:
-    xs = [_num(r.get("token_overhead")) for r in repos]
-    xmax = float(math.ceil(max([guardrail * 1.2] + [v * 1.1 for v in xs if v])))
-    step = 1 if xmax <= 6 else 2 if xmax <= 12 else 5
-    return _scatter(
-        repos,
-        xkey="token_overhead",
-        xlabel="Fresh tokens per run vs Claude alone",
-        xmax=xmax,
-        title="Quality against cost",
-        subtitle="Point size: median seconds per run. Dashed: the 3× cost guardrail and Claude alone (gain 0).",
-        xfmt=lambda v: f"{v:g}×",
-        xticks=[float(i) for i in range(0, int(xmax) + 1, step)],
-        vline=guardrail,
-        sizekey="median_seconds",
+def fonts(folder: Path | None = None) -> dict:
+    """{"sans", "medium", "mono"}: outlined Geist if fontTools and the three TTFs are there."""
+    folder = Path(folder or os.environ.get(FONT_DIR_ENV) or FONT_DIR)
+    try:
+        if all((folder / f).is_file() for f in FONT_FILES.values()):
+            return {k: _Outlined(folder / f) for k, f in FONT_FILES.items()}
+    except ImportError:
+        pass
+    return {k: _Plain(k) for k in FONT_FILES}
+
+
+# ── the card ──────────────────────────────────────────────────────────────────
+
+
+def _card(h: int, label: str, body: list[str]) -> str:
+    return "".join(
+        [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" width="{W}" height="{h}" role="img" '
+            f'aria-label="{_esc(label)}"><title>{_esc(label)}</title>',
+            f'<rect x="0.5" y="0.5" width="{W - 1}" height="{h - 1}" rx="16" fill="#F4F2F5" stroke="#E6E3EA"/>',
+            f'<defs><radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="{W + 40}" cy="-60" r="760">'
+            '<stop offset="0" stop-color="#E0DFF0"/><stop offset="0.55" stop-color="#E9E7F2" stop-opacity="0.6"/>'
+            '<stop offset="1" stop-color="#F4F2F5" stop-opacity="0"/></radialGradient>'
+            f'<clipPath id="r"><rect width="{W}" height="{h}" rx="16"/></clipPath></defs>',
+            f'<rect width="{W}" height="{h}" fill="url(#glow)" clip-path="url(#r)"/>',
+            *body,
+            "</svg>\n",
+        ]
     )
 
 
-def trigger_vs_gain(repos: list[dict]) -> str:
-    return _scatter(
-        repos,
-        xkey="trigger_rate",
-        xlabel="Trigger rate (runs where one of the repo's skills or agents ran)",
-        xmax=1.0,
-        title="Does firing skills pay off?",
-        subtitle="Each point is a repo. Up and right: skills fire and the answers score higher.",
-        xfmt=lambda v: f"{v:.0%}",
-        xticks=[0, 0.25, 0.5, 0.75, 1.0],
-    )
+def _head(f, eyebrow: str, title: str) -> list[str]:
+    return [f["mono"](eyebrow, MARGIN, 56, 18, FAINT), f["medium"](title, MARGIN, 100, 30, INK)]
+
+
+def _notes(f, lines: list[str], y: float) -> list[str]:
+    return [f["sans"](line, MARGIN, y + 24 * i, 14, MUTED) for i, line in enumerate(lines)]
+
+
+def _short(repo: str, n: int = 36) -> str:
+    return repo if len(repo) <= n else repo[: n - 1] + "…"
+
+
+def _eyebrow(meta: dict | None) -> str:
+    meta = meta or {}
+    parts = [p for p in (f"edition {meta['edition']}" if meta.get("edition") else None, meta.get("executor"),
+                         f"{meta['runs']} runs per task" if meta.get("runs") else None) if p]  # fmt: skip
+    return " · ".join(["pm-skills-benchmark", *parts])
+
+
+# ── 1. PM Index ───────────────────────────────────────────────────────────────
+
+
+def pm_index(repos: list[dict], meta: dict | None = None, f=None) -> str:
+    """Claude alone and Claude with each repo on the 0-100 PM Index, sorted as in Table 1."""
+    f = f or fonts()
+    rows = [r for r in repos if _num(r.get("score")) is not None and _num(r.get("baseline_score")) is not None]
+    row_h, top, label_w = 34, 150, 330
+    cols = [W - MARGIN - 390, W - MARGIN - 320, W - MARGIN - 130]  # index, gain [interval], verdict
+    x0, x1 = MARGIN + label_w, cols[0] - 40
+    h = top + max(1, len(rows)) * row_h + 190
+
+    def sx(v):
+        return x0 + (x1 - x0) * max(0.0, min(100.0, v)) / 100
+
+    out = _head(f, _eyebrow(meta), "PM Index: Claude alone and with each repo")
+    for v in (0, 25, 50, 75, 100):
+        out.append(
+            f'<path d="M{sx(v):.1f} {top - 18}V{top + len(rows) * row_h - 10}" stroke="{BORDER}" stroke-width="1"/>'
+        )
+        out.append(f["mono"](str(v), sx(v), top - 26, 12, FAINT, "middle"))
+    for x, t in zip(cols, ("index", "gain  [95% interval]", "beats Claude alone"), strict=True):
+        out.append(f["mono"](t, x, top - 26, 12, FAINT))
+    for i, r in enumerate(rows):
+        y = top + i * row_h + 8
+        alone, mine = 10 * _num(r["baseline_score"]), 10 * _num(r["score"])
+        gain, lo, hi = _num(r.get("gain")), _num(r.get("gain_low")), _num(r.get("gain_high"))
+        rank = f"{r.get('rank', '')}{'=' if str(r.get('tied')) == 'True' else ''}"
+        out.append(f["mono"](f"{rank:>3}  {_short(r['repo'])}", MARGIN, y + 5, 13.5, INK))
+        if lo is not None and hi is not None:
+            a, b = sx(alone + 10 * lo), sx(alone + 10 * hi)
+            out.append(f'<rect x="{min(a, b):.1f}" y="{y - 6}" width="{abs(b - a):.1f}" height="12" rx="6" '
+                       f'fill="{VIOLET}" fill-opacity="0.14"><title>95% interval of the gain</title>'
+                       "</rect>")  # fmt: skip
+        out.append(
+            f'<path d="M{sx(alone):.1f} {y}H{sx(mine):.1f}" stroke="{VIOLET}" stroke-opacity="0.35" stroke-width="3"/>'
+        )
+        out.append(f'<circle cx="{sx(alone):.1f}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}" stroke-width="1.6">'
+                   f"<title>Claude alone: {alone:.0f}</title></circle>")  # fmt: skip
+        out.append(f'<circle cx="{sx(mine):.1f}" cy="{y}" r="7" fill="{VIOLET}"><title>{_esc(r["repo"])}: {mine:.0f}'
+                   "</title></circle>")  # fmt: skip
+        out.append(f["mono"](f"{mine:.0f}", cols[0], y + 5, 13, INK))
+        interval = "" if lo is None or hi is None else f"  [{_pts(10 * lo, 0)}, {_pts(10 * hi, 0)}]"
+        verdict = str(r.get("beats_baseline") or "n/a")
+        out.append(f["mono"](f"{_pts(10 * gain, 0)}{interval}" if gain is not None else "—", cols[1], y + 5, 13,
+                             VIOLET if verdict == "yes" else INK))  # fmt: skip
+        flags = [x for x in str(r.get("flags") or "").split(";") if x]
+        out.append(f["mono"](verdict + (f"  {'+'.join(flags)} flag" if flags else ""), cols[2], y + 5, 13,
+                             VIOLET if verdict == "yes" else FAINT))  # fmt: skip
+    y = top + len(rows) * row_h + 30
+    out += [
+        f'<circle cx="{MARGIN + 6}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}" stroke-width="1.6"/>',
+        f["sans"]("Claude alone", MARGIN + 20, y + 5, 14, MUTED),
+        f'<circle cx="{MARGIN + 150}" cy="{y}" r="7" fill="{VIOLET}"/>',
+        f["sans"]("with the repo", MARGIN + 164, y + 5, 14, MUTED),
+        f'<rect x="{MARGIN + 290}" y="{y - 6}" width="34" height="12" rx="6" fill="{VIOLET}" fill-opacity="0.14"/>',
+        f["sans"]("95% interval of the gain", MARGIN + 332, y + 5, 14, MUTED),
+    ]
+    out += _notes(f, [
+        "PM Index: mean score on the tasks' strict 10-criterion rubrics, out of 100, each task counting once.",
+        "A criterion counts only when the blind judge quotes the passage of the answer that proves it.",
+        "Gain: the repo's index minus Claude alone's on the same tasks.",
+        "A repo beats Claude alone when the whole interval is above 0, with 3 tasks or more.",
+        "Rank: repos whose intervals overlap share a rank (=). Flag: cost or latency above 3× Claude alone.",
+    ], y + 40)  # fmt: skip
+    return _card(h, "PM Index of Claude alone and with each repo", out)
+
+
+# ── 2. task heatmap ───────────────────────────────────────────────────────────
 
 
 def _diverging(g: float) -> tuple[str, bool]:
-    """Fill for a gain in points: gray within ±0.25, then four steps per side up to ±3 and beyond.
-    Returns (fill, strong): the label takes the mode's on-strong ink on the two strongest steps."""
+    """(fill, strong) for a gain in points: gray within ±0.25, then four steps per side up to ±3 and beyond.
+    ``strong`` steps take white text."""
     if abs(g) < 0.25:
-        return "var(--mid)", False
-    step = 1 if abs(g) < 1 else 2 if abs(g) < 2 else 3 if abs(g) < 3 else 4
-    return f"var(--{'b' if g > 0 else 'r'}{step})", step >= 3
+        return MID, False
+    step = 0 if abs(g) < 1 else 1 if abs(g) < 2 else 2 if abs(g) < 3 else 3
+    return (GREEN if g > 0 else RED)[step], step >= 2
 
 
-def task_heatmap(repos: list[dict], per_task: list[dict]) -> str:
-    """Figure 3: gain per repo and task (held-out tasks already pooled as one column)."""
+def task_heatmap(repos: list[dict], per_task: list[dict], meta: dict | None = None, f=None) -> str:
+    """Gain per repo and task (held-out tasks already pooled as one column)."""
+    f = f or fonts()
     tasks = sorted({g["task"] for g in per_task}, key=lambda t: (t == "held-out", t))
-    left, top, cw, ch = 250, 70, 56, 28
-    width = max(560, left + cw * max(1, len(tasks)) + 30)
-    height = top + ch * max(1, len(repos)) + 24
-    body = []
+    label_w, top, ch = 330, 150, 34
+    cw = max(48, min(76, (W - 2 * MARGIN - label_w) / max(1, len(tasks))))
+    h = top + max(1, len(repos)) * ch + 150
+    out = _head(f, _eyebrow(meta), "Gain over Claude alone, task by task")
     for j, t in enumerate(tasks):
-        body.append(f'<text class="tick" x="{left + j * cw + cw / 2:.1f}" y="{top - 8}" text-anchor="middle">'
-                    f"{_esc(t)}</text>")  # fmt: skip
+        out.append(f["mono"](t, MARGIN + label_w + j * cw + cw / 2, top - 14, 12, FAINT, "middle"))
     for i, r in enumerate(repos):
         y = top + i * ch
-        body.append(
-            f'<text class="lab" x="{left - 10}" y="{y + 18}" text-anchor="end">{_esc(_short(r["repo"]))}</text>'
-        )
+        out.append(f["mono"](_short(r["repo"]), MARGIN, y + 21, 13.5, INK))
         for j, t in enumerate(tasks):
             cell = next((g for g in per_task if g["arm"] == r["arm"] and g["task"] == t), None)
             g = _num(cell["gain"]) if cell else None
             if g is None:
                 continue
             fill, strong = _diverging(g)
-            score = _num(cell.get("score"))
-            tip = f"{r['repo']} on {t}: {_pts(g)} points" + (
-                f" ({score:.1f} vs {_num(cell['baseline']):.1f} for Claude alone)" if score is not None else ""
+            score, base = _num(cell.get("score")), _num(cell.get("baseline"))
+            tip = f"{r['repo']} on {t}: {_pts(10 * g, 0)} points" + (
+                f" ({10 * score:.0f} vs {10 * base:.0f} for Claude alone)"
+                if score is not None and base is not None
+                else ""
             )
-            cx = left + j * cw
-            body.append(
-                f'<rect x="{cx + 1}" y="{y + 1}" width="{cw - 2}" height="{ch - 2}" rx="3" fill="{fill}">'
-                f"<title>{_esc(tip)}</title></rect>"
-            )
-            body.append(f'<text class="cell{" strong" if strong else ""}" x="{cx + cw / 2:.1f}" y="{y + 18}" '
-                        f'text-anchor="middle">{_pts(g)}</text>')  # fmt: skip
-    return _svg(
-        width,
-        height,
-        "Per task: gain over Claude alone (points out of 10)",
-        "Blue: the repo scores higher than Claude alone on that task; red: lower; gray: within a quarter point.",
-        body,
+            cx = MARGIN + label_w + j * cw
+            out.append(f'<rect x="{cx + 2:.1f}" y="{y + 2}" width="{cw - 4:.1f}" height="{ch - 4}" rx="6" '
+                       f'fill="{fill}"><title>{_esc(tip)}</title></rect>')  # fmt: skip
+            out.append(f["mono"](_pts(10 * g, 0), cx + cw / 2, y + 21, 13, WHITE if strong else INK, "middle"))
+    y = top + len(repos) * ch + 34
+    scale = [(-3.5, RED[3]), (-2.5, RED[2]), (-1.5, RED[1]), (-0.5, RED[0]), (0, MID),
+             (0.5, GREEN[0]), (1.5, GREEN[1]), (2.5, GREEN[2]), (3.5, GREEN[3])]  # fmt: skip
+    for k, (_v, fill) in enumerate(scale):
+        out.append(f'<rect x="{MARGIN + k * 44}" y="{y}" width="40" height="14" rx="4" fill="{fill}"/>')
+    out += [f["mono"]("-30", MARGIN + 20, y + 32, 12, FAINT, "middle"),
+            f["mono"]("0", MARGIN + 4 * 44 + 20, y + 32, 12, FAINT, "middle"),
+            f["mono"]("+30", MARGIN + 8 * 44 + 20, y + 32, 12, FAINT, "middle")]  # fmt: skip
+    out += _notes(f, ["PM Index points: the repo's mean score on the task minus Claude alone's, out of 100.",
+                      "Red: lower than Claude alone, green: higher, gray: within 2.5 points."], y + 62)  # fmt: skip
+    return _card(h, "Gain over Claude alone, task by task", out)
+
+
+# ── 3 and 4. scatter plots ────────────────────────────────────────────────────
+
+
+def _span(values, floor: float = 10.0) -> float:
+    """Half-width of a symmetric axis around 0 that holds every value, rounded up to ten points."""
+    return 10.0 * math.ceil(max([abs(v) for v in values if v is not None] + [floor]) / 10)
+
+
+def _ticks(span: float) -> list[float]:
+    step = 10.0 if span <= 30 else 20.0 if span <= 60 else 50.0
+    n = int(span // step)
+    return [i * step for i in range(-n, n + 1)]
+
+
+def _scatter(points, *, f, meta, xkey, xlabel, xmax, xticks, xfmt, title, notes, vline=None) -> str:
+    left, top, plot_h = MARGIN + 60, 150, 380
+    right = W - MARGIN - 40
+    h = top + plot_h + 80 + 24 * len(notes)
+    gains = [None if _num(p.get("gain")) is None else 10 * _num(p.get("gain")) for p in points]  # index points
+    span = _span(gains)
+
+    def x(v):
+        return left + (right - left) * min(v, xmax) / xmax
+
+    def y(v):
+        return top + plot_h * (1 - (v + span) / (2 * span))
+
+    out = _head(f, _eyebrow(meta), title)
+    for v in _ticks(span):
+        out.append(f'<path d="M{left} {y(v):.1f}H{right}" stroke="{BORDER}" stroke-width="1"/>')
+        out.append(f["mono"](_pts(v, 0), left - 12, y(v) + 4, 12, FAINT, "end"))
+    for v in xticks:
+        out.append(f["mono"](xfmt(v), x(v), top + plot_h + 24, 12, FAINT, "middle"))
+    out.append(f'<path d="M{left} {y(0):.1f}H{right}" stroke="{FAINT}" stroke-width="1.2" stroke-dasharray="4 3"/>')
+    out.append(f["mono"]("Claude alone", right, y(0) - 8, 12, FAINT, "end"))
+    if vline is not None:
+        out.append(
+            f'<path d="M{x(vline):.1f} {top}V{top + plot_h}" stroke="{FAINT}" stroke-width="1.2" '
+            'stroke-dasharray="4 3"/>'
+        )
+        out.append(f["mono"](f"guardrail {xfmt(vline)}", x(vline) + 6, top + plot_h - 8, 12, FAINT))
+    out.append(f["mono"]("gain over Claude alone, PM Index points", MARGIN, top - 22, 12, FAINT))
+    out.append(f["mono"](xlabel, (left + right) / 2, top + plot_h + 48, 12, FAINT, "middle"))
+    placed: list[tuple] = []
+    for p, yv in zip(points, gains, strict=True):
+        xv = _num(p.get(xkey))
+        if xv is None or yv is None:
+            continue
+        tip = f"{p['repo']}: gain {_pts(yv, 0)}, {xlabel} {xfmt(xv)}"
+        out.append(
+            f'<circle cx="{x(xv):.1f}" cy="{y(yv):.1f}" r="7" fill="{VIOLET}"><title>{_esc(tip)}</title></circle>'
+        )
+        right_side = x(xv) > left + (right - left) * 0.6  # label to the left near the right edge
+        label = _short(p["repo"], 30)
+        lw = f["mono"].width(label, 12.5)
+        lx, anchor = (x(xv) - 14, "end") if right_side else (x(xv) + 14, "start")
+        x_lo = lx - lw if right_side else lx
+        ly = y(yv) + 4
+        for shift in (0, 15, -15, 30, -30):  # first free slot: labels never print over each other
+            box = (x_lo, ly + shift - 11, x_lo + lw, ly + shift + 3)
+            if not any(b[0] < box[2] and box[0] < b[2] and b[1] < box[3] and box[1] < b[3] for b in placed):
+                ly += shift
+                break
+        placed.append((x_lo, ly - 11, x_lo + lw, ly + 3))
+        out.append(f["mono"](label, lx, ly, 12.5, INK, anchor))
+    out += _notes(f, notes, top + plot_h + 80)
+    return _card(h, title, out)
+
+
+def quality_vs_cost(repos: list[dict], guardrail: float = 3.0, meta: dict | None = None, f=None) -> str:
+    xs = [_num(r.get("token_overhead")) for r in repos]
+    xmax = float(math.ceil(max([guardrail * 1.2] + [v * 1.1 for v in xs if v])))
+    step = 1 if xmax <= 6 else 2 if xmax <= 12 else 5
+    return _scatter(
+        repos,
+        f=f or fonts(),
+        meta=meta,
+        xkey="token_overhead",
+        xlabel="fresh tokens per run, × Claude alone",
+        xmax=xmax,
+        xticks=[float(i) for i in range(0, int(xmax) + 1, step)],
+        xfmt=lambda v: f"{v:g}×",
+        title="Quality against cost",
+        notes=["Fresh tokens: input, cache writes and output per run (cache reads re-count the same context).",
+               f"Above {guardrail:g}× Claude alone a repo carries a cost flag; below, cost is not in the verdict."],
+        vline=guardrail,
+    )  # fmt: skip
+
+
+def trigger_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str:
+    return _scatter(
+        repos,
+        f=f or fonts(),
+        meta=meta,
+        xkey="trigger_rate",
+        xlabel="trigger rate: runs where one of the repo's skills or agents ran",
+        xmax=1.0,
+        xticks=[0, 0.25, 0.5, 0.75, 1.0],
+        xfmt=lambda v: f"{v:.0%}",
+        title="Does firing skills pay off?",
+        notes=["Each point is a repo. Up and right: its skills fire and its answers score higher than Claude alone."],
     )
 
 
-def write_all(out: Path, repos: list[dict], per_task: list[dict], *, guardrail: float = 3.0) -> list[Path]:
+def write_all(
+    out: Path, repos: list[dict], per_task: list[dict], *, guardrail: float = 3.0, meta: dict | None = None
+) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     for old in OLD_FIGURES:
         (out / old).unlink(missing_ok=True)
+    f = fonts()
     figures = {
-        "1-gain.svg": gain_bars(repos),
-        "2-quality-vs-cost.svg": quality_vs_cost(repos, guardrail),
-        "3-task-heatmap.svg": task_heatmap(repos, per_task),
-        "4-trigger-vs-gain.svg": trigger_vs_gain(repos),
+        "1-pm-index.svg": pm_index(repos, meta, f),
+        "2-task-heatmap.svg": task_heatmap(repos, per_task, meta, f),
+        "3-quality-vs-cost.svg": quality_vs_cost(repos, guardrail, meta, f),
+        "4-trigger-vs-gain.svg": trigger_vs_gain(repos, meta, f),
     }
     paths = []
     for name, svg in figures.items():
         (out / name).write_text(svg, encoding="utf-8")
         paths.append(out / name)
     return paths
+
+
+def banner(path: Path, f=None) -> Path:
+    """The README banner, in the same card as the figures."""
+    f = f or fonts()
+    h = 344
+    title, tagline = "PM Skills Benchmark", "Does a PM skills repo make Claude better than Claude alone?"
+    strip = "10 repos · 12 tasks · blind strict grading · PM Index"
+    mark = (
+        f'<rect x="72" y="106" width="88" height="88" rx="18" fill="{WHITE}" stroke="{BORDER}"/>'
+        f'<path d="M98 150H134" stroke="{VIOLET}" stroke-opacity="0.35" stroke-width="5"/>'
+        f'<circle cx="96" cy="150" r="9" fill="{WHITE}" stroke="{FAINT}" stroke-width="2.4"/>'
+        f'<circle cx="136" cy="150" r="11" fill="{VIOLET}"/>'
+    )  # Claude alone → with the repo, as in figure 1
+    out = [
+        f["mono"]("Claude Code · open benchmark · reruns with one command", 72, 82, 22, FAINT),
+        mark,
+        f["medium"](title, 188, 173.5, 62, INK),
+        f["sans"](tagline, 72, 256, 33.5, MUTED),
+        f["mono"](strip, 72, 319.5, 20, FAINT),
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_card(h, f"{title}: {tagline}", out))
+    return path
+
+
+if __name__ == "__main__":  # python -m harness.plots banner [path]
+    import sys
+
+    if sys.argv[1:2] == ["banner"]:
+        print(banner(Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "docs" / "assets" / "banner.svg"))
