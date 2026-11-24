@@ -13,7 +13,7 @@ executor:
   max_turns: 15
   timeout_seconds: 600
   allowed_tools: [Read, Glob, Grep, Skill, Task]   # no Write/Bash: answers come back in the reply
-  concurrency: 1                  # claude plugin eval -j (1-8); runs share one rate limit
+  concurrency: 3                  # claude plugin eval -j (1-8): the 3 runs of a task side by side; one rate limit
   max_cost_usd_per_call: 25       # --max-cost-usd for one arm × one task (API-equivalent estimate)
   # Environment for every executor run. Variables that change how the model works (effort,
   # thinking budget, model overrides) are stripped from the caller's environment (harness/env.py);
