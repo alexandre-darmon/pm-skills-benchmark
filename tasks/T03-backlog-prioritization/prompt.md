@@ -5,7 +5,7 @@ I have to decide what goes into Q1 2027 (January to March). We have two squads, 
 | # | Item | Asked by | Eng-weeks | What we know |
 |---|---|---|---|---|
 | 1 | Fix failed seller payouts | Support | 4 | 2.3% of payouts fail on bad bank details; 1,100 tickets a month; sellers wait 9 days |
-| 2 | Collect seller tax IDs | Legal | 8 | A new reporting rule from 1 April 2027: we must hold a tax ID for every seller above 25 sales a year before their next payout, or pay fines |
+| 2 | Collect seller tax IDs | Legal | 8 | A new reporting rule from 1 April 2027: we must hold a tax ID for every seller above 25 sales a year (about 5,000 sellers) before their next payout, or pay fines |
 | 3 | Integrated shipping labels | Head of growth | 14 | 62% of deals are local pickup; 38% of pre-purchase messages ask "can you ship?". A label vendor's case study promises +15% GMV |
 | 4 | Structured, validated addresses | Engineering | 3 | Required before item 3 |
 | 5 | Saved searches with alerts | Users | 5 | Mentioned in 14% of app-store reviews |

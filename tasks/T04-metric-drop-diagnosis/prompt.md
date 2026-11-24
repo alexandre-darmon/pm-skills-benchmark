@@ -1,11 +1,11 @@
 I'm the PM for Fareway, the ticketing app of a regional transit authority in Portugal: buses and trams, 1.1 million residents, four fare zones. About 40% of all fares are now sold in the app; the rest at machines and kiosks.
 
-In-app ticket purchases fell 17%: 848,000 in weeks 23 to 26 (June) against 706,000 in weeks 28 to 31 (July). The authority's board has noticed. On Monday I present to the transport director and the board; they want a first answer then and a firm one two weeks later.
+In-app ticket purchases fell 17%: 848,000 in weeks 23 to 26 (June) against 707,000 in weeks 28 to 31 (July). The authority's board has noticed. On Monday I present to the transport director and the board; they want a first answer then and a firm one two weeks later.
 
 What happened around that time:
 - Schools closed for the summer on 26 June. Over the same weeks last year, in-app purchases fell 10%.
 - On 1 July we released version 5.0. Its new checkout requires an account; guest checkout is gone. Before 5.0, 38% of single-ticket purchases were made as a guest. Our security officer pushed for this after a fraud wave in the spring, when chargebacks on guest purchases reached 1.8% (0.2% on account purchases).
-- 5.0 went to all iOS users at once. On Android (58% of purchases), the staged rollout was paused at 50% on 3 July because of an unrelated crash, so half of Android users are still on 4.9, with guest checkout.
+- 5.0 went to all iOS users at once. On Android (58% of purchases), the staged rollout was paused at 50% on 3 July because of an unrelated crash, so half of Android users are still on 4.9, with guest checkout. The crash fix is ready, and the mobile team wants to resume the rollout next week.
 - 5.0 also replaced our analytics library. The purchase counts above come from app analytics.
 - Also on 1 July, the authority switched on contactless bank-card tap-on on every bus in Zone 1 (the city centre). That isn't our project; the payment processor sends us daily tap counts per zone.
 - Customer support complaints about "having to create an account" went from 40 in June to 640 in July.
