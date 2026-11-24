@@ -16,7 +16,7 @@ Légende : 🤖 faisable par Claude dans le repo · 👤 action d'Alex requise �
 | D4 | Briefs held-out | 2 sur 12 dans un repo privé ; lesquels (proposition : T04 et T08) | 👤 |
 | D5 | Licence | MIT | 🤖 |
 | D6 | Description du repo GitHub | Remplacer « per-skill evaluations and an overall rating » par « task-based, three axes, no overall rating » | 👤 (réglage GitHub) + 🤖 (README) |
-| D7 | `evalblink` (cité §7) | Clarifier ce que c'est et s'il est requis ; sinon juge en appel direct OpenRouter | 👤 |
+| D7 | `evalblink` (cité §7) | **Tranché : non utilisé en v1.** Il ne mesure pas le déclenchement des skills ; le juge passe par un appel direct OpenRouter dans `judge.py`. Mettre à jour le §7 du PRD | ✅ |
 
 Points du PRD à vérifier tôt (pas des décisions, des faits) :
 - `--max-budget-usd` est-il appliqué sous login abonnement ? (prévu au pilote)
@@ -59,7 +59,7 @@ Points du PRD à vérifier tôt (pas des décisions, des faits) :
 
 ## Lot 4 : jugement et synthèse 🤖 (2 jours)
 
-1. **`scripts/judge.py`** : appairage run *n* repo ↔ run *n* baseline ; 2 appels par paire (ordre inversé) → victoire / défaite / égalité ; notation rubrique 0–8 par sortie ; log `judge_calls.csv` (tokens, USD facturé) ; cache par hash d'entrée pour ne jamais repayer un appel ; clé OpenRouter lue en variable d'environnement.
+1. **`scripts/judge.py`** (appels OpenRouter directs, sans `evalblink`) : appairage run *n* repo ↔ run *n* baseline ; 2 appels par paire (ordre inversé) → victoire / défaite / égalité ; notation rubrique 0–8 par sortie ; log `judge_calls.csv` (tokens, USD facturé) ; cache par hash d'entrée pour ne jamais repayer un appel ; clé OpenRouter lue en variable d'environnement.
 2. **`scripts/summarize.py`** : win rate = (V + ½ É) / paires, intervalle par bootstrap sur les runs ; « bat Claude seul » si borne basse > 50 % ; égalités quand intervalles chevauchants ; trigger rate, couverture, win rate sur runs déclenchés seulement ; flags garde-fous > 3× baseline ; Tables 1–4 dans `summary.md` ; `eval_cost.csv` ; injection de la Table 1 dans le README entre balises.
 3. **`scripts/plots.py`** : les 4 figures du PRD §6.2 (SVG + PNG). La charte graphique d'Alex est à fournir 👤 ; à défaut, palette neutre remplaçable.
 4. Tests sur données synthétiques (CSV factices) pour valider calculs, intervalles et règle d'égalité.
