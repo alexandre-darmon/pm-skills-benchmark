@@ -19,6 +19,9 @@ Headline format: **"X of 10 repos beat Claude alone."**
 | Runs | 11 arms × 12 tasks × 3 runs = 396 agent runs |
 | Axes | Quality · Cost · Latency (no single composite score) |
 | Harness | Claude Code headless (`claude -p`), one isolated config per repo |
+| Inference | All task runs on Claude, through the author's Claude subscription |
+| Grading | A judge model from another provider, paid per call |
+| Cost tracking | Per repo (run cost) and per task (total evaluation cost, judge included) |
 | Outputs | Tables first (CSV + Markdown), visuals second |
 | Author's own repo | Excluded from the benchmark (conflict of interest) |
 
@@ -145,10 +148,13 @@ Task set rules:
 - **Agent:** Claude Code in headless mode: `claude -p "<brief>" --output-format stream-json --verbose`.
 - **Not `--bare`.** In bare mode the agent does not receive the list of available skills, so skills would never trigger.
 - **Isolation:** one dedicated Claude Code config directory per arm, containing only the tested repo (or nothing, for the baseline). No user-level skills, hooks, memory or CLAUDE.md. Each run starts in a fresh empty working directory.
-- **Model:** one executor model for all arms, identified by its exact model ID. Same settings for all arms.
+- **Model:** one Claude executor model for all arms, identified by its exact model ID. Same settings for all arms.
+- **Billing:** all task runs use the author's Claude subscription login, not an API key. Two consequences:
+  - The USD figure Claude Code reports per run is a client-side estimate at API prices, not money actually billed. Results label it "API-equivalent cost". Tokens are the primary cost measure.
+  - Subscription usage limits apply. The runner is resumable: it detects rate-limit events in the stream, pauses, and resumes where it stopped. A run interrupted by a usage limit is rerun, never counted as a failure. The full run is expected to spread over several days.
 - **Skill selection:** the agent chooses. The brief never names a skill. This tests triggering and content together, as a real user would experience them.
 - **Runs:** 3 per task per arm, to measure variance.
-- **Guardrails:** a spend cap per run (`--max-budget-usd`) and a wall-clock timeout. A run that fails, times out or hits the cap is recorded as a loss and flagged in the results.
+- **Guardrails:** a wall-clock timeout and a turn cap per run, plus a spend cap (`--max-budget-usd`) if it is enforced under subscription login (to verify in the pilot). A run that fails, times out or hits the cap is recorded as a loss and flagged in the results.
 - **Pinned and recorded per edition:** commit SHA of each repo, Claude Code version, executor model ID, judge model ID, run date.
 
 ### 5.3 Logging
@@ -161,7 +167,7 @@ Each run writes its raw event stream to `runs/<edition>/<arm>/<task>/<n>.jsonl`.
 | Skills invoked, in order | `tool_use` blocks of the `Skill` tool, plus `Read` calls on any `SKILL.md` file |
 | Number of skill invocations | count of the above |
 | Input and output tokens | final `result` message |
-| Cost in USD | `total_cost_usd` in the final `result` message |
+| API-equivalent cost in USD | `total_cost_usd` in the final `result` message (estimate, see 5.2) |
 | Latency | wall-clock measured by the runner, cross-checked with the duration reported in the `result` message |
 | Turns | final `result` message |
 | Failure flag and reason | exit code, timeout, budget cap, permission denials |
@@ -191,14 +197,15 @@ Two measures per output.
 - The judge model is from a different model family than the executor, to avoid a model preferring its own style.
 - Calibration before the full run: the author labels 30 pairs by hand. If the judge agrees on fewer than 80%, the rubric or the judge prompt is revised and calibration is repeated. The 30 human labels and the agreement rate are published.
 - The judge prompt is published. Temperature 0.
-- Judge cost is tracked separately and never added to a repo's cost.
+- The judge is called through a paid API. Its tokens and actual USD are logged per call in `judge_calls.csv`.
+- Judge cost is never added to a repo's cost (it pays for the measurement, not for the repo). It is added to the cost of the evaluation itself (see 5.8).
 
 ### 5.5 The three axes
 
 | Axis | Metrics reported per repo |
 | --- | --- |
 | **Quality** | Win rate vs baseline with uncertainty interval · mean rubric score · number of tasks won (of 12) |
-| **Cost** | Median input tokens, output tokens and USD per run · token overhead vs baseline (×) · cost per win |
+| **Cost** | Median input tokens, output tokens and API-equivalent USD per run · token overhead vs baseline (×) · cost per win |
 | **Latency** | Median and 90th-percentile seconds per run · overhead vs baseline (×) |
 
 Plus two diagnostic metrics:
@@ -223,16 +230,37 @@ Plus two diagnostic metrics:
 
 ---
 
+### 5.8 Cost of the evaluation itself
+
+The benchmark tracks what it costs to run, per task and in total, everything included.
+
+For each task, across all 11 arms and all runs:
+
+| Component | Measure | Nature |
+| --- | --- | --- |
+| Executor runs | input tokens, output tokens, API-equivalent USD | Estimate (covered by the subscription) |
+| Pairwise judging | tokens, USD | Actually billed |
+| Rubric scoring | tokens, USD | Actually billed |
+| Reruns (invalid or interrupted runs) | same as above, flagged | Counted, shown separately |
+| **Total per task** | tokens, API-equivalent USD + billed USD | Both figures shown, never merged silently |
+
+Also reported: total for the edition, cost of the calibration step, and cost per valid run. This table is published (Table 4) so that anyone can judge what a rerun costs.
+
+---
+
 ## 6. Outputs
 
 ### 6.1 Phase 1: tables
 
 - `results/<edition>/runs.csv`: one row per run (arm, task, run, skills invoked, tokens in, tokens out, USD, seconds, turns, failed, rubric score).
 - `results/<edition>/pairs.csv`: one row per judged pair (arm, task, run, verdict order 1, verdict order 2, final verdict).
+- `results/<edition>/judge_calls.csv`: one row per judge call (task, arm, type, tokens in, tokens out, USD billed).
+- `results/<edition>/eval_cost.csv`: one row per task (executor tokens and API-equivalent USD, judge tokens and billed USD, reruns, total).
 - `results/<edition>/summary.md`: generated Markdown.
   - **Table 1, per repo:** win rate ± interval · rubric mean · tasks won · median USD · token overhead · median seconds · latency overhead · trigger rate · coverage · beats baseline (yes / no / tie).
   - **Table 2, per task:** one row per task, one column per repo, cell = W / T / L across the 3 runs.
   - **Table 3, skills invoked:** per repo and task, the skills called and how often.
+  - **Table 4, cost of the evaluation:** per task and total, executor and judge, as defined in 5.8.
 - Table 1 is copied into the README by the build script.
 
 ### 6.2 Phase 2: visuals
@@ -251,7 +279,7 @@ Plain-language structure, fixed headings:
 1. **The result in one line** ("X of 10 repos beat Claude alone") and Table 1
 2. **The question we ask**
 3. **What we tested** (10 repos with commit, the baseline)
-4. **Models used** (executor and judge, exact IDs, date)
+4. **Models used** (Claude executor and third-party judge, exact IDs, date, and how each is paid for)
 5. **The 12 tasks** (one line each, link to the brief)
 6. **How outputs are graded** (blind comparison, rubric, human calibration), with one worked example
 7. **Quality, cost, latency:** how each is measured
@@ -283,14 +311,14 @@ pm-skills-benchmark/
 │   └── calibration/           # 30 human-labelled pairs + agreement report
 ├── scripts/
 │   ├── setup_arm.sh           # builds the isolated Claude Code config for one arm
-│   ├── run.py                 # runs arms × tasks × n, writes .jsonl, enforces caps
+│   ├── run.py                 # runs arms × tasks × n, writes .jsonl, enforces caps, pauses and resumes on usage limits
 │   ├── parse_logs.py          # .jsonl → runs.csv (skills invoked, tokens, cost, latency)
-│   ├── judge.py               # pairwise + rubric grading → pairs.csv
-│   ├── summarize.py           # CSVs → summary.md + README table, intervals, ties
+│   ├── judge.py               # pairwise + rubric grading → pairs.csv, judge_calls.csv
+│   ├── summarize.py           # CSVs → summary.md + README table, eval_cost.csv, intervals, ties
 │   └── plots.py               # CSVs → visuals
 ├── runs/<edition>/<arm>/<task>/<n>.jsonl      # raw logs, published
 ├── outputs/<edition>/<arm>/<task>/<n>.md      # final answer of each run
-└── results/<edition>/{runs.csv,pairs.csv,summary.md,figures/}
+└── results/<edition>/{runs.csv,pairs.csv,judge_calls.csv,eval_cost.csv,summary.md,figures/}
 ```
 
 `evalblink` is used where it fits (judge calls, comparison of runs). The agent runs themselves go through Claude Code headless, since skills only load there.
@@ -311,7 +339,12 @@ Entry point: `make bench EDITION=2026-12` runs setup, runs, parsing, judging, su
 | **5. Visuals and launch** | Four figures, LinkedIn post, article | Published with raw logs |
 | **6. Rerun** | New edition on each major model release or quarterly | New `results/<edition>/`, past editions kept |
 
-Budget: unknown until the pilot. The pilot's cost per run × 396, plus judge calls (about 720 pairwise + 396 rubric), sets the go / no-go. If the total is too high, reduce to 2 runs per task before reducing tasks or repos.
+Budget: unknown until the pilot. Two separate constraints:
+
+- **Subscription usage (executor):** the pilot shows how many runs fit in one usage window. That number × 396 gives the calendar duration of the full run.
+- **Billed spend (judge):** about 720 pairwise calls + 396 rubric calls, plus calibration. The pilot gives the real price per call.
+
+If either is too high, reduce to 2 runs per task before reducing tasks or repos.
 
 ---
 
@@ -327,7 +360,9 @@ Budget: unknown until the pilot. The pilot's cost per run × 396, plus judge cal
 | Repos change after the run | Commit SHA pinned; editions dated; reruns scheduled |
 | Tasks favour one style of repo | Generic tasks; rubrics written before runs; 2 held-out briefs |
 | Skills read via file access are missed in logs | Count `Read` calls on `SKILL.md` in addition to `Skill` tool calls |
-| Cost overrun | Pilot first; per-run budget cap; reduce runs before scope |
+| Cost overrun | Pilot first; per-run caps; reduce runs before scope; evaluation cost tracked per task (5.8) |
+| Subscription usage limits stall the run | Resumable runner; runs spread over days; interrupted runs rerun, not failed |
+| Reported USD mistaken for real spend | Labelled "API-equivalent" everywhere; tokens shown first; billed judge spend shown separately |
 | Maintainers react badly | Advance notice; right of reply linked in README; factual tone, no mockery |
 | Model update changes results | Model ID pinned per edition; rerun on release is the product, not a bug |
 
@@ -337,8 +372,8 @@ Budget: unknown until the pilot. The pilot's cost per run × 396, plus judge cal
 
 | Decision | Options | Leaning | Decide by |
 | --- | --- | --- | --- |
-| Executor model | Current default Claude Code model · a cheaper tier | Default model for v1; cheaper tier as edition 2 ("do skills help small models more?") | Step 0 |
-| Judge model | A frontier model from another family, via OpenRouter | Pick after checking availability and price on the day | Step 0 |
+| Executor model | A Claude model available on the subscription: the default one · a cheaper tier | Default model for v1; cheaper tier as edition 2 ("do skills help small models more?") | Step 0 |
+| Judge model | A frontier non-Claude model, via OpenRouter | Pick after checking availability and price on the day | Step 0 |
 | PM subset of `mohitagw15856/pm-claude-skills` | Repo's own PM category · manual list | Repo's own category if one exists, else manual list reviewed by maintainer | Step 0 |
 | Held-out briefs | 2 of 12 · none | 2 of 12 | Step 0 |
 | License | MIT | MIT | Step 0 |
