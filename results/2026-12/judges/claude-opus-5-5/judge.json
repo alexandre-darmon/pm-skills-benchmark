@@ -1,0 +1,16 @@
+{
+  "model": "claude-opus-5-5",
+  "provider": "claude",
+  "settings": {
+    "client": "judge-2",
+    "env": {},
+    "sampling": "claude -p default (no temperature option)"
+  },
+  "pairwise": false,
+  "retest": null,
+  "first_runs": null,
+  "blinded_names": [],
+  "share_removed_by_blinding": {
+    "baseline": 0.0
+  }
+}
