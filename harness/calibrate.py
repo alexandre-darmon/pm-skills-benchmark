@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import blind
 from .data import ROOT, Task
-from .judge import blind_names, judge_folder, kept
+from .judge import blind_names, digest, judge_folder, kept, rubric_hash
 from .tables import read_csv
 
 THRESHOLD = 0.80
@@ -28,17 +28,43 @@ LABELS = (True, False)
 
 
 def sample(
-    edition: str, tasks: list[Task], model: str, *, n: int = MIN_ANSWERS, seed: int = 0, root: Path = ROOT
+    edition: str,
+    tasks: list[Task],
+    model: str,
+    *,
+    n: int = MIN_ANSWERS,
+    seed: int = 0,
+    root: Path = ROOT,
+    executor: dict | None = None,
 ) -> dict:
-    """Draw ``n`` answers that judge ``model`` scored; the sheet is stored with that judge's results."""
+    """Draw ``n`` answers that judge ``model`` scored; the sheet is stored with that judge's results.
+
+    Only verdicts on the kept runs as they are now count: the answer, the brief and the criteria
+    the judge saw must be the ones the person will see.
+    """
     out = judge_folder(edition, model, root) / "calibration"
+    by_task = {t.id: t for t in tasks}
+    runs = kept(edition, root, by_task, (executor or {}).get("model"), executor)
+    answers = {(arm, t, str(r)): a for arm, ts in runs.items() for t, items in ts.items() for r, _m, a in items}
     held = {t.id for t in tasks if t.held_out}
+
+    def current(r) -> bool:
+        task, answer = by_task.get(r["task"]), answers.get((r["arm"], r["task"], str(r["run"])))
+        return (
+            task is not None
+            and answer is not None
+            and r.get("answer_hash") == digest(answer)
+            and r.get("task_hash") == digest(task.prompt)
+            and r.get("rubric_hash") == rubric_hash(task)
+        )
+
     rows = [
         r
         for r in read_csv(judge_folder(edition, model, root) / "rubric.csv")
         if r.get("criteria")
         and r.get("judged", "True") == "True"  # only answers a judge actually read (not failed runs)
         and r["task"] not in held  # held-out briefs are never shown outside the private folder
+        and current(r)
     ]
     if len(rows) < n:
         raise SystemExit(f"only {len(rows)} judged answers in results/{edition}: run the judge first, or lower --n")
@@ -55,15 +81,10 @@ def sample(
             if groups[k] and len(chosen) < n:
                 chosen.append(groups[k].pop())
     rng.shuffle(chosen)  # the arm order of the round-robin must not show through
-    runs = kept(edition, root, {t.id: t for t in tasks})
     names = blind_names(runs)
-    by_task = {t.id: t for t in tasks}
 
     def answer(arm, task, run):
-        for r, _meta, text in runs[arm][task]:
-            if r == int(run):
-                return blind.blind(text, names)
-        raise KeyError((arm, task, run))
+        return blind.blind(answers[(arm, task, str(run))], names)
 
     sheet = [
         "# Calibration sheet",
@@ -81,7 +102,8 @@ def sample(
         for c, text in enumerate(t.rubric, start=1):
             sheet += [f"**C{c}.** {text}", "", "Met (y/n): ", ""]
         sheet += ["---", ""]
-        key["items"].append({"item": i, "arm": r["arm"], "task": r["task"], "run": r["run"], "judge": r["criteria"]})
+        key["items"].append({"item": i, "arm": r["arm"], "task": r["task"], "run": r["run"], "judge": r["criteria"],
+                             "rubric_hash": rubric_hash(t)})  # fmt: skip
     out.mkdir(parents=True, exist_ok=True)
     (out / "sheet.md").write_text("\n".join(sheet), encoding="utf-8")
     (out / "key.json").write_text(json.dumps(key, indent=2) + "\n")
@@ -113,9 +135,15 @@ def kappa(a: list, b: list, labels=LABELS) -> float | None:
     return None if pe == 1 else (po - pe) / (1 - pe)
 
 
-def score(edition: str, model: str, *, root: Path = ROOT) -> dict:
+def score(edition: str, model: str, *, root: Path = ROOT, tasks: list[Task] | None = None) -> dict:
     out = judge_folder(edition, model, root) / "calibration"
     key = json.loads((out / "key.json").read_text())
+    if tasks is not None:  # the person labelled the criteria printed on the sheet: they must still be current
+        hashes = {t.id: rubric_hash(t) for t in tasks}
+        changed = sorted({it["task"] for it in key["items"] if hashes.get(it["task"]) != it.get("rubric_hash")})
+        if changed:
+            raise SystemExit(f"the rubric of {', '.join(changed)} changed since the sheet was drawn: judge again,"
+                             " then draw a new sheet")  # fmt: skip
     marks = read_sheet((out / "sheet.md").read_text(encoding="utf-8"))
     human, judge, answers, gaps = [], [], 0, []
     for it in key["items"]:

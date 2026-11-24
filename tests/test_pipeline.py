@@ -98,6 +98,14 @@ def answers_for(host, case, i):
     }
 
 
+def quoting_reply(prompt: str, k: int, **extra) -> str:
+    """A strict judge's reply: k criteria met, each with a quote taken from the answer."""
+    ans = re.search(r"<answer>(.*?)</answer>", prompt, re.S).group(1).strip()
+    quote = ans.split("\n")[-1][:40] or ans[:40]
+    met = [True] * k + [False] * (10 - k)
+    return json.dumps({"met": met, "evidence": [quote if m else "" for m in met], "reasoning": "x", **extra})
+
+
 def rubric_judge(seen=None, met_better=6, met_other=4, cost=0.001):
     """A fake rubric judge: ``met_better`` criteria for an answer saying "Better", else ``met_other``."""
 
@@ -107,7 +115,7 @@ def rubric_judge(seen=None, met_better=6, met_other=4, cost=0.001):
         ans = re.search(r"<answer>(.*?)</answer>", prompt, re.S).group(1)
         k = met_better if "Better" in ans else met_other
         return {
-            "text": "```json\n" + json.dumps({"met": [True] * k + [False] * (10 - k), "reasoning": "x"}) + "\n```",
+            "text": "```json\n" + quoting_reply(prompt, k) + "\n```",
             "cost_usd": cost,
             "input_tokens": 800,
             "output_tokens": 30,
@@ -387,7 +395,7 @@ def test_summary_labels_claude_judge_cost_as_estimate(workspace, tmp_path, monke
     def fake(prompt):
         if "<answer_a>" in prompt:
             return {"text": '{"winner": "tie"}', "cost_usd": 0.01}
-        return {"text": json.dumps({"met": [True] * 10}), "cost_usd": 0.01}
+        return {"text": quoting_reply(prompt, 10), "cost_usd": 0.01}
 
     judge.judge_edition("cj", tasks, config, root=root, call=fake, judge_dir=root / "judge")
     summarize.summarize("cj", [c], config, root=root)
@@ -538,7 +546,7 @@ def test_failed_runs_score_zero_without_a_judge_call(workspace, tmp_path, monkey
 
     def fake(prompt):
         seen.append(prompt)
-        return {"text": json.dumps({"met": [True] * 10}), "cost_usd": 0.01}
+        return {"text": quoting_reply(prompt, 10), "cost_usd": 0.01}
 
     judge.judge_edition("r7", [task], CONFIG, root=root, call=fake, judge_dir=root / "judge")
     jdir = root / "results" / "r7" / "judges" / "vendor--judge-1"
@@ -716,7 +724,7 @@ def test_summary_keeps_failed_runs_and_counts_reruns(workspace, tmp_path, monkey
         CONFIG,
         root=root,
         judge_dir=root / "judge",
-        call=lambda p: {"text": json.dumps({"winner": "tie", "met": [True] * 10}), "cost_usd": 0.0},
+        call=lambda p: {"text": quoting_reply(p, 10), "cost_usd": 0.0},
     )
     summarize.summarize("s1", [c], CONFIG, root=root, tasks=[task])
     runs_csv = read_csv(root / "results" / "s1" / "runs.csv")
@@ -772,7 +780,7 @@ def test_judge_cache_survives_corruption(workspace, tmp_path, monkeypatch):
         run.run_arm(arm, [task], "jc", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
 
     def ok(prompt):
-        return {"text": json.dumps({"winner": "A", "met": [True] * 10}), "cost_usd": 0.0}
+        return {"text": quoting_reply(prompt, 10, winner="A"), "cost_usd": 0.0}
 
     judge.judge_edition("jc", [task], CONFIG, root=root, call=ok, judge_dir=root / "judge")
     cache = root / "results" / "jc" / "judges" / "vendor--judge-1" / "cache"
@@ -871,6 +879,15 @@ def test_held_out_tasks_stay_private_and_aggregate(workspace, tmp_path, monkeypa
     assert "## Public and held-out tasks" in md and "| `acme/pm` | +20 | +20 | no |" in md
     assert "| `acme/pm` | 60 (+20) | +20 |" in md  # the held-out column shows the pooled gain only
     assert "T12" not in (jdir / "criteria.csv").read_text() and "T12" not in (jdir / "task_gains.csv").read_text()
+    # No public file names the held-out task: runs.csv and the judge's ledger split into private/.
+    public = [f for f in (root / "results").rglob("*") if f.is_file()
+              and "private" not in f.parts and "cache-private" not in f.parts]  # fmt: skip
+    leaks = [str(f.relative_to(root)) for f in public if "T12" in f.read_text(errors="replace")]
+    assert leaks == []
+    assert "T12" in (root / "results" / "ho" / "private" / "runs.csv").read_text()
+    assert "T12" in (jdir / "private" / "judge_ledger.jsonl").read_text()
+    cost = read_csv(jdir / "eval_cost.csv")
+    assert [r["task"] for r in cost] == ["T01", "held-out", "TOTAL"] and cost[1]["judge_calls"] == "2"
     cost = read_csv(jdir / "eval_cost.csv")
     assert [r["task"] for r in cost] == ["T01", "held-out", "TOTAL"]
     with pytest.raises(DataError, match="already used"):
@@ -1125,3 +1142,118 @@ def test_a_repo_added_later_runs_and_is_judged_alone(workspace, tmp_path, monkey
     summarize.summarize("inc", [c, newcomer], CONFIG, root=root, tasks=tasks)
     md = (root / "results" / "inc" / "summary.md").read_text()
     assert "`acme/pm`" in md and "`beta/pm`" in md and "**0 of 2 repos beat Claude alone.**" in md
+
+
+def test_stale_verdicts_never_score_a_new_answer_or_rubric(workspace, tmp_path, monkeypatch, capsys):
+    import shutil as sh
+
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    folder = tmp_path / "tasks"
+    sh.copytree(FIXTURE_TASKS / "T01-prd-from-brief", folder / "T01-prd-from-brief")
+    tasks = load_tasks(folder)
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "st", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition("st", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    summarize.summarize("st", [c], CONFIG, root=root, tasks=tasks)
+    assert "verdict(s) were given" not in (root / "results" / "st" / "summary.md").read_text()
+    # A run replaced under the same number: its old verdict must not score the new answer.
+    (root / "outputs" / "st" / "acme" / "T01" / "1.md").write_text("A different answer.\n")
+    summarize.summarize("st", [c], CONFIG, root=root, tasks=tasks)
+    md = (root / "results" / "st" / "summary.md").read_text()
+    assert "1 verdict(s) were given on another answer, brief or rubric" in md
+    assert "Kept runs with no usable score (acme 1)" in md
+    # A revised rubric: every verdict on that task is stale until the judge runs again.
+    rubric = folder / "T01-prd-from-brief" / "rubric.md"
+    rubric.write_text(rubric.read_text().replace("1. ", "1. Strictly: ", 1))
+    tasks = load_tasks(folder)
+    summarize.summarize("st", [c], CONFIG, root=root, tasks=tasks, readme=True)
+    assert "4 verdict(s) were given" in (root / "results" / "st" / "summary.md").read_text()
+    assert "README not updated" in capsys.readouterr().err
+    judge.judge_edition("st", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    summarize.summarize("st", [c], CONFIG, root=root, tasks=tasks)
+    assert "⚠" not in (root / "results" / "st" / "summary.md").read_text().split("## Table 1")[0].replace(
+        "⚠ The judge is a Claude model", ""
+    )
+
+
+def test_diagnostic_arms_go_to_an_appendix(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "ap", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition("ap", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    out = summarize.summarize("ap", [], CONFIG, root=root, tasks=tasks)  # acme is not a listed contestant
+    md = (root / "results" / "ap" / "summary.md").read_text()
+    assert out == {"repos": 0, "beats": 0} and "**0 of 0 repos beat Claude alone.**" in md
+    assert "## Appendix: diagnostic arms" in md and "| `acme` | 60 |" in md
+
+
+def test_failed_runs_score_zero_even_without_a_verdict():
+    runs = [{"arm": "a", "task": "T01", "run": "1", "status": "failed", "answer_hash": "x"},
+            {"arm": "a", "task": "T01", "run": "2", "status": "ok", "answer_hash": "y"}]  # fmt: skip
+    rows, counts = summarize.valid_verdicts([], runs, None)
+    assert [(r["run"], r["score"]) for r in rows] == [("1", 0)] and counts == {"stale": 0, "unscored": {"a": 1}}
+
+
+def test_a_text_judge_must_quote(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "q", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    no_quotes = lambda p: {"text": json.dumps({"met": [True] * 10, "reasoning": "x"}), "cost_usd": 0.001}  # noqa: E731
+    result = judge.judge_edition("q", tasks, CONFIG, root=root, call=no_quotes, judge_dir=root / "judge")
+    assert result["errors"] == 2  # unusable, ledgered, not cached: retried next pass
+
+
+def test_length_limits_are_counted_not_judged():
+    from harness.data import machine_met, rubric_checks
+
+    crit, checks = rubric_checks(["Says no.", "Stays within 300 words. [check: words <= 5]"])
+    assert crit == ["Says no.", "Stays within 300 words."] and checks == {1: ("max_words", 5)}
+    assert machine_met(checks, "One two three four five.") == {1: True}
+    assert machine_met(checks, "One two three four five six.") == {1: False}
+    job = {"kind": "rubric", "task": "T01", "arm": "a", "run": 1, "n_criteria": 2, "answer": "Yes.", "strict": True,
+           "machine": {1: False}, "text": json.dumps({"met": [True, True], "evidence": ["Yes", "Yes"]})}  # fmt: skip
+    _pairs, rows, _calls = judge.read_replies([job])
+    assert rows[0]["criteria"] == "10" and rows[0]["score"] == 1  # the judge said met; the count says no
+
+
+def test_claude_judge_error_keeps_its_cost():
+    from harness import claude_judge
+
+    def runner(cmd, **kw):
+        class Done:
+            returncode = 1
+            stderr = ""
+            stdout = json.dumps({"is_error": True, "subtype": "error_during_execution", "total_cost_usd": 0.04})
+
+        return Done()
+
+    with pytest.raises(openrouter.BilledError) as e:
+        claude_judge.chat("s", "p", "claude-opus-5-5", runner=runner)
+    assert e.value.cost_usd == 0.04
+
+
+def test_baseline_reuse_never_copies_a_run_twice(workspace, tmp_path, monkeypatch):
+    root, _ = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(FIXTURE_TASKS, ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    run.run_arm(None, [task], "e1", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    key = run.run_key(task, json.loads((root / "runs" / "e1" / "baseline" / "arm.json").read_text())["fingerprint"],
+                      run.executor_fingerprint(EXECUTOR))  # fmt: skip
+    assert run.reuse_runs("e1", "e2", task, key, 2, claude_version="2.1.331", root=root) == 2
+    assert run.reuse_runs("e1", "e2", task, key, 3, claude_version="2.1.331", root=root) == 1  # e1/3, not e1/1 again
+    sources = [
+        json.loads(f.read_text())["reused_from"]
+        for f in sorted((root / "runs" / "e2" / "baseline" / "T01").glob("*.json"))
+    ]
+    assert sorted(sources) == ["e1/1", "e1/2", "e1/3"]
+    with pytest.raises(SystemExit, match="its own runs"):
+        run.reuse_runs("e2", "e2", task, key, 3, claude_version="2.1.331", root=root)

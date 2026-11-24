@@ -48,19 +48,27 @@ def run_bare(c: Contestant, repo_dir: Path, task: Task, executor: dict, *, runs:
             names = [Path(rel).name or c.id for rel in c.skills]
             for rel, name in zip(c.skills, names, strict=True):
                 shutil.copytree(repo_dir / rel, skills / name, ignore=arms.IGNORE)
-            done = call(
-                bare_command(executor),
-                input=task.prompt,
-                capture_output=True,
-                text=True,
-                cwd=cwd,
-                env=child_env(executor.get("env")),
-                timeout=executor.get("timeout_seconds", 600),
-                check=False,
-            )
+            try:
+                done = call(
+                    bare_command(executor),
+                    input=task.prompt,
+                    capture_output=True,
+                    text=True,
+                    cwd=cwd,
+                    env=child_env(executor.get("env")),
+                    timeout=executor.get("timeout_seconds", 600),
+                    check=False,
+                )
+                stdout, timed_out = done.stdout or "", False
+            except subprocess.TimeoutExpired as e:  # keep the runs already paid for; this one is a failure
+                partial = e.stdout or ""
+                stdout, timed_out = (partial.decode(errors="replace") if isinstance(partial, bytes) else partial), True
         trace = out / f"bare-{i}.jsonl"
-        trace.write_text(done.stdout or "", encoding="utf-8")
-        parsed.append(traces.parse(trace))
+        trace.write_text(stdout, encoding="utf-8")
+        p = traces.parse(trace)
+        if timed_out:
+            p["error"] = "timed out"
+        parsed.append(p)
     return parsed
 
 

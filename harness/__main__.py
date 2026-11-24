@@ -61,7 +61,7 @@ def cmd_check(args) -> int:
     print(f"contestants: {len(contestants)} ({', '.join(c.id for c in contestants)})")
     print(f"tasks: {len(tasks)} ({', '.join(t.id for t in tasks)})")
     for c in contestants:
-        missing = [t.id for t in tasks if t.id not in c.coverage]
+        missing = [t.id for t in tasks if not t.held_out and t.id not in c.coverage]  # held-out ids stay private
         if c.coverage and missing:
             raise DataError(f"contestants.yaml: {c.id} coverage lacks {', '.join(missing)}")
     if args.offline:  # CI: data only, no claude binary
@@ -146,9 +146,14 @@ def cmd_proxy_check(args) -> int:
     if args.arm not in known:
         raise DataError(f"unknown arm {args.arm}")
     c = known[args.arm]
-    [task] = load_tasks([args.task])
+    all_tasks = {t.id: t for t in load_tasks()}
+    if args.task not in all_tasks:
+        raise DataError(f"unknown task {args.task}")
+    task = all_tasks[args.task]
+    if task.held_out:  # its traces quote the private brief and would land in a public folder
+        raise DataError(f"{task.id} is held out: proxy-check runs on public tasks only")
     repo_dir = arms.fetch(c, CACHE)
-    runs_seen = judge.kept(edition, ROOT, {task.id: task}, config["executor"].get("model"), config["executor"])
+    runs_seen = judge.kept(edition, ROOT, all_tasks, config["executor"].get("model"), config["executor"])
     proxy = [m for _n, m, _a in runs_seen.get(c.id, {}).get(task.id, [])]
     builtin = {s for _n, m, _a in runs_seen.get(BASELINE, {}).get(task.id, []) for s in m.get("init_skills") or []}
     if not proxy:
@@ -185,9 +190,10 @@ def cmd_calibrate(args) -> int:
     edition = args.edition or config["edition"]
     if args.action == "sample":
         model = args.model or config["judge"]["model"]
-        print(json.dumps(calibrate.sample(edition, load_tasks(), model, n=args.n, seed=args.seed)))
+        sheet = calibrate.sample(edition, load_tasks(), model, n=args.n, seed=args.seed, executor=config["executor"])
+        print(json.dumps(sheet))
         return 0
-    result = calibrate.score(edition, args.model or config["judge"]["model"])
+    result = calibrate.score(edition, args.model or config["judge"]["model"], tasks=load_tasks())
     print(json.dumps(result))
     return 0 if result["passes"] else 1
 

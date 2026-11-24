@@ -141,6 +141,9 @@ class Task:
     rubric: list[str]
     meta: dict
     held_out: bool = False
+    # Criteria the harness checks itself instead of the judge, by index: {8: ("max_words", 330)}.
+    # A length limit cannot be proven by a quote, and models count words badly.
+    checks: dict = field(default_factory=dict)
 
 
 # Where a task's runs and answers are stored. A held-out task's traces and answers contain its
@@ -162,7 +165,47 @@ def private_tasks_dir(config: dict | None = None) -> Path | None:
     if not value:
         return None
     path = Path(value).expanduser()
-    return path if path.is_absolute() else ROOT / path
+    path = path if path.is_absolute() else ROOT / path
+    if path.resolve().is_relative_to(ROOT.resolve()) and not _git_ignored(path):
+        raise DataError(
+            f"held-out tasks folder {path} is inside the public repo and not git-ignored:"
+            " move it outside the repo or ignore it, or `git add -A` would publish the private briefs"
+        )
+    return path
+
+
+def _git_ignored(path: Path) -> bool:
+    import subprocess  # noqa: PLC0415
+
+    try:
+        done = subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=ROOT, capture_output=True, check=False)
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
+CHECK_RE = re.compile(r"\s*\[check:\s*words\s*<=\s*(\d+)\]\s*$")
+
+
+def rubric_checks(criteria: list[str]) -> tuple[list[str], dict]:
+    """Criteria without their ``[check: words <= N]`` tag, and the checks the harness runs itself."""
+    out, checks = [], {}
+    for i, c in enumerate(criteria):
+        m = CHECK_RE.search(c)
+        if m:
+            checks[i] = ("max_words", int(m.group(1)))
+        out.append(CHECK_RE.sub("", c))
+    return out, checks
+
+
+def word_count(text: str) -> int:
+    """Words as a reader counts them: markdown marks and table pipes are not words, $228,000 is one."""
+    return len(re.findall(r"[\w$€£%][\w$€£%'’.,:/-]*", text))
+
+
+def machine_met(checks: dict, answer: str) -> dict[int, bool]:
+    """{criterion index: met} for the checks the harness runs itself."""
+    return {i: word_count(answer) <= n for i, (kind, n) in checks.items() if kind == "max_words"}
 
 
 def parse_rubric(text: str) -> list[str]:
@@ -213,14 +256,14 @@ def load_tasks(root: Path | None = None, ids: list[str] | None = None, private: 
             continue
         try:
             meta, prompt = split_frontmatter((d / "prompt.md").read_text(encoding="utf-8"))
-            rubric = parse_rubric((d / "rubric.md").read_text(encoding="utf-8"))
+            rubric, checks = rubric_checks(parse_rubric((d / "rubric.md").read_text(encoding="utf-8")))
         except FileNotFoundError as exc:
             raise DataError(f"{d.name}: {Path(exc.filename).name} is missing") from None
         if not prompt.strip():
             raise DataError(f"{d.name}/prompt.md: empty brief")
         if len(rubric) != RUBRIC_SIZE:
             raise DataError(f"{d.name}/rubric.md: needs {RUBRIC_SIZE} numbered criteria, found {len(rubric)}")
-        tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta, held_out))
+        tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta, held_out, checks))
     if ids:
         missing = sorted(set(ids) - {t.id for t in tasks})
         if missing:

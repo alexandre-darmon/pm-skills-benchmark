@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import blind, claude_judge, jev, openrouter, run, stats, suites
-from .data import BASELINE, ROOT, Task, outputs_root, runs_root
+from .data import BASELINE, ROOT, Task, machine_met, outputs_root, runs_root
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
@@ -90,33 +90,38 @@ def winner(data: dict) -> str:
     raise ValueError(f"unusable winner {data.get('winner')!r}")
 
 
-def _norm(text: str) -> str:
-    text = text.lower().replace("’", "'").replace("“", '"').replace("”", '"')
-    text = re.sub(r"[*_`#>|]", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+def _squash(text: str) -> str:
+    """Lower case, curly quotes straightened, markdown marks and every space removed: a quote
+    written without the answer's **bold** or line breaks still matches it character for character."""
+    text = text.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    return re.sub(r"[\s*_`#>|]+", "", text)
 
 
 def quoted(quote: str, answer: str) -> bool:
-    """The judge's quote is really in the answer (whitespace, case and markdown ignored; an
-    ellipsis may join fragments, each of which must be found)."""
-    target = _norm(answer)
-    parts = [p.strip(" \"'.,;:") for p in re.split(r"\.\.\.|…", _norm(quote))]
-    parts = [p for p in parts if len(p) >= 4]
-    return bool(parts) and all(p in target for p in parts)
+    """The judge's quote is really in the answer (case, spaces and markdown ignored). An ellipsis
+    may join fragments: every one must be found, and together they must say something."""
+    target = _squash(answer)
+    parts = [_squash(p).strip("\"'.,;:") for p in re.split(r"\.\.\.|…", quote)]
+    parts = [p for p in parts if p]
+    return sum(len(p) for p in parts) >= 3 and all(p in target for p in parts)
 
 
-def met(data: dict, n: int, answer: str | None = None) -> list[bool]:
+def met(data: dict, n: int, answer: str | None = None, *, strict: bool = False) -> list[bool]:
     """The criteria met.
 
     With an ``evidence`` list (the strict rubric prompt), a criterion marked met counts only if
     its quote is non-empty and, when ``answer`` is given, found in the answer. An evidence list of
-    the wrong length makes the reply unusable (it is retried, not graded leniently).
+    the wrong length makes the reply unusable (it is retried, not graded leniently). ``strict``
+    (every text judge) also makes a reply without evidence unusable; only the decision model,
+    which returns no text, is read without quotes.
     """
     values = data.get("met")
     if not isinstance(values, list) or len(values) != n or not all(isinstance(v, bool) for v in values):
         raise ValueError(f"'met' must be a list of {n} true/false values")
     evidence = data.get("evidence")
     if evidence is None:
+        if strict:
+            raise ValueError("'evidence' is missing: a met criterion needs its quote")
         return values
     if not isinstance(evidence, list) or len(evidence) != n:
         raise ValueError(f"'evidence' must be a list of {n} quotes")
@@ -224,6 +229,21 @@ def blind_names(runs: dict) -> list[str]:
 # ── jobs ──────────────────────────────────────────────────────────────────────
 
 
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def rubric_hash(task: Task) -> str:
+    """The criteria a verdict was given against: a revised rubric makes old verdicts stale."""
+    return digest(json.dumps([task.rubric, sorted(task.checks.items())]))
+
+
+def fingerprint(task: Task, answer: str) -> dict:
+    """What a rubric verdict depends on, stored on its row so the summary and calibration can drop
+    a verdict given on another brief, rubric or answer (a run replaced under the same number)."""
+    return {"task_hash": digest(task.prompt), "rubric_hash": rubric_hash(task), "answer_hash": digest(answer)}
+
+
 def jobs(
     runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path = JUDGE_DIR, *, pairwise: bool = False
 ) -> list[dict]:
@@ -243,7 +263,7 @@ def jobs(
             for n, meta, answer in items:
                 if failed(meta):
                     out.append({"kind": "rubric", "arm": arm, "task": task_id, "run": n, "n_criteria": n_crit,
-                                "decided": [False] * n_crit})  # fmt: skip
+                                "decided": [False] * n_crit, "fingerprint": fingerprint(task, answer)})  # fmt: skip
                     continue
                 text = blind.blind(answer, names)
                 out.append(
@@ -256,6 +276,8 @@ def jobs(
                         "item": {"brief": task.prompt.strip(), "criteria": task.rubric, "answer": text},
                         "answer": text,
                         "n_criteria": n_crit,
+                        "fingerprint": fingerprint(task, answer),
+                        "machine": machine_met(task.checks, answer),  # overrides the judge on these
                     }
                 )
             if arm == BASELINE or not pairwise:
@@ -324,13 +346,22 @@ def usable(job: dict, text: str):
     data = parse_json(text)
     if job["kind"] == "pairwise":
         return winner(data)
-    return met(data, job["n_criteria"], job.get("answer"))
+    return met(data, job["n_criteria"], job.get("answer"), strict=job.get("strict", False))
+
+
+def ledgers(ledger: Path) -> tuple[Path, Path]:
+    """The public ledger and the git-ignored one for held-out tasks (private/judge_ledger.jsonl)."""
+    return ledger, ledger.parent / "private" / ledger.name
+
+
+def read_ledger(ledger: Path) -> list[dict]:
+    """Every row of both ledgers."""
+    return [json.loads(line) for path in ledgers(ledger) if path.is_file()
+            for line in path.read_text().splitlines() if line.strip()]  # fmt: skip
 
 
 def _ledger_keys(ledger: Path | None) -> set:
-    if ledger is None or not ledger.is_file():
-        return set()
-    return {json.loads(line).get("key") for line in ledger.read_text().splitlines() if line.strip()}
+    return set() if ledger is None else {row.get("key") for row in read_ledger(ledger)}
 
 
 def run_jobs(
@@ -360,7 +391,9 @@ def run_jobs(
         row = {k: job.get(k) for k in ("kind", "order", "arm", "task", "run", "held_out")}
         row.update({k: reply.get(k) for k in ("cost_usd", "input_tokens", "output_tokens", "error", "long_context")})
         row.update({"key": key, "backfilled": backfilled})
-        with lock, open(ledger, "a", encoding="utf-8") as f:
+        path = ledgers(ledger)[1] if job.get("held_out") else ledger  # held-out ids never in a public file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with lock, open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
             in_ledger.add(key)
 
@@ -438,6 +471,8 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
         elif not error:
             try:
                 value = usable(j, j["text"])
+                for i, ok in (j.get("machine") or {}).items():  # length limits: counted, not judged
+                    value[int(i)] = ok
             except (ValueError, json.JSONDecodeError) as e:
                 error = f"unusable reply: {e}"
         calls.append(
@@ -468,6 +503,7 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                     "judged": "decided" not in j,
                     "held_out": j.get("held_out", False),
                     "error": None if error is None else str(error)[:200],
+                    **j.get("fingerprint", {}),
                 }
             )
         else:
@@ -526,6 +562,8 @@ def judge_edition(
     for j in [j for j in todo if j["kind"] == "skip"]:
         print(f"⚠ {j['arm']}/{j['task']} run {j['run']} not paired: {j['reason']}", file=sys.stderr)
     todo = [j for j in todo if j["kind"] != "skip"]
+    for j in todo:  # a text judge must quote; the decision model returns levels, not text
+        j["strict"] = not jev.is_decision(model)
     if jev.is_decision(model) and not jcfg.get("allow_held_out_on_jev", False):
         held = [j for j in todo if j.get("held_out")]
         if held:  # the Decisions API takes no no-retention routing: private briefs are not sent

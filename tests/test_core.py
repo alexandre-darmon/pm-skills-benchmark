@@ -548,3 +548,86 @@ def test_blind_catches_more_tells(line):
 def test_blind_table_rows_keep_their_columns():
     row = "| Risk | Mitigation from the `create-prd` skill | Owner |"
     assert blind.blind(row + "\n") == "| Risk | | Owner |\n"
+
+
+def test_quotes_match_through_markdown_and_spacing():
+    from harness import judge
+
+    answer = "**Recommendation**: ship A.\nThe ceiling is **~1.65 pts**, at most.\n| 63% | 41% |"
+    assert judge.quoted("Recommendation: ship A", answer)
+    assert judge.quoted("~1.65 pts, at most", answer)
+    assert judge.quoted("ceiling is ~1.65 pts ... at most", answer)
+    assert judge.quoted("63% | 41%", answer)
+    assert not judge.quoted("ship B", answer)
+    assert not judge.quoted("ceiling is ~1.65 pts ... Q3", answer)  # every fragment must be found, even short ones
+    assert not judge.quoted("..", answer)
+
+
+def test_a_reply_without_quotes_is_unusable_for_text_judges():
+    from harness import judge
+
+    with pytest.raises(ValueError, match="evidence"):
+        judge.met({"met": [True, False]}, 2, "x", strict=True)
+    assert judge.met({"met": [True, False]}, 2, "x") == [True, False]  # the decision model gives no text
+
+
+def test_ties_join_every_overlapping_interval():
+    from harness import summarize
+
+    rows = [
+        {"repo": "A", "gain": 2.0, "gain_low": 1.8, "gain_high": 2.2},
+        {"repo": "B", "gain": 1.5, "gain_low": 1.3, "gain_high": 1.7},  # below A, no overlap with A
+        {"repo": "C", "gain": 1.0, "gain_low": -1.0, "gain_high": 3.0},  # wide: overlaps A and B
+        {"repo": "D", "gain": -2.0, "gain_low": -2.5, "gain_high": -1.5},
+    ]
+    ranked = summarize.tie_ranks(rows)
+    assert [(r["repo"], r["rank"], r["tied"]) for r in ranked] == [
+        ("A", 1, True), ("B", 1, True), ("C", 1, True), ("D", 4, False)
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("error", "parsed", "kind"),
+    [
+        ("exit 1: Reached maximum number of turns (15)", {"error": "error_max_turns"}, "task"),
+        ("exit 1: Reached maximum number of turns (15)", {}, "task"),
+        ("timed out after 1500s", {}, "task"),  # 1500 holds "500" but is not an HTTP status
+        ("timed out after 600s", {"api_retries": 4, "retry_statuses": [529, 529]}, "limit"),
+        ("timed out after 600s", {"api_retries": 3, "retry_statuses": [500]}, "infra"),
+        ("API Error: 529 overloaded", {}, "limit"),
+        ("HTTP 503 from upstream", {}, "infra"),
+    ],
+)
+def test_run_outcomes(error, parsed, kind):
+    assert traces.classify(error, parsed) == kind
+
+
+def test_api_retries_and_rejected_limits_are_read(tmp_path):
+    lines = [
+        {"type": "system", "subtype": "api_retry", "error_status": 529, "retry_delay_ms": 5000},
+        {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}},
+    ]
+    path = tmp_path / "t.jsonl"
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    p = traces.parse(path)
+    assert p["api_retries"] == 1 and p["retry_statuses"] == [529] and p["limit_hit"]
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("The model has no write access to orders or refunds.", True),
+        ("The team lacks these skills today, so we hire one analyst.", True),
+        ("We will work with the cross-functional skills of each squad.", True),
+        ("Phase I exports results as a file for finance.", True),
+        ("Call `/refund-requests` with the order id.", True),
+        ("Keep data in `events.csv` for the analyst.", True),
+        ("I don't have file access, so I pasted it here.", False),
+        ("I have saved the plan to a file.", False),
+        ("Using this skill, I drafted the plan.", False),
+        ("Per the pre-mortem skill, risks come first.", False),
+    ],
+)
+def test_blinding_keeps_pm_content_and_drops_tells(text, kept):
+    out = blind.blind(text, ["pre-mortem", "create-prd"]).strip()
+    assert (out == text) if kept else (out == "")

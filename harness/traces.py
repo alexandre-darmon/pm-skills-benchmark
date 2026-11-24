@@ -7,11 +7,15 @@ leaves it. Pure parsing, no model call.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 # Rate/usage limits end a run early. Such a run is rerun, never scored (PRD §5.2).
-LIMIT_MARKERS = ("usage limit", "rate limit", "rate_limit", "429", "529", "overloaded", "quota", "limit reached")
+LIMIT_MARKERS = ("usage limit", "rate limit", "rate_limit", "overloaded", "quota", "limit reached")
 LIMIT_STATUS = {429, 529}
+# HTTP codes only as whole numbers: "timed out after 1500s" holds 500 but is not an API error.
+LIMIT_CODE = re.compile(r"(?<![\w.])(?:429|529)(?![\w.])")
+INFRA_CODE = re.compile(r"(?<![\w.])5\d\d(?![\w.])")
 # Claude Code's default sub-agent when a Task call names none.
 DEFAULT_AGENT = "general-purpose"
 
@@ -64,6 +68,9 @@ def parse(path: Path | str) -> dict:
         "error": None,
         "api_error_status": None,
         "limit_hit": False,
+        "api_retries": 0,  # Claude Code backing off on API errors (system/api_retry events)
+        "retry_statuses": [],
+        "retry_delay_ms": 0,
     }
     if not path.is_file():
         out["error"] = "trace missing"
@@ -71,6 +78,12 @@ def parse(path: Path | str) -> dict:
     result = None
     for event in _events(path):
         kind = event.get("type")
+        if kind == "system" and event.get("subtype") == "api_retry":
+            out["api_retries"] += 1
+            out["retry_statuses"].append(event.get("error_status"))
+            out["retry_delay_ms"] += event.get("retry_delay_ms") or 0
+        if kind == "rate_limit_event" and (event.get("rate_limit_info") or {}).get("status") == "rejected":
+            out["limit_hit"] = True
         if kind == "system" and event.get("subtype") == "init":
             out["init_plugins"] = [p.get("name") if isinstance(p, dict) else str(p) for p in event.get("plugins") or []]
             out["init_skills"] = [str(s) for s in event.get("skills") or []]
@@ -116,8 +129,10 @@ def parse(path: Path | str) -> dict:
     else:
         out["error"] = "no result event"
     text = " ".join(str(x) for x in (out["error"], out["answer"][:300] if out["is_error"] else "")).lower()
-    out["limit_hit"] = out.get("api_error_status") in LIMIT_STATUS or (
-        bool(out["error"]) and any(m in text for m in LIMIT_MARKERS)
+    out["limit_hit"] = (
+        out["limit_hit"]
+        or out.get("api_error_status") in LIMIT_STATUS
+        or (bool(out["error"]) and (any(m in text for m in LIMIT_MARKERS) or bool(LIMIT_CODE.search(text))))
     )
     return out
 
@@ -126,15 +141,15 @@ def parse(path: Path | str) -> dict:
 # the agent's own failure (timeout, turn cap) is the repo's result, scored as a loss; anything
 # from the infrastructure (limits, API errors, a missing trace, plugins that did not load) is
 # rerun and never scored.
-TASK_FAILURE_MARKERS = ("timed out", "max_turns", "max turns", "error_max_turns")
+TASK_FAILURE_MARKERS = ("timed out", "max_turns", "max turns", "error_max_turns", "maximum number of turns")
 INFRA_MARKERS = (
     "plugins not loaded", "trace missing", "no result event", "wrote no result", "credential", "unauthorized",
-    "authentication", "auth error", "api error", "could not start", "econnreset", "network", "5xx", "500", "502",
-    "503", "504", "internal server error",
+    "authentication", "auth error", "api error", "could not start", "econnreset", "network", "5xx",
+    "internal server error",
 )  # fmt: skip
 
 
-def classify(error: str | None, parsed: dict) -> str:
+def classify(error: str | None, parsed: dict) -> str:  # noqa: PLR0911 (one return per outcome)
     """How a run ended:
 
     - ``ok``: an answer;
@@ -147,11 +162,17 @@ def classify(error: str | None, parsed: dict) -> str:
     """
     if not error:
         return "ok"
+    if parsed.get("error") == "error_max_turns":  # the trace's own outcome: the agent used its turns
+        return "task"
     text = str(error).lower()
-    if parsed.get("limit_hit") or any(m in text for m in LIMIT_MARKERS):
+    if parsed.get("limit_hit") or any(m in text for m in LIMIT_MARKERS) or LIMIT_CODE.search(text):
         return "limit"
-    if parsed.get("api_error_status") or any(m in text for m in INFRA_MARKERS):
+    if parsed.get("api_error_status") or any(m in text for m in INFRA_MARKERS) or INFRA_CODE.search(text):
         return "infra"
+    if "timed out" in text and parsed.get("api_retries"):
+        # The clock ran out while Claude Code was backing off on API errors: not the agent's failure.
+        statuses = set(parsed.get("retry_statuses") or [])
+        return "limit" if statuses & LIMIT_STATUS else "infra"
     if any(m in text for m in TASK_FAILURE_MARKERS):
         return "task"
     return "unknown"

@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 
 from .env import child_env
+from .openrouter import BilledError
 
 # A pinned id such as claude-opus-5-5 or claude-haiku-4-5-20251001; aliases like "opus" move.
 PINNED = re.compile(r"^claude-[a-z]+-\d+(?:-\d+)*$")
@@ -55,8 +56,8 @@ def chat(
         reply = json.loads(done.stdout)
     except json.JSONDecodeError:
         raise RuntimeError(f"claude -p gave no JSON (exit {done.returncode}): {done.stderr[:200]}") from None
-    if reply.get("is_error"):
-        raise RuntimeError(str(reply.get("result") or reply.get("subtype"))[:200])
+    if reply.get("is_error"):  # tokens may have been spent: the cost stays in the ledger
+        raise BilledError(str(reply.get("result") or reply.get("subtype"))[:200], reply.get("total_cost_usd"))
     usage = reply.get("usage") or {}
     served = list((reply.get("modelUsage") or {}).keys())
     inputs = [usage.get(k) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")]

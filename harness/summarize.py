@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 from . import jev, plots, stats, traces
 from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
-from .judge import judge_folder, kept, provider
+from .judge import digest, judge_folder, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
 
 README_START = "<!-- results:start -->"
@@ -33,14 +34,15 @@ README_END = "<!-- results:end -->"
 def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task] | None = None) -> list[dict]:
     """One row per kept run (ok or failed), the arm's own skills and agents told apart from Claude Code's."""
     runs = kept(edition, root, {t.id: t for t in tasks or []}, config["executor"].get("model"), config["executor"])
-    metas = [m for tasks_ in runs.values() for items in tasks_.values() for _n, m, _a in items]
+    pairs = [(m, a) for tasks_ in runs.values() for items in tasks_.values() for _n, m, a in items]
+    metas = [m for m, _a in pairs]
     builtin_skills, builtin_agents = set(), set()
     for m in metas:
         if m["arm"] == BASELINE:
             builtin_skills |= set(m.get("init_skills") or [])
             builtin_agents |= set(m.get("init_agents") or [])
     rows = []
-    for m in metas:
+    for m, answer in pairs:
         mine = traces.own(m, builtin_skills, builtin_agents)
         seconds = m["duration_ms"] / 1000 if m.get("duration_ms") is not None else m.get("eval_duration_s")
         fresh = [m.get(k) for k in ("input_tokens", "cache_creation_tokens", "output_tokens")]
@@ -64,6 +66,7 @@ def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task
                 "turns": m.get("num_turns"),
                 "model": m.get("model"),
                 "claude_version": m.get("claude_version"),
+                "answer_hash": digest(answer),  # matched against the verdict's, in summarize
             }
         )
     return rows
@@ -181,6 +184,42 @@ def task_gains(rubric: list[dict], held: set[str]) -> list[dict]:
     return out
 
 
+def valid_verdicts(rubric: list[dict], runs: list[dict], tasks: list[Task] | None) -> tuple[list[dict], dict]:
+    """The rubric rows that score the kept runs as they are now, plus a 0 for every failed run.
+
+    A row counts only if it was given on the kept run's answer (answer hash) and, when the tasks are
+    loaded, on the current brief and criteria: a run replaced under the same number, a revised
+    rubric or an interrupted judge pass never lend an old verdict to a new answer. A failed run
+    scores 0 even without a row (PRD §5.4). Returns (rows, counts) where counts has ``stale`` (rows
+    left out) and ``unscored`` ({arm: kept ok runs with no usable score}).
+    """
+    by_run = {(r["arm"], r["task"], str(r["run"])): r for r in runs}
+    current = {t.id: (digest(t.prompt), rubric_hash(t)) for t in tasks or []}
+    rows, stale = [], 0
+    for r in rubric:
+        run_ = by_run.get((r["arm"], r["task"], str(r["run"])))
+        if run_ is None:
+            continue
+        brief_rub = current.get(r["task"])
+        if r.get("answer_hash") != run_.get("answer_hash") or (
+            brief_rub and (r.get("task_hash"), r.get("rubric_hash")) != brief_rub
+        ):
+            stale += 1
+            continue
+        rows.append(r)
+    scored = {(r["arm"], r["task"], str(r["run"])) for r in rows if _num(r.get("score")) is not None}
+    unscored: dict = {}
+    for key, run_ in by_run.items():
+        if key in scored:
+            continue
+        if run_.get("status") == "failed":
+            rows.append({"arm": key[0], "task": key[1], "run": key[2], "score": 0, "max": RUBRIC_SIZE,
+                         "criteria": "", "judged": "False"})  # fmt: skip
+        else:
+            unscored[key[0]] = unscored.get(key[0], 0) + 1
+    return rows, {"stale": stale, "unscored": unscored}
+
+
 def criteria_rates(rubric: list[dict]) -> list[dict]:
     """Share of runs meeting each criterion, per arm and task (criteria.csv)."""
     out: dict = {}
@@ -203,11 +242,14 @@ def repo_table(
     rubric: list[dict],
     contestants: list[Contestant],
     config: dict,
+    *,
     pairs: list[dict] | None = None,
+    arms: set[str] | None = None,
 ) -> list[dict]:
     """Table 1 rows, one per repo with data, sorted by rubric gain, with tie ranks.
 
-    ``pairs`` (optional pairwise verdicts) only add a secondary win-rate column.
+    ``arms`` limits the rows (Table 1 holds the contestants only; diagnostic arms go to an
+    appendix). ``pairs`` (optional pairwise verdicts) only add a secondary win-rate column.
     """
     draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
     level = config.get("stats", {}).get("level", 0.95)
@@ -219,6 +261,8 @@ def repo_table(
     by_id = {c.id: c for c in contestants}
     rows = []
     for arm in sorted({r["arm"] for r in runs} - {BASELINE}):
+        if arms is not None and arm not in arms:
+            continue
         mine = [r for r in runs if r["arm"] == arm]
         my_scores = scores_by_task(rubric, arm)
         gain = stats.gain(my_scores, base_scores, draws=draws, level=level)
@@ -270,18 +314,40 @@ def repo_table(
             row.update({"pairwise_win_rate": wr["win_rate"], "pairwise_low": wr["ci_low"],
                         "pairwise_high": wr["ci_high"], "pairwise_pairs": wr["pairs"]})  # fmt: skip
         rows.append(row)
-    rows.sort(key=lambda r: (r["gain"] is None, -(r["gain"] or 0)))
-    rank = 0
-    for i, r in enumerate(rows):
-        prev = rows[i - 1] if i else None
-        tied = prev is not None and stats.overlaps(
-            (prev["gain_low"], prev["gain_high"]), (r["gain_low"], r["gain_high"])
-        )
-        rank = rank if tied else i + 1
-        r["rank"] = rank
-    for r in rows:
-        r["tied"] = sum(1 for x in rows if x["rank"] == r["rank"]) > 1
-    return rows
+    return tie_ranks(rows)
+
+
+def tie_ranks(rows: list[dict]) -> list[dict]:
+    """Sort by gain and rank, repos whose intervals overlap sharing a rank (PRD §5.7).
+
+    Ties are the connected groups of the overlap relation over every pair, not only neighbours: a
+    wide interval below a tight one that it overlaps shares its rank even when a repo sits between
+    them. A group takes the rank of its best member, 1 + the number of repos in groups above it.
+    """
+    rows = sorted(rows, key=lambda r: (r["gain"] is None, -(r["gain"] or 0)))
+    parent = list(range(len(rows)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(rows)):
+        for j in range(i + 1, len(rows)):
+            a, b = rows[i], rows[j]
+            if stats.overlaps((a["gain_low"], a["gain_high"]), (b["gain_low"], b["gain_high"])):
+                parent[find(j)] = find(i)
+    groups: dict = {}
+    for i in range(len(rows)):
+        groups.setdefault(find(i), []).append(i)
+    rank = 1
+    for members in sorted(groups.values(), key=min):
+        for i in members:
+            rows[i]["rank"] = rank
+            rows[i]["tied"] = len(members) > 1
+        rank += len(members)
+    return sorted(rows, key=lambda r: (r["rank"], r["gain"] is None, -(r["gain"] or 0)))
 
 
 def picks(table1: list[dict]) -> dict:
@@ -295,7 +361,9 @@ def picks(table1: list[dict]) -> dict:
     out = {"best_quality": best}
     if any(r["flags"] for r in table1):
         unflagged = [r for r in beating if not r["flags"]]
-        out["best_quality_for_cost"] = unflagged[0]["repo"] if unflagged else "none"
+        out["best_quality_for_cost"] = (
+            " = ".join(r["repo"] for r in unflagged if r["rank"] == unflagged[0]["rank"]) if unflagged else "none"
+        )
         if beating:
             top = [r for r in beating if r["rank"] == beating[0]["rank"]]
             fastest = min(top, key=lambda r: r["median_seconds"] or float("inf"))
@@ -311,7 +379,8 @@ def public_vs_held_out(table1: list[dict], rubric: list[dict], held: set[str], c
     out = []
     for r in table1:
         mine = scores_by_task(rubric, r["arm"])
-        public = stats.gain({t: v for t, v in mine.items() if t not in held}, base, draws=draws)
+        level = config.get("stats", {}).get("level", 0.95)
+        public = stats.gain({t: v for t, v in mine.items() if t not in held}, base, draws=draws, level=level)
         hidden = stats.mean_gain({t: v for t, v in mine.items() if t in held}, base)
         diverges = (
             hidden is not None
@@ -401,8 +470,12 @@ def markdown(
     pairs: list[dict] | None = None,
     judge_meta: dict | None = None,
     calls: list[dict] | None = None,
+    appendix: list[dict] | None = None,
+    warnings: list[str] | None = None,
 ) -> str:
-    """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1)."""
+    """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1).
+    ``appendix``: rows of diagnostic arms, never ranked with the repos. ``warnings``: missing or
+    stale verdicts, shown at the top."""
     held = held or set()
     pairs = pairs or []
 
@@ -431,6 +504,8 @@ def markdown(
     ]
     if len(versions) > 1:
         lines += ["", "⚠ Runs come from several Claude Code versions: compare them with care."]
+    for w in warnings or []:
+        lines += ["", f"⚠ {w}"]
     lines += _judge_notes(judge_model, judge_meta or {}, calls or [])
     lines += [
         "",
@@ -548,6 +623,22 @@ def markdown(
                     counts[name] = counts.get(name, 0) + 1
             called = ", ".join(f"{k} ×{v}" for k, v in sorted(counts.items())) or "none"
             lines.append(f"| `{arm}` | {t} | {sum(int(x['invoked']) for x in rr)}/{len(rr)} | {called} |")
+    if appendix:
+        lines += [
+            "",
+            "## Appendix: diagnostic arms",
+            "",
+            "Not ranked with the repos: a repo's skills without its hooks, agents or commands (`--skills-only`),"
+            " or an arm no longer in contestants.yaml.",
+            "",
+            "| Arm | PM Index (0-100) | Gain vs Claude alone [interval] | Trigger rate | Failed runs |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        for r in appendix:
+            lines.append(
+                f"| `{r['arm']}` | {_index(r['score'])} | {_signed(r['gain'], r['gain_low'], r['gain_high'])} | "
+                f"{_pct(r['trigger_rate'])} | {r['failed_runs']}/{r['runs']} |"
+            )
     lines += [
         "",
         "## Table 4: cost of the evaluation",
@@ -613,7 +704,7 @@ def inject_readme(readme: Path, table_md: str) -> bool:
 
 
 def read_rows(folder: Path, name: str) -> list[dict]:
-    """Public rows and held-out rows (``private/``) of one judge file."""
+    """Public rows and held-out rows (``private/``) of one results file."""
     return read_csv(folder / name) + read_csv(folder / "private" / name)
 
 
@@ -628,32 +719,48 @@ def summarize(
     readme: bool = False,
 ) -> dict:
     """Tables for one judge's scores. The config's judge is the headline one: its summary is
-    also written to results/<edition>/summary.md (and to the README with ``readme``)."""
+    also written to results/<edition>/summary.md (and to the README with ``readme``).
+
+    Held-out tasks (PRD §5.1) never appear by id in a public file: their rows go to the
+    git-ignored private/ subfolders and every public table pools them as "held-out".
+    """
     out = root / "results" / edition
     out.mkdir(parents=True, exist_ok=True)
     judge_model = judge_model or config["judge"]["model"]
     jdir = judge_folder(edition, judge_model, root)
-    write_csv(out / "runs.csv", collect_runs(edition, config, root, tasks))
-    runs = read_csv(out / "runs.csv")
-    # Only the scores of kept runs: a run set aside since the judge pass (another brief, executor
-    # setting or arm content) must not count, nor be compared with the runs that replace it.
+    held = {t.id for t in tasks or [] if t.held_out}
+    collected = collect_runs(edition, config, root, tasks)
+    write_csv(out / "runs.csv", [r for r in collected if r["task"] not in held])
+    if held or (out / "private" / "runs.csv").exists():
+        write_csv(out / "private" / "runs.csv", [r for r in collected if r["task"] in held])
+    runs = read_rows(out, "runs.csv")
+    # Only verdicts on the kept runs as they are now (answer, brief and criteria), and a 0 for
+    # every failed run: an old verdict never scores a new answer.
+    rubric, counts = valid_verdicts(read_rows(jdir, "rubric.csv"), runs, tasks)
     kept_runs = {(r["arm"], r["task"], str(r["run"])) for r in runs}
-    rubric = [r for r in read_rows(jdir, "rubric.csv") if (r["arm"], r["task"], str(r["run"])) in kept_runs]
     ledger = jdir / "judge_ledger.jsonl"
-    calls = (
-        [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
-        if ledger.is_file()
-        else read_rows(jdir, "judge_calls.csv")
-    )
+    calls = read_ledger(ledger) or read_rows(jdir, "judge_calls.csv")
     meta_file = jdir / "judge.json"
     judge_meta = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
     # pairs.csv left by an earlier pass with pairwise on is not this pass's: read it only if it is
     pairs = read_rows(jdir, "pairs.csv") if judge_meta.get("pairwise") else []
     pairs = [p for p in pairs if (p["arm"], p["task"], str(p["run"])) in kept_runs
              and (BASELINE, p["task"], str(p["baseline_run"])) in kept_runs]  # fmt: skip
-    table1 = repo_table(runs, rubric, contestants, config, pairs=pairs)
-    held = {t.id for t in tasks or [] if t.held_out}
+    listed = {c.id for c in contestants}
+    table1 = repo_table(runs, rubric, contestants, config, pairs=pairs, arms=listed)
+    others = {r["arm"] for r in runs} - listed - {BASELINE}  # diagnostic arms (skills-only) and dropped repos
+    appendix = repo_table(runs, rubric, contestants, config, arms=others) if others else []
     split = public_vs_held_out(table1, rubric, held, config) if held else None
+    warnings = []
+    if counts["stale"]:
+        warnings.append(f"{counts['stale']} verdict(s) were given on another answer, brief or rubric and are left out:"
+                        f" run `harness judge --model {judge_model}` again.")  # fmt: skip
+    if counts["unscored"]:
+        detail = ", ".join(f"{a} {n}" for a, n in sorted(counts["unscored"].items()))
+        warnings.append(f"Kept runs with no usable score ({detail}) are left out of the means:"
+                        f" run `harness judge --model {judge_model}` again.")  # fmt: skip
+    for w in warnings:
+        print(f"⚠ {w}", file=sys.stderr)
 
     def hide(rows):  # Table 4 shows the held-out tasks as one row
         return [{**r, "task": "held-out" if r.get("task") in held else r.get("task")} for r in rows]
@@ -666,11 +773,11 @@ def summarize(
     crit = criteria_rates(rubric)
     write_csv(jdir / "criteria.csv", [c for c in crit if c["task"] not in held])
     per_task = task_gains(rubric, held)
-    write_csv(jdir / "task_gains.csv", per_task)
+    write_csv(jdir / "task_gains.csv", [g for g in per_task if g["arm"] in listed])
     plots.write_all(
         jdir / "figures",
         repo_rows,
-        per_task,
+        [g for g in per_task if g["arm"] in listed],
         guardrail=config.get("guardrails", {}).get("cost_multiplier", 3),
         meta={"edition": edition, "executor": config["executor"].get("model"),
               "runs": config["executor"].get("runs_per_task")},
@@ -689,6 +796,8 @@ def summarize(
         pairs=pairs,
         judge_meta=judge_meta,
         calls=calls,
+        appendix=appendix,
+        warnings=warnings,
     )
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")
@@ -702,6 +811,17 @@ def summarize(
             (out / "figures").mkdir(exist_ok=True)
             (out / "figures" / fig.name).write_text(fig.read_text(encoding="utf-8"), encoding="utf-8")
     if readme and headline:
-        head = md.split("## Table 2")[0].split("## Table 1: per repo", 1)[-1]
-        inject_readme(root / "README.md", head.strip() + "\n")
+        if warnings:
+            print("⚠ README not updated while verdicts are missing or stale", file=sys.stderr)
+        else:
+            inject_readme(root / "README.md", readme_block(md))
     return {"repos": len(table1), "beats": sum(1 for r in table1 if r["beats_baseline"] == "yes")}
+
+
+def readme_block(md: str) -> str:
+    """The README's results: the headline, the method line, the judge's caveats, Table 1 and its
+    notes (PRD §6.3), down to the next section of the summary."""
+    body = md.split("\n", 2)[2] if md.startswith("# ") else md  # without the page title
+    for marker in ("## Public and held-out tasks", "## Table 2"):
+        body = body.split(marker)[0]
+    return body.replace("## Table 1: per repo", "**Table 1: per repo**").strip() + "\n"

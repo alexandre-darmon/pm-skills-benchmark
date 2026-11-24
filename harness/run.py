@@ -124,17 +124,23 @@ def reuse_runs(
     source: str, edition: str, task: Task, key: dict, runs: int, *, claude_version: str | None, root: Path = ROOT
 ) -> int:
     """Copy up to the missing number of baseline runs from ``source`` that match ``key`` and the
-    Claude Code version; returns how many were copied."""
+    Claude Code version; returns how many were copied. A source run is never copied twice, so a
+    topped-up edition never counts the same answer twice."""
+    if source == edition:
+        raise SystemExit(f"--baseline-from {source}: an edition cannot reuse its own runs")
     have = len(done_runs(edition, BASELINE, task, key=key, root=root))
     src = run_dir(source, BASELINE, task, root)
     if have >= runs or not src.is_dir():
         return 0
     dst, out_src = run_dir(edition, BASELINE, task, root), out_dir(source, BASELINE, task, root)
     out_dst = out_dir(edition, BASELINE, task, root)
+    already = {m.get("reused_from") for _f, m in _metas(dst)} if dst.is_dir() else set()
     copied = 0
     for f, meta in _metas(src):
         if have + copied >= runs:
             break
+        if f"{source}/{f.stem}" in already:
+            continue
         if any(meta.get(k) != v for k, v in key.items()):
             continue
         if claude_version and meta.get("claude_version") != claude_version:

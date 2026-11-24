@@ -17,9 +17,17 @@ import re
 
 _I = r"\bI(?:'ve|'m|'ll| have| am| will)?\s+"  # first person: the agent talking about itself
 _CI = [  # case-insensitive
-    # A skill or plugin named as such: "this skill", "the `create-prd` skill", "via the pm-toolkit plugin".
-    r"\b(?:this|that|my|these|those)\s+(?:skill|plugin)s?\b",
-    r"\b(?:the|a|using|via|per|loaded|following)\s+(?:the\s+)?(?:`[^`\n]+`|\w+[-:][\w:-]*)\s+(?:skill|plugin)s?\b",
+    # A skill or plugin named as such: "using this skill", "the `create-prd` skill", "via the
+    # pm-execution:create-prd skill". Bare "these skills" or "a cross-functional skill" are PM words.
+    r"\b(?:use|used|using|via|per|follow|followed|following|with|from|loaded)\s+(?:this|that|my|these|those)\s+"
+    r"(?:skill|plugin)s?\b",
+    r"\b(?:this|that|my)\s+(?:skill|plugin)(?:'s)?\s+(?:template|format|structure|guidance|instructions|workflow"
+    r"|recommends|suggests|asks|requires|says)\b",
+    r"\b(?:the|a|using|via|per|loaded|following)\s+(?:the\s+)?(?:`[^`\n]+`|\w[\w-]*:[\w:-]+)\s+(?:skill|plugin)s?\b",
+    # A hyphenated name used as a tool, singular: "followed the create-prd skill's template", "drafted with
+    # the pm-execution plugin" (but "with the cross-functional skills" is left alone).
+    r"\b(?:used|using|via|per|loaded|followed|following|ran|invoked|applied|applying|with)\s+(?:the\s+)?"
+    r"\w+(?:-\w+)+\s+(?:skill|plugin)(?:'s)?(?![\w-])",
     # "the skill's template", "the skill asks", "following the skill"
     r"\b(?:the|this|that)\s+(?:skill|plugin)(?:'s|s'|\s+(?:asks|says|notes|recommends|suggests|requires|template"
     r"|guidance|format|structure|instructions|workflow))\b",
@@ -33,19 +41,21 @@ _CI = [  # case-insensitive
     _I + r"(?:can(?:no|')t|could(?:n't| not)|did(?:n't| not)|have(?:n't| not)|won't|will not|was unable to"
     r"|am unable to|am not able to)\s+(?:be\s+)?(?:save|saved|write|written|create|created|attach|export)\b",
     _I + r"can\s+(?:also\s+)?(?:save|write|export)\s+(?:this|it)\b",
-    r"\bI\b[^.\n]*\b(?:to|into|as) a (?:local )?file\b",
-    r"\b(?:no|without|lack(?:ing)?)\s+(?:file|write) (?:access|permissions?)\b",
+    _I + r"(?:(?:do not|don't) have|have no|lack)\s+(?:any\s+)?(?:file|write) (?:access|permissions?)\b",
+    r"\b(?:no|without)\s+(?:file|write) (?:access|permissions?)\s+(?:here|in this (?:session|environment|sandbox))\b",
     r"\bpermission to (?:write|create|save) (?:files?|to disk)\b",
     r"\b(?:bash|shell|scripts?)\s+(?:isn't|is not|aren't|are not)\s+(?:available|permitted|allowed)\b",
     r"\bdisabled in this (?:session|environment)\b",
     r"\bpaste (?:it|this) into (?:a|your) file\b",
-    r"`[\w./-]+\.(?:md|py|json|csv|ya?ml|txt|docx|pdf)`",  # a file name in backticks
+    r"`[\w./-]+\.md`",  # a Markdown file in backticks (a template or skill file)
     r"(?<![\w/`])\b[\w-]+\.md\b",  # a bare Markdown file name
-    r"(?<![\w/])/[a-z][a-z0-9]*-[a-z0-9-]+\b",  # a slash command such as /create-prd
-    r"`/[a-z][\w-]*`",
+    # Slash commands are caught by name (name_tells): a generic /a-b rule would catch API paths.
 ]
 _CS = [  # case-sensitive: these words are ordinary in lower case
     r"\b(?:Skill|Write|Bash|Edit|Task|Read) tool\b",
+    # The agent saying it saved or wrote something to a file ("Phase I exports ... as a file" is content).
+    _I + r"(?:[\w']+\s+){0,3}?(?:save[ds]?|saving|write|wrote|written|put|export(?:ed)?)\b[^.\n]*\b(?:to|into|as)"
+    r" a (?:local )?file\b",
     r"\b(?:references|templates|skills|agents|commands)/[\w./-]*\.\w+",
 ]
 TELLS = _CI + _CS
@@ -72,7 +82,8 @@ def name_tells(names) -> list[str]:
     out = []
     for n in sorted({n for n in names if len(n) >= 4}, key=len, reverse=True):
         e = re.escape(n)
-        out += [rf"`{e}`", rf"(?<![\w-])/{e}\b", rf"[\w-]:{e}\b", rf"\b{e}\.md\b"]
+        out += [rf"`{e}`", rf"(?<![\w-])/{e}\b", rf"[\w-]:{e}\b", rf"\b{e}\.md\b",
+                rf"(?<![\w-]){e}\s+(?:skill|plugin|agent)s?\b"]  # "the pre-mortem skill" names it  # fmt: skip
         if STRONG_NAME.search(n):  # cannot be an ordinary PM word: a tell even as a bare word
             out.append(rf"(?<![\w-]){e}(?![\w-])")
     return out
