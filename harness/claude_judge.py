@@ -9,10 +9,11 @@ its API-equivalent estimate, not money billed.
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import tempfile
+
+from .env import child_env
 
 # A pinned id such as claude-opus-5-5 or claude-haiku-4-5-20251001; aliases like "opus" move.
 PINNED = re.compile(r"^claude-[a-z]+-\d+(?:-\d+)*$")
@@ -32,9 +33,13 @@ def command(model: str, system: str) -> list[str]:
     ]  # fmt: skip
 
 
-def chat(system: str, prompt: str, model: str, timeout: int = 600, runner=subprocess.run) -> dict:
-    """One judge call: ``{"text", "cost_usd", "input_tokens", "output_tokens", "served_model"}``."""
-    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+def chat(
+    system: str, prompt: str, model: str, *, timeout: int = 600, runner=subprocess.run, pinned: dict | None = None
+) -> dict:
+    """One judge call: ``{"text", "cost_usd", "input_tokens", "output_tokens", "served_model"}``.
+
+    ``pinned`` holds the judge's environment settings from config.yaml (``judge.env``)."""
+    env = child_env(pinned, drop_api_key=True)
     with tempfile.TemporaryDirectory() as cwd:  # empty folder: no CLAUDE.md, no skill, no repo context
         done = runner(
             command(model, system),

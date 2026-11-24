@@ -100,13 +100,20 @@ def cmd_run(args) -> int:
     )
     # The baseline first: every repo is compared with it.
     chosen.sort(key=lambda c: c is not None)
+    incomplete = False
     for c in chosen:
         name = c.id if c else BASELINE
         print(f"== {name}", file=sys.stderr)
-        report = run.run_arm(c, tasks, edition, config["executor"], runs, cache=CACHE, build=BUILD)
+        report = run.run_arm(c, tasks, edition, config["executor"], runs, cache=CACHE, build=BUILD, claude_version=have)
         print(json.dumps({name: report}))
         if report.get("stopped"):
             return 3
+        incomplete = incomplete or any(
+            isinstance(v, dict) and (v.get("infra") or v.get("error")) for v in report.values()
+        )
+    if incomplete:
+        print("Some runs are still missing (infrastructure errors): run the same command again.", file=sys.stderr)
+        return 4
     return 0
 
 
@@ -115,7 +122,7 @@ def cmd_judge(args) -> int:
     edition = args.edition or config["edition"]
     result = judge.judge_edition(edition, load_tasks(), config, model=args.model, dry_run=args.dry_run)
     print(json.dumps(result))
-    return 0
+    return 1 if result.get("errors") else 0
 
 
 def cmd_summarize(args) -> int:

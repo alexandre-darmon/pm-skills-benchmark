@@ -10,9 +10,12 @@ What counts (PRD §5.2, §5.3):
 - A run ending on the agent's own failure (timeout, turn cap) is kept as ``status: failed`` and
   scored as a loss, never retried.
 - A run ending on the infrastructure (usage or rate limit, API error, missing trace, the arm's
-  plugins absent from system/init) is not kept: it is logged in ``attempts.jsonl`` and rerun.
-  A usage limit stops the command so it can be resumed later. After ``MAX_INFRA_ATTEMPTS``
-  unexplained failures of the same arm and task, the next one is scored as a failed run.
+  plugins absent from system/init) is not kept as a result: it is logged in ``attempts.jsonl``
+  with its cost, its trace goes to ``attempts/``, and it is rerun. A usage limit stops the
+  command so it can be resumed later. Only an unexplained error that comes back on
+  ``MAX_INFRA_ATTEMPTS`` separate calls is finally scored as a failed run.
+- The Claude Code version is pinned per edition (runs/<edition>/edition.json): a run with
+  another version is refused, since baseline and repo runs must come from the same client.
 - A kept run is valid only for the brief, the arm's files and the executor settings it ran with
   (a fingerprint in its summary). Runs that no longer match are moved to ``stale/`` and rerun.
 """
@@ -29,9 +32,10 @@ from pathlib import Path
 
 from . import arms, suites, traces
 from .data import BASELINE, ROOT, Contestant, Task
+from .env import child_env
 
 MAX_INFRA_ATTEMPTS = 3
-EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools")
+EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools", "env")
 
 
 def executor_fingerprint(executor: dict) -> str:
@@ -84,12 +88,32 @@ def set_aside_stale(edition: str, arm: str, task: Task, key: dict, root: Path = 
     return len(stale)
 
 
-def infra_attempts(edition: str, arm: str, task: Task, key: dict, root: Path = ROOT) -> int:
+def unknown_failure_calls(edition: str, arm: str, task: Task, key: dict, root: Path = ROOT) -> int:
+    """Separate calls on which this arm and task hit an unexplained error (one call counts once)."""
     path = run_dir(edition, arm, task, root) / "attempts.jsonl"
     if not path.is_file():
         return 0
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    return sum(1 for r in rows if r.get("kind") == "infra" and all(r.get(k) == v for k, v in key.items()))
+    return len(
+        {r.get("call") for r in rows if r.get("kind") == "unknown" and all(r.get(k) == v for k, v in key.items())}
+    )
+
+
+def pin_version(edition: str, version: str | None, root: Path = ROOT) -> None:
+    """Record the edition's Claude Code version on its first run; refuse any other one later."""
+    if not version:
+        return
+    path = root / "runs" / edition / "edition.json"
+    if path.is_file():
+        pinned = json.loads(path.read_text()).get("claude_version")
+        if pinned and pinned != version:
+            raise SystemExit(
+                f"Claude Code is {version} but edition {edition} ran on {pinned}. Baseline and repo runs must use"
+                " the same client: install that version, or start a new edition."
+            )
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"claude_version": version}, indent=2) + "\n")
 
 
 def log_attempt(d: Path, row: dict) -> None:
@@ -153,6 +177,8 @@ def keep_runs(
     d.mkdir(parents=True, exist_ok=True)
     out_d.mkdir(parents=True, exist_ok=True)
     counts = {"kept": 0, "failed": 0, "infra": 0, "limit": 0}
+    call_id = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    prior_unknown = unknown_failure_calls(edition, arm, task, key, root)
     cases = [c for c in raw.get("cases", []) if c.get("name") == task.slug]
     for case in cases:
         for rs in (case.get("arms") or {}).values():
@@ -163,19 +189,21 @@ def keep_runs(
                 if not error and missing:
                     error = f"plugins not loaded: {', '.join(missing)}"
                 kind = traces.classify(error, parsed)
-                if kind == "infra" and infra_attempts(edition, arm, task, key, root) + 1 >= MAX_INFRA_ATTEMPTS:
-                    kind = "task"  # the same unexplained failure keeps coming back: the arm's own result
-                if kind in ("infra", "limit"):
-                    counts[kind] += 1
-                    log_attempt(
-                        d,
-                        {
-                            **key,
-                            "kind": "infra" if kind == "infra" else "limit",
-                            "error": str(error)[:500],
-                            "started_at": r.get("startedAt"),
-                        },
-                    )
+                if kind == "unknown" and prior_unknown + 1 >= MAX_INFRA_ATTEMPTS:
+                    kind = "task"  # the same unexplained failure on several calls: the arm's own result
+                if kind in ("infra", "limit", "unknown"):
+                    counts["limit" if kind == "limit" else "infra"] += 1
+                    kept_trace = None
+                    if r.get("tracePath") and Path(r["tracePath"]).is_file():
+                        (d / "attempts").mkdir(exist_ok=True)
+                        kept_trace = f"attempts/{call_id}-{counts['infra'] + counts['limit']}.jsonl"
+                        shutil.copy(r["tracePath"], d / kept_trace)
+                    log_attempt(d, {
+                        **key, "call": call_id, "kind": kind, "error": str(error)[:500],
+                        "started_at": r.get("startedAt"), "cost_usd": r.get("costUsd") or parsed.get("cost_usd"),
+                        "duration_s": r.get("durationSeconds"), "output_tokens": parsed.get("output_tokens"),
+                        "trace": kept_trace,
+                    })  # fmt: skip
                     print(f"  ✗ {arm}/{task.id} ({kind}, rerun later): {str(error)[:200]}", file=sys.stderr)
                     _remove_temp(r.get("tracePath"))
                     continue
@@ -217,9 +245,11 @@ def run_arm(
     build: Path,
     root: Path = ROOT,
     call=subprocess.run,
+    claude_version: str | None = None,
 ) -> dict:
     """All tasks for one arm. Returns per-task counts; stops early on a usage limit."""
     arm = contestant.id if contestant else BASELINE
+    pin_version(edition, claude_version, root)
     repo_dir = arms.fetch(contestant, cache) if contestant else None
     info = arms.build_arm(contestant, repo_dir, build / edition / arm)
     host = Path(info["host"])
@@ -227,7 +257,9 @@ def run_arm(
     info["fingerprint"] = arm_fp
     (root / "runs" / edition / arm).mkdir(parents=True, exist_ok=True)
     (root / "runs" / edition / arm / "arm.json").write_text(json.dumps(info, indent=2) + "\n")
-    expected = [arms.HOST_NAME, *info["plugin_names"]]
+    # The init event of a repo arm lists the repo's plugins (the host is not listed there);
+    # the baseline lists the host alone.
+    expected = info["plugin_names"] if contestant else [arms.HOST_NAME]
     report = {}
     for task in tasks:
         key = run_key(task, arm_fp, exec_fp)
@@ -241,7 +273,7 @@ def run_arm(
         cmd = command(host, task.slug, missing, raw_path, executor)
         raw_path.unlink(missing_ok=True)  # never re-read a previous call's result
         print(f"$ {' '.join(cmd)}", file=sys.stderr, flush=True)
-        call(cmd, cwd=root)
+        call(cmd, cwd=root, env=child_env(executor.get("env")))
         if not raw_path.is_file():
             report[task.id] = {"kept": 0, "infra": missing, "error": "claude plugin eval wrote no result"}
             continue

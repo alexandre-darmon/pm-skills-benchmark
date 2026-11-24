@@ -126,21 +126,35 @@ def parse(path: Path | str) -> dict:
 # the agent's own failure (timeout, turn cap) is the repo's result, scored as a loss; anything
 # from the infrastructure (limits, API errors, a missing trace, plugins that did not load) is
 # rerun and never scored.
-TASK_FAILURE_MARKERS = ("timed out", "timeout", "max_turns", "max turns", "error_max_turns")
+TASK_FAILURE_MARKERS = ("timed out", "max_turns", "max turns", "error_max_turns")
+INFRA_MARKERS = (
+    "plugins not loaded", "trace missing", "no result event", "wrote no result", "credential", "unauthorized",
+    "authentication", "auth error", "api error", "could not start", "econnreset", "network", "5xx", "500", "502",
+    "503", "504", "internal server error",
+)  # fmt: skip
 
 
 def classify(error: str | None, parsed: dict) -> str:
-    """``"ok"``, ``"limit"`` (rerun later), ``"task"`` (scored as a loss) or ``"infra"`` (rerun)."""
+    """How a run ended:
+
+    - ``ok``: an answer;
+    - ``limit``: a usage or rate limit, rerun later;
+    - ``infra``: a known infrastructure failure (API, auth, network, missing trace, plugins not
+      loaded), always rerun, never scored;
+    - ``task``: the agent's own failure (timeout, turn cap), scored as a loss;
+    - ``unknown``: anything else, rerun, and scored as a failed run only once it has come back
+      on several separate calls (see run.MAX_INFRA_ATTEMPTS).
+    """
     if not error:
         return "ok"
     text = str(error).lower()
     if parsed.get("limit_hit") or any(m in text for m in LIMIT_MARKERS):
         return "limit"
-    if parsed.get("api_error_status"):
+    if parsed.get("api_error_status") or any(m in text for m in INFRA_MARKERS):
         return "infra"
     if any(m in text for m in TASK_FAILURE_MARKERS):
         return "task"
-    return "infra"
+    return "unknown"
 
 
 def own(parsed: dict, builtin_skills: set[str], builtin_agents: set[str]) -> dict:

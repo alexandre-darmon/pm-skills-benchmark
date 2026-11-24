@@ -40,10 +40,10 @@ def judge_folder(edition: str, model: str, root: Path = ROOT) -> Path:
     return root / "results" / edition / "judges" / model.replace("/", "--")
 
 
-def default_call(model: str, system: str, max_tokens: int):
+def default_call(model: str, system: str, max_tokens: int, pinned: dict | None = None):
     if provider(model) == "claude":
         claude_judge.check_model(model)
-        return lambda prompt: claude_judge.chat(system, prompt, model)
+        return lambda prompt: claude_judge.chat(system, prompt, model, pinned=pinned)
     openrouter.check_model(model)
     return lambda prompt: openrouter.chat(system, prompt, model, max_tokens)
 
@@ -372,7 +372,7 @@ def judge_edition(
     )
     if dry_run:
         return {"calls": len(todo_calls), "cached": cached}
-    call = call or default_call(model, system, jcfg.get("max_tokens", 4000))
+    call = call or default_call(model, system, jcfg.get("max_tokens", 4000), jcfg.get("env"))
     out.mkdir(parents=True, exist_ok=True)
     done = run_jobs(
         todo,

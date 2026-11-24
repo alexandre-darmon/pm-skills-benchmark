@@ -10,6 +10,10 @@ executor:
   allowed_tools: [Read, Glob, Grep, Skill, Task]   # no Write/Bash: answers come back in the reply
   concurrency: 1                  # claude plugin eval -j (1-8); runs share one rate limit
   max_cost_usd_per_call: 25       # --max-cost-usd for one arm × one task (API-equivalent estimate)
+  # Environment for every executor run. Variables that change how the model works (effort,
+  # thinking budget, model overrides) are stripped from the caller's environment (harness/env.py);
+  # anything set here is pinned and part of each run's fingerprint. Empty: Claude Code defaults.
+  env: {}
 
 judge:
   # For now the judge runs on the author's Claude account (claude -p, no API key). Executor and
@@ -19,6 +23,7 @@ judge:
   #   typesafe/jev-1.14 (decision model): needs its own adapter, planned.
   model: claude-opus-5-5
   concurrency: 4
+  env: {}                     # pinned environment for the Claude judge, as for the executor
   max_tokens: 4000            # OpenRouter judges only
 
 guardrails:

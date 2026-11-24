@@ -31,7 +31,7 @@ def fake_eval(tmp_path, answers, fail_first=None):
     """
     calls = []
 
-    def call(cmd, cwd=None):
+    def call(cmd, cwd=None, env=None):
         calls.append(cmd)
         host = Path(cmd[3])
         case = cmd[cmd.index("--case") + 1]
@@ -89,7 +89,7 @@ def answers_for(host, case, i):
             "duration_ms": 20000,
         }
     return {
-        "init_plugins": ["bench-host", "plug"],
+        "init_plugins": ["plug"],  # a repo arm lists its own plugins, not the host
         "answer": f"Following the write-prd skill.\nBetter answer {i}. No-shows are 11%.",
         "skills": ["plug:write-prd"],
         "init_skills": ["dataviz", "plug:write-prd"],
@@ -375,7 +375,7 @@ def scripted_eval(tmp_path, script):
     """A fake claude plugin eval whose runs follow ``script``: a list of (error, trace kwargs) per call."""
     calls = []
 
-    def call(cmd, cwd=None):
+    def call(cmd, cwd=None, env=None):
         calls.append(cmd)
         case = cmd[cmd.index("--case") + 1]
         raw = Path(cmd[cmd.index("--json") + 1])
@@ -413,7 +413,7 @@ def test_task_failure_is_kept_as_a_loss_and_infra_is_rerun(workspace, tmp_path, 
     assert statuses == ["failed", "ok"]
     assert (root / "outputs" / "r1" / "baseline" / "T01" / "1.md").read_text() == ""  # a failed run has no answer
     attempts = (root / "runs" / "r1" / "baseline" / "T01" / "attempts.jsonl").read_text().splitlines()
-    assert len(attempts) == 1 and json.loads(attempts[0])["kind"] == "infra"
+    assert len(attempts) == 1 and json.loads(attempts[0])["kind"] == "unknown"  # rerun, not scored yet
     # The next call asks only for the one missing run.
     run.run_arm(None, [task], "r1", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
     assert calls[1][calls[1].index("--runs") + 1] == "1"
@@ -482,7 +482,7 @@ def test_raw_result_from_a_previous_call_is_never_reread(workspace, tmp_path, mo
         cache=tmp_path / "c",
         build=tmp_path / "b",
         root=root,
-        call=lambda cmd, cwd=None: (call(cmd), None)[1],
+        call=lambda cmd, cwd=None, env=None: (call(cmd), None)[1],
     )
     rep = run.run_arm(
         None,
@@ -493,7 +493,7 @@ def test_raw_result_from_a_previous_call_is_never_reread(workspace, tmp_path, mo
         cache=tmp_path / "c",
         build=tmp_path / "b",
         root=root,
-        call=lambda cmd, cwd=None: None,
+        call=lambda cmd, cwd=None, env=None: None,
     )  # writes nothing this time
     assert rep["T01"]["error"] == "claude plugin eval wrote no result"
     assert len(list((root / "runs" / "r6" / "baseline" / "T01").glob("*.json"))) == 1
@@ -503,9 +503,7 @@ def test_failed_runs_are_losses_without_a_judge_call(workspace, tmp_path, monkey
     root, c = workspace
     monkeypatch.setattr(run, "_remove_temp", lambda p: None)
     [task] = load_tasks(ids=["T01"])
-    call, _ = scripted_eval(
-        tmp_path, [[OK], [("max_turns reached", {"answer": "", "init_plugins": ["bench-host", "plug"]})]]
-    )
+    call, _ = scripted_eval(tmp_path, [[OK], [("max_turns reached", {"answer": "", "init_plugins": ["plug"]})]])
     run.run_arm(None, [task], "r7", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
     run.run_arm(c, [task], "r7", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
     seen = []
@@ -521,3 +519,112 @@ def test_failed_runs_are_losses_without_a_judge_call(workspace, tmp_path, monkey
     assert len(seen) == 1  # only the baseline's rubric call
     scores = {r["arm"]: r["score"] for r in read_csv(jdir / "rubric.csv")}
     assert scores == {"acme": "0", "baseline": "8"}
+
+
+def test_real_repo_trace_is_kept_ok(workspace, tmp_path, monkeypatch):
+    """Regression: a real phuryn init event lists its 8 plugins and never the host."""
+    import shutil as sh
+
+    from harness import arms
+
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    real = Path(__file__).parent / "fixtures" / "real_phuryn_run.jsonl"
+    d = tmp_path / "tmp" / "claude-eval-real" / "out"
+    d.mkdir(parents=True)
+    sh.copy(real, d / "trace.jsonl")
+    run_entry = {"tracePath": str(d / "trace.jsonl"), "error": None, "costUsd": 0.13, "durationSeconds": 50}
+    raw = {"claudeVersion": "2.1.331", "cases": [{"name": task.slug, "arms": {"with": [run_entry]}}]}
+    names = [
+        "pm-toolkit",
+        "pm-product-strategy",
+        "pm-product-discovery",
+        "pm-market-research",
+        "pm-data-analytics",
+        "pm-marketing-growth",
+        "pm-go-to-market",
+        "pm-execution",
+    ]
+    key = {"task_hash": "h", "arm_fingerprint": "a", "executor_fingerprint": "e"}
+    counts = run.keep_runs(raw, "real", "phuryn-pm-skills", task, key=key, model="m", expected_plugins=names, root=root)
+    assert counts == {"kept": 1, "failed": 0, "infra": 0, "limit": 0}
+    meta = json.loads((root / "runs" / "real" / "phuryn-pm-skills" / "T01" / "1.json").read_text())
+    assert meta["status"] == "ok" and meta["skills"] == ["pm-execution:create-prd"]
+    assert arms.HOST_NAME not in meta["init_plugins"]
+
+
+def test_unknown_errors_escalate_per_call_not_per_run(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    boom = ("hook crashed", {"answer": ""})
+    call, _ = scripted_eval(tmp_path, [[boom, boom, boom]])  # three failing runs in ONE call
+    rep = run.run_arm(None, [task], "r8", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    assert rep["T01"] == {"kept": 0, "failed": 0, "infra": 3, "limit": 0}
+    rows = (root / "runs" / "r8" / "baseline" / "T01" / "attempts.jsonl").read_text().splitlines()
+    assert len({json.loads(x)["call"] for x in rows}) == 1
+
+
+def test_known_infra_errors_are_never_scored(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    api = ("API error 503", {"answer": ""})
+    call, _ = scripted_eval(tmp_path, [[api]] * 5)
+    for _ in range(5):
+        rep = run.run_arm(
+            None, [task], "r9", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call
+        )
+    assert rep["T01"]["failed"] == 0 and rep["T01"]["infra"] == 1
+    row = json.loads((root / "runs" / "r9" / "baseline" / "T01" / "attempts.jsonl").read_text().splitlines()[0])
+    assert row["cost_usd"] == 0.1 and row["trace"].startswith("attempts/")
+
+
+def test_claude_version_is_pinned_per_edition(workspace, tmp_path, monkeypatch):
+    root, _c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(ids=["T01"])
+    call, _ = scripted_eval(tmp_path, [[OK]])
+    run.run_arm(
+        None,
+        [task],
+        "rv",
+        EXECUTOR,
+        1,
+        cache=tmp_path / "c",
+        build=tmp_path / "b",
+        root=root,
+        call=call,
+        claude_version="2.1.331",
+    )
+    with pytest.raises(SystemExit, match=r"ran on 2\.1\.331"):
+        run.run_arm(
+            None,
+            [task],
+            "rv",
+            EXECUTOR,
+            1,
+            cache=tmp_path / "c",
+            build=tmp_path / "b",
+            root=root,
+            call=call,
+            claude_version="2.1.400",
+        )
+
+
+def test_child_env_strips_behaviour_variables():
+    from harness.env import child_env
+
+    env = child_env(
+        {"MAX_THINKING_TOKENS": "8000"},
+        base={
+            "PATH": "/bin",
+            "CLAUDE_EFFORT": "xhigh",
+            "MAX_THINKING_TOKENS": "31999",
+            "ANTHROPIC_API_KEY": "k",
+            "CLAUDECODE": "1",
+        },
+        drop_api_key=True,
+    )
+    assert env == {"PATH": "/bin", "MAX_THINKING_TOKENS": "8000", "DISABLE_AUTOUPDATER": "1"}
