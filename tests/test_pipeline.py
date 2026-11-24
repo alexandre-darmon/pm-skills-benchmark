@@ -194,3 +194,40 @@ def test_openrouter_chat_parses_usage():
     assert sent[0]["temperature"] == 0 and sent[0]["provider"] == {"data_collection": "deny"}
     with pytest.raises(openrouter.BilledError):
         openrouter.chat("s", "p", "v/m", send=lambda b: {"error": "x", "usage": {"cost": 0.02}})
+
+
+def test_calibration_sheet_and_score(workspace, tmp_path, monkeypatch):
+    from harness import calibrate
+
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(ids=["T01", "T12"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "cal", EXECUTOR, 2, tmp_path / "c", tmp_path / "b", root=root, call=call)
+
+    def fake_judge(prompt):
+        if "<answer_a>" in prompt:
+            a = re.search(r"<answer_a>(.*?)</answer_a>", prompt, re.S).group(1)
+            return {"text": json.dumps({"winner": "A" if "Better" in a else "B"}), "cost_usd": 0.0}
+        return {"text": json.dumps({"met": [True] * 8}), "cost_usd": 0.0}
+
+    judge.judge_edition("cal", tasks, CONFIG, root=root, call=fake_judge, judge_dir=root / "judge")
+    with pytest.raises(SystemExit, match="only 4 judged pairs"):
+        calibrate.sample("cal", tasks, n=30, root=root)
+    out = calibrate.sample("cal", tasks, n=4, root=root)
+    sheet = Path(out["sheet"]).read_text()
+    assert sheet.count("## Item") == 4 and "write-prd" not in sheet and "skill" not in sheet.split("### Answer 1")[1]
+    key = json.loads(Path(out["key"]).read_text())
+    # The person agrees with the judge on 3 items and calls the last one a tie.
+    filled = sheet
+    for it in key["items"][:3]:
+        filled = filled.replace(f"## Item {it['item']}\n", f"## Item {it['item']}\n", 1)
+    parts = filled.split("**Better:** ")
+    picks = [str(it["repo_is"]) for it in key["items"][:3]] + ["tie"]
+    filled = parts[0] + "".join(f"**Better:** {pk}{rest}" for pk, rest in zip(picks, parts[1:]))
+    Path(out["sheet"]).write_text(filled)
+    result = calibrate.score("cal", root=root)
+    assert result["labelled"] == 4 and result["agreement"] == 0.75
+    assert result["passes"] is False  # under 80 % and under 30 labels
+    assert calibrate.kappa(["win", "loss"], ["win", "loss"]) == 1.0

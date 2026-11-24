@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import arms, judge, run, summarize
+from . import arms, calibrate, judge, run, summarize
 from .data import BASELINE, ROOT, DataError, load_config, load_contestants, load_tasks
 
 CACHE = ROOT / ".cache" / "repos"
@@ -114,6 +114,17 @@ def cmd_summarize(args) -> int:
     return 0
 
 
+def cmd_calibrate(args) -> int:
+    config = load_config()
+    edition = args.edition or config["edition"]
+    if args.action == "sample":
+        print(json.dumps(calibrate.sample(edition, load_tasks(), n=args.n, seed=args.seed)))
+        return 0
+    result = calibrate.score(edition)
+    print(json.dumps(result))
+    return 0 if result["passes"] else 1
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -144,6 +155,13 @@ def main(argv=None) -> int:
     s.add_argument("--edition")
     s.add_argument("--readme", action="store_true", help="also refresh Table 1 in README.md")
     s.set_defaults(func=cmd_summarize)
+
+    k = sub.add_parser("calibrate", help="blind sheet of judged pairs for a person, then judge-human agreement")
+    k.add_argument("action", choices=["sample", "score"])
+    k.add_argument("--edition")
+    k.add_argument("--n", type=int, default=30)
+    k.add_argument("--seed", type=int, default=0)
+    k.set_defaults(func=cmd_calibrate)
 
     args = p.parse_args(argv)
     try:
