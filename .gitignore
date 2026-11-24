@@ -5,3 +5,7 @@ __pycache__/
 # Working directories: fetched repos and generated plugins/suites.
 .cache/
 build/
+# Smoke runs check the harness; they are not published results.
+runs/smoke*/
+outputs/smoke*/
+results/smoke*/

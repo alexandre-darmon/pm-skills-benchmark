@@ -1,0 +1,21 @@
+# TEMPORARY: smoke test only, replaced by the full inventory.
+contestants:
+- id: phuryn-pm-skills
+  repo: phuryn/pm-skills
+  url: https://github.com/phuryn/pm-skills
+  commit: 9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef
+  stars_at_snapshot: 27500
+  snapshot_date: '2026-11-24'
+  install:
+    mode: marketplace
+    plugins:
+    - pm-ai-shipping
+    - pm-data-analytics
+    - pm-execution
+    - pm-go-to-market
+    - pm-market-research
+    - pm-marketing-growth
+    - pm-product-discovery
+    - pm-product-strategy
+    - pm-toolkit
+  mcp: 'off'
