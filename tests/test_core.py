@@ -170,7 +170,7 @@ def test_blind_keeps_names_used_as_ordinary_words():
     out = blind.blind(text, ["pre-mortem", "user-stories"])
     assert out == text
     assert blind.removed_share(text, ["pre-mortem"]) == 0.0
-    assert blind.removed_share("Use the skill.\nKeep this.\n") > 0.3
+    assert blind.removed_share("Use this skill.\nKeep this.\n") > 0.3
 
 
 def test_blind_keeps_ordinary_slashes():
@@ -337,3 +337,43 @@ def test_interval_unit_follows_the_number_of_tasks():
     assert single["interval_unit"] is None and single["beats_baseline"] == "n/a"
     many = stats.win_rate({f"T{i}": ["win", "tie"] for i in range(4)}, draws=500)
     assert many["interval_unit"] == "tasks"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Decimals never split a sentence; a tell in parentheses removes only the parenthetical.
+        (
+            "At €0.06 per SMS (per the `create-prd` skill's cost section), one reminder costs ~€21 a month.\n",
+            "At €0.06 per SMS, one reminder costs ~€21 a month.\n",
+        ),
+        (
+            "3. Sensitive appointments are excluded (as the create-prd skill suggests). Staff can flag any.\n",
+            "3. Sensitive appointments are excluded. Staff can flag any.\n",
+        ),
+        ("**Approach.** I followed the create-prd skill's 8-section template.\n", "**Approach.**\n"),
+        ("*(Drafted with the pm-execution plugin.)*\n", "\n"),
+        # Sandbox commentary seen in real dev runs.
+        ("I didn't save this to a file, since you asked for it in the reply.\nKeep.\n", "Keep.\n"),
+        ("Tell me if you want it as `PRD-reminders.md`. Keep.\n", "Keep.\n"),
+    ],
+)
+def test_blind_cleans_precisely(text, expected):
+    assert blind.blind(text) == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Agents/team leads review a weekly sample.",
+        "Include a link to help-center references/policies in each draft.",
+        "The draft appears in the Zendesk sidebar as a plugin.",
+        "Measure acceptance per skill group.",
+        "Coach agents on the skill of reviewing drafts.",
+        "Use skills-based routing via skills-based queues.",
+        "Budget: €240 /month per clinic, 45/60 minutes a day.",
+        "Agents can edit the draft in the reply editor.",
+    ],
+)
+def test_blind_keeps_ordinary_content(line):
+    assert blind.blind(line + "\n") == line + "\n"
