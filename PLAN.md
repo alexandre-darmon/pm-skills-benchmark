@@ -1,115 +1,102 @@
 # pm-skills-benchmark : plan d'exécution
 
-Source : `PRD.md` v1.0 (branche `docs/prd`, 2026-11-24). Ce plan découpe le PRD en lots livrables, dans l'ordre, avec ce qui peut être fait en autonomie et ce qui demande une action d'Alex.
+Source : `PRD.md` v1.1. Ce plan découpe le PRD en lots livrables, dans l'ordre, avec ce qui peut être fait en autonomie et ce qui demande une action d'Alex.
 
 Légende : 🤖 faisable par Claude dans le repo · 👤 action d'Alex requise · ⛔ bloquant pour la suite
 
 ---
 
-## Lot 0 : décisions ouvertes à trancher (avant tout code) 👤⛔
+## Décisions prises (24 novembre 2026)
 
-| # | Décision (PRD §10) | Proposition | Qui |
-| --- | --- | --- | --- |
-| D1 | Modèle exécuteur | Modèle par défaut de l'abonnement, ID exact figé dans `config.yaml` | 👤 |
-| D2 | Modèle juge (non-Claude, via OpenRouter) | Choisir le jour J selon dispo/prix ; tester 2 candidats pendant le pilote | 👤 + 🤖 (comparatif prix) |
-| D3 | Sous-ensemble PM de `mohitagw15856/pm-claude-skills` | 🤖 propose une liste fichier par fichier, 👤 valide | 🤖 → 👤 |
-| D4 | Briefs held-out | 2 sur 12 dans un repo privé ; lesquels (proposition : T04 et T08) | 👤 |
-| D5 | Licence | MIT | 🤖 |
-| D6 | Description du repo GitHub | Remplacer « per-skill evaluations and an overall rating » par « task-based, three axes, no overall rating » | 👤 (réglage GitHub) + 🤖 (README) |
-| D7 | `evalblink` (cité §7) | **Tranché : `evalblink` ≥ 1.1 pour le jugement uniquement** (comparaison à l'aveugle avec ordre inversé, notation sur grille, calibration). L'exécution des agents et la détection du déclenchement restent dans ce repo : `evalblink` ne pilote pas Claude Code. Usage de l'outil de l'auteur annoncé dans le README | ✅ |
-
-Points du PRD à vérifier tôt (pas des décisions, des faits) :
-- `--max-budget-usd` est-il appliqué sous login abonnement ? (prévu au pilote)
-- Isolation par arm via `CLAUDE_CONFIG_DIR` : confirmer que les skills/plugins utilisateur ne fuient pas et que le login abonnement fonctionne dans un config dir neuf.
-- Les étoiles et SHA de `contestants.yaml` doivent être relus le jour du snapshot.
-
----
-
-## Lot 1 : squelette du repo 🤖 (½ jour)
-
-- Fusionner `PRD.md` dans la branche de travail.
-- Arborescence PRD §7 : `tasks/`, `judge/`, `scripts/`, `runs/`, `outputs/`, `results/` (avec `.gitkeep`).
-- `LICENSE` (MIT), `config.yaml` (modèles, runs/tâche = 3, timeout, max turns, budget cap, seuils garde-fous 3×), `Makefile` (`bench`, `pilot`, cibles par étape), `pyproject.toml` / `requirements.txt` (pyyaml, pandas, numpy, matplotlib, httpx).
-- README provisoire avec les 11 titres fixes du PRD §6.3 et la mention de non-conflit d'intérêts.
-
-**Sortie :** repo navigable, `make help` liste les étapes.
-
-## Lot 2 : protocole (Étape 0 du PRD) 🤖 + 👤
-
-1. **`contestants.yaml`** 🤖 : pour les 10 repos, URL, SHA figé, étoiles au snapshot, chemin d'install Claude Code (lu dans chaque README), sous-ensemble PM fichier par fichier pour #1, #2, #6, carte de couverture des 12 tâches (à partir des descriptions de skills). 👤 relit.
-2. **12 briefs** 🤖 : 300–600 mots, entreprises fictives, données synthétiques, aucune mention de skill/framework. T02 exige 6 transcriptions d'entretien synthétiques (le plus long à produire) ; T11 exige un PRD imparfait à critiquer.
-3. **12 rubriques** 🤖 : 8 critères binaires chacune, même forme que T12. 👤 relit (les rubriques ne bougent plus après le run).
-4. **Prompts juge** 🤖 : `judge/pairwise_prompt.md` (A/B aveugle, verdict structuré JSON), `judge/rubric_prompt.md` (8 booléens + justification courte). Température 0.
-5. **Held-out** 👤 : déplacer les 2 briefs retenus dans un repo privé ; le runner les lit via un chemin configurable.
-6. **Publication + notification** 👤 : commit public du protocole, puis message aux 10 mainteneurs (🤖 peut rédiger le modèle de message).
-
-**Sortie :** méthodologie publique, figée par un tag git `protocol-v1`.
-
-## Lot 3 : harnais d'exécution 🤖 (2–3 jours)
-
-1. **`scripts/setup_arm.sh`** : crée `arms/<arm>/config/` (= `CLAUDE_CONFIG_DIR`), installe le repo au SHA figé selon son README (ou copie le sous-ensemble PM dans `skills/`), n'y met ni hooks, ni mémoire, ni CLAUDE.md. Baseline = config vide. Vérifie l'install par un run « hello » et la lecture de `system/init`.
-2. **`scripts/run.py`** :
-   - boucle arms × tâches × n, dossier de travail vide neuf par run ;
-   - `claude -p "<brief>" --output-format stream-json --verbose --model <ID> --max-turns <N>` (+ `--max-budget-usd` si effectif), timeout wall-clock ;
-   - écrit `runs/<edition>/<arm>/<task>/<n>.jsonl` et la réponse finale dans `outputs/.../<n>.md` ;
-   - **reprise** : état sur disque (un run est fait si son `.jsonl` contient un `result` valide) ; détection des événements de limite d'usage → pause, attente, reprise ; run interrompu = rerun, pas échec ;
-   - rejette et relance les runs dont `system/init` ne liste pas le repo attendu.
-3. **`scripts/parse_logs.py`** : `.jsonl` → `runs.csv` (skills chargés, skills invoqués via `Skill` + `Read` sur `SKILL.md`, tokens in/out, coût « API-equivalent », latence runner vs `result`, tours, flag d'échec et raison).
-4. **Tests unitaires** sur des `.jsonl` d'exemple (fixtures) pour le parser et la logique de reprise.
-
-## Lot 4 : jugement et synthèse 🤖 (2 jours)
-
-0. **Dépendance : `evalblink` V1.1** (mode comparaison à l'aveugle avec ordre inversé, commande `calibrate`), à livrer dans le repo `evalblink` avant le Lot 6. Version épinglée dans `requirements.txt`.
-1. **`scripts/judge.py`** (fine couche autour d'`evalblink` : génère ses fichiers YAML/JSONL à partir des sorties, lance, relit ses résultats) : appairage run *n* repo ↔ run *n* baseline ; 2 appels par paire (ordre inversé) → victoire / défaite / égalité ; notation rubrique 0–8 par sortie ; log `judge_calls.csv` (tokens, USD facturé) ; cache par hash d'entrée pour ne jamais repayer un appel ; clé OpenRouter lue en variable d'environnement.
-2. **`scripts/summarize.py`** : win rate = (V + ½ É) / paires, intervalle par bootstrap sur les runs ; « bat Claude seul » si borne basse > 50 % ; égalités quand intervalles chevauchants ; trigger rate, couverture, win rate sur runs déclenchés seulement ; flags garde-fous > 3× baseline ; Tables 1–4 dans `summary.md` ; `eval_cost.csv` ; injection de la Table 1 dans le README entre balises.
-3. **`scripts/plots.py`** : les 4 figures du PRD §6.2 (SVG + PNG). La charte graphique d'Alex est à fournir 👤 ; à défaut, palette neutre remplaçable.
-4. Tests sur données synthétiques (CSV factices) pour valider calculs, intervalles et règle d'égalité.
-
-## Lot 5 : pilote (Étape 1 du PRD) 👤 + 🤖
-
-- 👤 lance `make pilot` sur sa machine (login abonnement Claude requis : impossible depuis ce conteneur cloud sans ce login) : T01 + T12 × baseline, #3, #4 × 3 runs = 18 runs.
-- 🤖 analyse les logs : parsing OK, skills détectés, coût et temps réels par run, nombre de runs par fenêtre d'usage, `--max-budget-usd` effectif ou non, prix réel d'un appel juge.
-- **Sortie :** estimation chiffrée de la durée calendaire des 396 runs et du budget juge (~720 appels pairwise + 396 rubrique + calibration). Si trop cher : passer à 2 runs/tâche avant de toucher tâches ou repos.
-
-## Lot 6 : calibration du juge (Étape 2) 👤 + 🤖
-
-- 🤖 construit un outil de labellisation simple (page HTML ou CLI) présentant 30 paires aveugles tirées du pilote.
-- Mesure de l'accord via `evalblink calibrate`.
-- 👤 labellise les 30 paires.
-- 🤖 mesure l'accord juge/humain ; si < 80 %, révise rubrique ou prompt et re-mesure. Publie `judge/calibration/` (labels + rapport).
-
-## Lot 7 : run complet (Étape 3) 👤
-
-- 👤 `make bench EDITION=2026-12` sur plusieurs jours (reprise automatique).
-- 🤖 suivi : runs invalides relancés, jugement, génération de `runs.csv`, `pairs.csv`, `judge_calls.csv`, `eval_cost.csv`, `summary.md`.
-
-## Lot 8 : tables, revue mainteneurs, visuels, lancement (Étapes 4–5)
-
-- 🤖 README final (11 sections, exemple de notation commenté, sans jargon), Tables 1–3.
-- 👤 envoi des résultats individuels aux mainteneurs, fenêtre de réponse d'une semaine ; corrections factuelles → rerun de l'arm.
-- 🤖 4 figures ; 🤖 brouillons du post LinkedIn et de l'article ; 👤 publication avec logs bruts.
-
-## Lot 9 : rééditions (Étape 6)
-
-- `results/<edition>/` par édition, re-classement des 10 repos, rerun à chaque sortie de modèle majeur ou par trimestre. Édition 2 envisagée : modèle exécuteur moins cher.
-
----
-
-## Calendrier cible (aligné sur les métriques du PRD)
-
-| Semaine | Lots | Jalon |
+| # | Sujet | Décision |
 | --- | --- | --- |
-| S1 | 0, 1, 2, 3, début 4 | Protocole publié ; pilote lancé et chiffré |
-| S2 | 4, 6 | Juge calibré ≥ 80 % |
-| S3 | 7 | Run complet terminé et jugé |
-| S4 | 8 | Résultats v1 publiés |
+| A1 | Moteur d'exécution | `claude plugin eval` (Claude Code ≥ 2.1.269) fait tourner chaque run dans une session `claude -p` isolée. Le harness ne relance pas d'agent lui-même. |
+| A2 | Outillage | Le harness est dérivé des scripts d'évaluation d'`ai-pm-skills` (`run_evals.py`, `routing_eval.py`, `judge_answers.py`, `openrouter.py`, `human_rating.py`, `eval_stats.py`), rendus génériques. Annoncé dans le README. |
+| A3 | `evalblink` | Non utilisé. Ses modifications V1.1 sont abandonnées (patch conservé hors repo). |
+| A4 | Structure | Le code générique vit dans `harness/` (rien de propre au PM ni à un repo). Les données du benchmark (tâches, grilles, liste des repos) vivent à part. Licence MIT. |
+| A5 | Repo séparé pour le harness | Pas maintenant. Extraction après publication si au moins un signal : `ai-pm-skills` migre dessus, des mainteneurs ou équipes demandent l'outil, ou une édition sur un autre métier est lancée. |
+| A6 | Unité testée | Le repo tel qu'il est distribué, installé selon son README, limité à son périmètre PM. Hooks et sous-agents en font partie. |
+| A7 | Plugin proxy | Un repo sans plugin est emballé dans un plugin généré : seul un `plugin.json` est ajouté, le contenu reste identique octet pour octet au commit figé. Script et manifestes publiés. |
+| A8 | Composants non testables | Commandes `/nom` : non testées (l'agent ne les tape pas), dit dans les limites. Serveurs MCP : désactivés par défaut, décision par repo dans `contestants.yaml`. |
+| A9 | Référence sans skill | Générée une fois par tâche et par run (3 runs), mise en cache, réutilisée pour tous les repos tant que modèle, version de Claude Code et tâches ne changent pas. |
+| A10 | Mesure principale | Comparaison à l'aveugle A contre B, deux passes avec ordre inversé, juge d'un autre fournisseur via OpenRouter. Note sur grille 0 à 8 en complément. |
+| A11 | Bras « skills seuls » | Optionnel, en annexe, uniquement pour les repos qui contiennent plus que des skills. Reporté à l'édition 2 si le budget est serré. |
 
-## Ce qui ne peut pas tourner depuis ce conteneur
+## Enseignements du test du 24 novembre
 
-- Les runs exécuteur (login abonnement Claude d'Alex) : à lancer en local, ou en connectant la machine d'Alex à la session.
-- Les appels juge : nécessitent une clé OpenRouter (à fournir via variable d'environnement, jamais commitée).
-- La labellisation humaine, les notifications aux mainteneurs et la publication.
+Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, tâche PRD, 1 run par bras, juge Haiku.
 
-## Prochaine étape proposée
+1. **Ça marche sur un repo tiers.** Le skill `create-prd` s'est déclenché ; 2 min et 0,23 $ (estimation au prix de l'API) pour les deux runs.
+2. **Une grille réussi/échoué ne départage pas.** Les deux bras passent, écart = 0. D'où la comparaison A contre B et une note 0 à 8 plutôt qu'un seuil, et la vérification des critères qui ne séparent pas les bras (reprise d'`ai-pm-skills`).
+3. **Les réponses sont récupérables** (champ `evidence` du JSON, ou le journal détaillé avec `--keep-temp`). Les tokens ne sont pas dans le JSON : on les lit dans les journaux.
+4. **Fuite d'information** : dans le sandbox, l'agent avec skill a voulu écrire un fichier, n'a pas pu, et l'a écrit dans sa réponse. Les tâches demandent donc la réponse dans la conversation, et le juge reçoit une version nettoyée de toute mention de skill ou de fichier.
+5. **Un repo n'est pas un plugin** : phuryn en contient 9. Le harness construit un plugin proxy qui regroupe le périmètre PM.
 
-Trancher D1–D7, puis enchaîner Lots 1 → 3 en autonomie (squelette, `contestants.yaml`, 12 briefs, 12 rubriques, prompts juge, harnais) pour que le pilote soit prêt à lancer.
+## Points à vérifier au pilote
+
+- Le déclenchement est-il le même entre un repo copié dans `.claude/skills/` et le même repo emballé en proxy ? (seul écart attendu : le préfixe `plugin:skill`)
+- Les hooks d'un plugin tournent-ils dans `claude plugin eval` comme dans une session normale ?
+- Combien de runs tiennent dans une fenêtre d'usage de l'abonnement ? → durée calendaire du run complet.
+- Prix réel d'un appel au juge OpenRouter → budget juge.
+- Un run coupé par une limite d'usage est bien détecté et relancé, jamais compté.
+
+---
+
+## Décisions encore ouvertes 👤
+
+| # | Décision | Proposition |
+| --- | --- | --- |
+| D1 | Modèle exécuteur | Le modèle par défaut de l'abonnement, ID exact figé dans `config.yaml` |
+| D2 | Juge non-Claude | Choisi au pilote entre 2 candidats OpenRouter (prix, disponibilité) |
+| D3 | Sous-ensemble PM de `mohitagw15856/pm-claude-skills` | 🤖 propose une liste fichier par fichier, 👤 valide |
+| D4 | Briefs gardés privés | 2 sur 12 dans un repo privé (proposition : T04 et T08) |
+| D5 | Description du repo GitHub | « Does installing a PM skills repo make Claude better? Blind, task-based benchmark of the 10 most-starred repos » |
+
+---
+
+## Lots
+
+### Lot 1 : squelette 🤖
+`harness/` (paquet Python), `config.yaml`, `Makefile` (`test`, `pilot`, `bench`), `LICENSE`, README provisoire (11 titres du PRD §6.3), tests.
+
+### Lot 2 : protocole 🤖 + 👤
+1. `contestants.yaml` : URL, commit figé, étoiles au relevé, mode d'installation (plugin, marketplace, skills seuls), périmètre PM, composants présents (hooks, sous-agents, commandes, MCP), couverture des 12 tâches. 👤 relit.
+2. 12 tâches au format `claude plugin eval` : `tasks/<id>/prompt.md` (brief) et `tasks/<id>/rubric.md` (8 critères). Pilote d'abord : T01 et T12. Les mainteneurs peuvent relancer une tâche chez eux avec la commande officielle.
+3. Prompts du juge (`judge/pairwise_prompt.md`, `judge/rubric_prompt.md`).
+4. 👤 publication du protocole (tag `protocol-v1`) et message aux mainteneurs.
+
+### Lot 3 : harness d'exécution 🤖
+1. `harness/arms.py` : récupère chaque repo au commit figé, applique le périmètre PM, construit le plugin (le sien ou un proxy). La référence est un plugin vide.
+2. `harness/suites.py` : génère la suite `claude plugin eval` d'un bras à partir des tâches (un cas par tâche, critère de déclenchement inclus).
+3. `harness/run.py` : lance `claude plugin eval --ablation none` par bras, avec `--keep-temp`, modèle figé, plafond de coût ; reprend là où il s'est arrêté ; relance les runs tombés sur une limite d'usage.
+4. `harness/traces.py` : lit chaque journal détaillé → réponse finale, skills invoqués (outil `Skill` et lectures de `SKILL.md`), sous-agents appelés, tokens, tours, durée.
+5. Sorties : `runs/<edition>/…` (journaux bruts), `outputs/<edition>/<arm>/<task>/<n>.md`, `results/<edition>/runs.csv`.
+
+### Lot 4 : jugement et synthèse 🤖
+1. `harness/blind.py` : retire des réponses les mentions de skills, de plugins et de chemins de fichiers.
+2. `harness/judge.py` : comparaison A contre B en deux passes (ordre inversé), note sur grille 0 à 8, appels OpenRouter (modèle figé, fournisseurs qui ne gardent pas les prompts), cache, `judge_calls.csv`.
+3. `harness/stats.py` : taux de victoire, intervalles à 95 % par rééchantillonnage des cas (repris d'`eval_stats.py`), règle d'égalité.
+4. `harness/summarize.py` : `summary.md` (Tables 1 à 4), `eval_cost.csv`, alertes coût et latence au-delà de 3× la référence, injection de la Table 1 dans le README.
+5. `harness/plots.py` : les 4 figures.
+
+### Lot 5 : pilote 👤 + 🤖
+T01 et T12 × (référence, phuryn, deanpeters) × 3 runs. 👤 le lance sur sa machine avec son abonnement (ou 🤖 ici si les identifiants de la session suffisent). 🤖 analyse et chiffre le run complet.
+
+### Lot 6 : calibration du juge 👤 + 🤖
+Feuille de 30 paires à l'aveugle (repris de `human_rating.py`), 👤 étiquette, 🤖 mesure l'accord (≥ 80 %).
+
+### Lot 7 : run complet 👤
+`make bench EDITION=2026-12`, sur plusieurs jours.
+
+### Lot 8 : publication
+README final, une semaine de relecture par les mainteneurs, figures, post et article.
+
+### Lot 9 : rééditions
+À chaque nouveau modèle majeur ou chaque trimestre.
+
+---
+
+## Ce qui ne peut pas tourner sans Alex
+- Les runs complets sur son abonnement Claude (ou une session connectée à sa machine).
+- Les appels au juge : clé OpenRouter à fournir (variable d'environnement, jamais commitée).
+- L'étiquetage humain, les messages aux mainteneurs, la publication.

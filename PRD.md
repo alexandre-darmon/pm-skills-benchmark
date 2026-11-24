@@ -1,6 +1,6 @@
 # pm-skills-benchmark: Product Requirements Document
 
-**Version:** 1.0 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** methodology agreed, no code yet
+**Version:** 1.1 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** methodology agreed, harness in development
 
 ---
 
@@ -18,7 +18,7 @@ Headline format: **"X of 10 repos beat Claude alone."**
 | Tasks | 12 PM tasks, one realistic brief each |
 | Runs | 11 arms × 12 tasks × 3 runs = 396 agent runs |
 | Axes | Quality first · Cost and latency as guardrails (flag above 3× baseline) · no composite score |
-| Harness | Claude Code headless (`claude -p`), one isolated config per repo |
+| Harness | `claude plugin eval` (isolated `claude -p` sessions), driven by a small generic harness derived from the author's `ai-pm-skills` eval scripts |
 | Inference | All task runs on Claude, through the author's Claude subscription |
 | Grading | A judge model from another provider, paid per call |
 | Cost tracking | Per repo (run cost) and per task (total evaluation cost, judge included) |
@@ -95,8 +95,12 @@ Star counts below were read on 2026-11-24 and are frozen in `contestants.yaml` t
 
 Rules:
 
+- **The unit tested is the repo as distributed**, installed following its own README, limited to its PM scope. If several install paths exist, the Claude Code one is used. Hooks and sub-agents shipped with it are part of what is tested.
 - For generalist repos (1, 2, 6), only the PM subset is installed. The subset is listed file by file in `contestants.yaml` so anyone can contest it.
-- Each repo is installed following its own README instructions. If several install paths exist, the Claude Code one is used.
+- A repo with several plugins (e.g. #3) is installed with all the plugins in its PM scope, as its README suggests.
+- **Proxy plugin.** The harness runs on `claude plugin eval`, which needs a plugin. A repo that ships bare skills is wrapped in a generated plugin: only a `plugin.json` manifest is added, every file stays byte-identical to the pinned commit. The script and the generated manifests are published. The pilot checks that triggering is the same installed bare and through the proxy.
+- **What cannot be tested the same way.** Slash commands only run when a user types them, and no brief names one: they are not tested, and this is stated in the limits and in the coverage column. MCP servers are off by default (they may need network or keys); the decision is recorded per repo in `contestants.yaml`.
+- **Optional diagnostic arm, appendix only:** for repos that ship more than skills (hooks, sub-agents, MCP), a "skills only" arm shows whether the gain comes from the skills or from the rest.
 - The list is re-ranked at each rerun. A repo that leaves the top 10 stays in the archive of past editions.
 
 ---
@@ -145,9 +149,9 @@ Task set rules:
 
 ### 5.2 Arms and harness
 
-- **Agent:** Claude Code in headless mode: `claude -p "<brief>" --output-format stream-json --verbose`.
-- **Not `--bare`.** In bare mode the agent does not receive the list of available skills, so skills would never trigger.
-- **Isolation:** one dedicated Claude Code config directory per arm, containing only the tested repo (or nothing, for the baseline). No user-level skills, hooks, memory or CLAUDE.md. Each run starts in a fresh empty working directory.
+- **Agent:** Claude Code's built-in `claude plugin eval` (v2.1.269 or later). Each run is a fresh, isolated `claude -p` session with only the arm's plugin loaded: temp home, working directory and config; no user settings, hooks, CLAUDE.md, memory, other plugins or skills. Every task is also a valid `claude plugin eval` case (`prompt.md`), so a maintainer can rerun it with the official command.
+- **One arm per call.** The harness runs each repo with `--ablation none` (the plugin arm only) and keeps the run traces (`--keep-temp`). The baseline is run once per task and run, cached, and reused for every repo while the executor model, the Claude Code version and the tasks are unchanged.
+- **Answers in the conversation.** Write and Bash are not granted, so each brief asks for the answer in the reply. This keeps a skill that would write a file from leaving a trace in its answer.
 - **Model:** one Claude executor model for all arms, identified by its exact model ID. Same settings for all arms.
 - **Billing:** all task runs use the author's Claude subscription login, not an API key. Two consequences:
   - The USD figure Claude Code reports per run is a client-side estimate at API prices, not money actually billed. Results label it "API-equivalent cost". Tokens are the primary cost measure.
@@ -159,7 +163,7 @@ Task set rules:
 
 ### 5.3 Logging
 
-Each run writes its raw event stream to `runs/<edition>/<arm>/<task>/<n>.jsonl`. From it the parser extracts:
+Each run's trace (kept by `--keep-temp`) is copied to `runs/<edition>/<arm>/<task>/<n>.jsonl`, and `claude plugin eval`'s own result JSON is kept next to it. From the trace the parser extracts:
 
 | Field | Source in the stream |
 | --- | --- |
@@ -183,7 +187,7 @@ Two measures per output.
 **A. Pairwise win rate against the baseline (headline measure).**
 
 - Run *n* of a repo on a task is paired with run *n* of the baseline on the same task.
-- The judge sees the brief, the rubric and the two outputs labelled A and B, with no indication of which arm produced which.
+- The judge sees the brief, the rubric and the two outputs labelled A and B, with no indication of which arm produced which. Before judging, every mention of a skill, a plugin or a skill file path is removed from both outputs.
 - Each pair is judged twice with the order swapped. Agreement in both orders gives a win or a loss. Disagreement gives a tie.
 - Win rate = (wins + half of ties) / pairs.
 
@@ -325,19 +329,22 @@ pm-skills-benchmark/
 │   ├── pairwise_prompt.md
 │   ├── rubric_prompt.md
 │   └── calibration/           # 30 human-labelled pairs + agreement report
-├── scripts/
-│   ├── setup_arm.sh           # builds the isolated Claude Code config for one arm
-│   ├── run.py                 # runs arms × tasks × n, writes .jsonl, enforces caps, pauses and resumes on usage limits
-│   ├── parse_logs.py          # .jsonl → runs.csv (skills invoked, tokens, cost, latency)
-│   ├── judge.py               # pairwise + rubric grading → pairs.csv, judge_calls.csv
-│   ├── summarize.py           # CSVs → summary.md + README table, eval_cost.csv, intervals, ties
+├── harness/                   # generic: nothing PM- or repo-specific (MIT)
+│   ├── arms.py                # fetch a repo at its pinned commit, apply the PM subset, build its plugin or proxy
+│   ├── suites.py              # tasks → a claude plugin eval suite for one arm
+│   ├── run.py                 # runs arms × tasks × n through claude plugin eval, resumes, reruns usage-limit hits
+│   ├── traces.py              # trace → final answer, skills and sub-agents invoked, tokens, turns, duration
+│   ├── blind.py               # strips skill, plugin and file mentions before judging
+│   ├── judge.py               # pairwise (order swapped) + rubric grading via OpenRouter → pairs.csv, judge_calls.csv
+│   ├── stats.py               # win rates, bootstrap intervals over cases, tie rule
+│   ├── summarize.py           # CSVs → summary.md + README table, eval_cost.csv, guardrail flags
 │   └── plots.py               # CSVs → visuals
 ├── runs/<edition>/<arm>/<task>/<n>.jsonl      # raw logs, published
 ├── outputs/<edition>/<arm>/<task>/<n>.md      # final answer of each run
 └── results/<edition>/{runs.csv,pairs.csv,judge_calls.csv,eval_cost.csv,summary.md,figures/}
 ```
 
-`evalblink` is used where it fits (judge calls, comparison of runs). The agent runs themselves go through Claude Code headless, since skills only load there.
+The harness is derived from the evaluation scripts of the author's `ai-pm-skills` repo (which is not tested here), made generic. It lives in `harness/` and could become its own repo if other projects use it; until then it stays here.
 
 Entry point: `make bench EDITION=2026-12` runs setup, runs, parsing, judging, summary and plots. `make pilot` runs the reduced set.
 
@@ -372,6 +379,8 @@ If either is too high, reduce to 2 runs per task before reducing tasks or repos.
 | Judge bias or unreliability | Different model family; order swap; human calibration ≥ 80%; all verdicts public |
 | Results are noise | 3 runs; uncertainty intervals; tie rule; no ranking inside overlapping intervals |
 | A repo is installed wrongly | `system/init` check per run; install per repo's README; maintainer review window |
+| The proxy plugin changes behaviour | Manifest only, content byte-identical; pilot compares bare install vs proxy on triggering; manifests published |
+| A repo built on slash commands is disadvantaged | Stated in the limits and in the coverage column; the question is what the agent does on its own |
 | PM subset of generalist repos is contested | Subset listed file by file; corrections trigger a rerun of that arm |
 | Repos change after the run | Commit SHA pinned; editions dated; reruns scheduled |
 | Tasks favour one style of repo | Generic tasks; rubrics written before runs; 2 held-out briefs |
@@ -395,3 +404,5 @@ If either is too high, reduce to 2 runs per task before reducing tasks or repos.
 | Guardrail thresholds | 2× · 3× · 5× baseline | 3× for both cost and latency (agreed 2026-11-24) | Decided |
 | License | MIT | MIT | Step 0 |
 | Repo description | Current text mentions "per-skill evaluations and an overall rating" | Update to match this PRD: task-based, three axes, no overall rating | Step 0 |
+| Harness | Own `claude -p` runner · `claude plugin eval` · `evalblink` | `claude plugin eval` + harness derived from `ai-pm-skills` (agreed 2026-11-24) | Decided |
+| Unit tested | Bare skills · plugins · both | Repo as distributed; proxy plugin for bare-skills repos; optional skills-only arm in appendix (agreed 2026-11-24) | Decided |
