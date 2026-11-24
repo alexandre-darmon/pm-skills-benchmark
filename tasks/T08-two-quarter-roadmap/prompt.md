@@ -2,7 +2,7 @@ I'm the head of product at Classbridge, a platform US middle and high schools us
 
 I need a roadmap for January to June 2027 for the CEO and the board, who meet on 14 January. The company goals for 2027: net revenue retention of 105%, and at least $2M of new business.
 
-Engineering is three squads of six people. Each squad spends about a quarter of its time on bugs, support escalations and on-call; the sizes below, from engineering, are in squad-weeks of the remaining time. January to June is 26 weeks.
+Engineering is three squads of six people. Each squad spends about a quarter of its time on bugs, support escalations and on-call; the sizes below, from engineering, are in squad-weeks of full-time work, as if a squad did nothing else. January to June is 26 weeks.
 - Database migration: 30. The hosting contract for our old database ends on 30 June 2027 and can't be extended. No more than two squads can work on the migration at the same time.
 - Single sign-on with district identity systems: 4.
 - Accessibility fixes: 8, engineering's guess for whatever an external audit finds. The audit firm's first free slot starts on 1 February: 3 weeks of testing, then it sends its findings; once we've fixed them, it re-tests for 1 week before issuing its report.

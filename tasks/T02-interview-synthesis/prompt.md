@@ -1,4 +1,4 @@
-I'm the PM at Quoteline, an app Australian tradespeople use to write quotes, schedule jobs and send invoices from their phone. We target sole traders and crews of up to 5: plumbers, electricians, carpenters, painters, tilers. We have 2,100 paying accounts at AUD 39 a month. About 650 trials start each month: every new account gets a 14-day free trial, and 9% of trials convert to paid. That rate hasn't moved in a year.
+I'm the PM at Quoteline, an app Australian tradespeople use to write quotes, schedule jobs and send invoices from their phone. We target sole traders and crews of up to 5: plumbers, electricians, carpenters, painters, tilers. We have 2,100 paying accounts at AUD 39 a month. About 650 trials start each month: every new account gets a 14-day free trial, and over the last 12 months 9% of trials converted to paid.
 
 Two proposals are on the table for next quarter, and engineering can take on one of them:
 - Our founder is sure the problem is price. He wants a "Lite" plan at AUD 19 with quotes and invoices only: no job scheduling, no automatic payment reminders. That is about 5 engineer-weeks of billing work.

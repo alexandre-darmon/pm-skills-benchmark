@@ -1,4 +1,4 @@
-I'm the PM at Larkspur, a B2B SaaS for independent veterinary clinics in France and Belgium: 180 paying clinics, about 6 staff each, €240 per clinic per month. Clinics use Larkspur for appointment booking, medical records and invoicing. Pet owners never log in to Larkspur: they book by phone or at the front desk, and staff enter the appointment.
+I'm the PM at Larkspur, a B2B SaaS for independent veterinary clinics in France and Belgium: 180 paying clinics, about 6 staff each, €240 per clinic per month. Clinics use Larkspur for appointment booking, medical records and invoicing. Pet owners never log in to Larkspur: they book by phone or at the front desk, and staff enter the appointment under one of their clinic's appointment types. For discretion, staff usually book a euthanasia as a plain "consultation".
 
 The problem is no-shows. Our clinics booked 972,000 appointments over the last 12 months, and 11% ended as no-shows; the usual figure for vet clinics is around 6%. Each no-show costs a clinic about €55 in lost revenue. Clinics remind owners by phone today, and front-desk staff tell us this takes 45 to 60 minutes a day. About 15% of no-shows are owners who forgot. We don't know the reasons for the rest; one clinic manager told us many owners "just don't bother to cancel".
 
@@ -13,7 +13,7 @@ What we know:
 - Of the appointments booked over those 12 months, 78% were for an owner with a mobile number on file, 41% for an owner with an email address, and 37% for an owner with both.
 - A text message costs us €0.06 through our current provider, which today only sends login codes to clinic staff. Email costs us next to nothing.
 - Our finance director's rule: a feature included in the subscription may add at most 5% of the subscription price in running costs per clinic. Leadership has ruled out a price increase or a paid option in 2027.
-- Clinics are sensitive about tone: no automated reminder may reach the owner of a pet in end-of-life care, or come before a euthanasia. For discretion, staff usually book a euthanasia under a neutral type such as "consultation".
+- Clinics are sensitive about tone: no automated reminder may reach the owner of a pet in end-of-life care, or come before a euthanasia.
 - Each clinic names its own appointment types in free text, so the same kind of visit is called different things from one clinic to the next.
 - Legal: we are under GDPR. Owners have not consented to marketing messages, and our current terms are unclear about transactional messages. Our outside counsel will give us an opinion on reminders by 5 February.
 - Team: 1 PM, 4 engineers, 1 designer. One engineer is on a mandatory invoicing change until April, so 3 engineers can work on this for 6 weeks, from 11 January to 19 February.

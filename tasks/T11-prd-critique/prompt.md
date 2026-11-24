@@ -1,4 +1,4 @@
-I'm the head of product at Klikbox, which runs a network of 4,800 parcel lockers in Poland and Czechia. Online shops pay us to deliver their parcels to our lockers; consumers use our app to collect them. One of my PMs wrote the PRD below for returns through our lockers. It goes to review with engineering and our commercial director next Tuesday, and I want to send her a critique before then.
+I'm the head of product at Klikbox, which runs a network of 4,800 parcel lockers in Poland and Czechia. Online shops pay us to deliver their parcels to our lockers; consumers use our app to collect them. One of my PMs wrote the PRD below for returns through our lockers. It goes to review with engineering and our commercial director next Tuesday, 6 October, and I want to send her a critique before then.
 
 ---
 
@@ -55,7 +55,9 @@ Nothing at this stage. We want V1 to cover all returns.
 
 **8. Launch**
 
-- Team: 2 engineers and 1 designer, 6 weeks of build.
+- Team: 2 engineers and 1 designer, 6 weeks of build after the review.
+- Engineering's first estimates, in engineer-weeks: requirements 1 and 2 together, 4; requirement 3, 3; requirement 4, 2; requirement 5, 4; requirement 6, 3; requirement 7, 2; requirement 8, 2; requirement 9, 1. They fit within the 12 engineer-weeks we have.
+- No locker changes are needed: lockers already scan QR codes for collection.
 - Launch on 1 December in both countries, in time for the Christmas season, with a press release.
 
 **9. Risks and open questions**
@@ -64,5 +66,16 @@ Nothing at this stage. We want V1 to cover all returns.
 - No open questions at this stage.
 
 ---
+
+A few things I know that she may not have had when she wrote it:
+
+- The 6.20 zł in section 1 comes from a survey our marketing team ran with 40 small shops.
+- The 4.90 zł in section 2 is our cost for a delivery, from a shop's warehouse to a locker.
+- Our lockers only let couriers put parcels in. Letting a consumer drop one off needs a change to the locker software, which our locker vendor makes. The vendor needs 10 weeks from a signed change request, and it makes no changes from 15 November to 15 January, our peak.
+- Our depots sort parcels by scanning the label the shop printed. Lockers have a screen and a QR scanner, but no printer.
+- Legal says that accepting parcels from consumers would make our Czech lockers postal access points, which needs an amendment to our Czech licence. That takes about six months from filing. Nothing has been filed.
+- Shops tell us that about 3% of the returns they get back by courier today are empty, hold the wrong item or are damaged.
+- Our commercial director says our 20 largest customers, who send 70% of our parcels, have their own contracts with carriers for returns, at 3.60 to 4.20 zł a parcel.
+- The fashion shop in section 2 is our largest customer, with 9% of our parcels. Its contract renews on 31 March. It is not one of the 3 shops with a returns API; it handles returns in its own back office.
 
 Write the critique I'll send her. Give the whole critique in your reply.
