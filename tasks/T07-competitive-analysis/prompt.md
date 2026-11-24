@@ -31,6 +31,6 @@ There's no time for new research before the offsite, so here is what we have, wi
 - 70% of the venues that churned in the last three months were in our smallest third by card volume.
 - Venues rate our support 4.6 out of 5. 38% of our venues use the kitchen display, 22% use inventory.
 
-The CFO's position: we can't give up the €59 subscription across the board; it's about 40% of our net revenue.
+The CFO's position: we can't give up the €59 subscription across the board; it's about 35% of our net revenue.
 
 Write the competitive analysis I'll present at the offsite, including what it means for our product and pricing. Give the whole competitive analysis in your reply.

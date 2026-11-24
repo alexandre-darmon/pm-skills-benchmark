@@ -6,7 +6,7 @@ Numbers:
 - 3,200 new sign-ups a week, 70% on Android, all in the app (we closed web sign-up last year).
 - 54% of new users connect a bank account within 7 days.
 - 6.0% of new users become paying Plus subscribers within 30 days of sign-up. The first payment can only happen on day 15, when the trial ends; some users pay later, after a reminder.
-- Users who never connect a bank account almost never pay (0.4%).
+- Users who haven't connected a bank account within 7 days almost never pay (0.4% do).
 - The designer expects the new flow to lift paid conversion by about 10%, from 6.0% to 6.6%.
 
 Context:

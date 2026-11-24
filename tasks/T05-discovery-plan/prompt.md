@@ -9,7 +9,7 @@ What we have so far:
 - The government consulted last year on requiring landlords to keep records of alarm checks. Final rules are expected "in 2027": no date, no details.
 
 Constraints:
-- 60% of the alarms we've sold are our S-Lite model, which has Bluetooth only. Remote monitoring would need a £35 hub in each property. The other 40% (Model S) have Wi-Fi.
+- 60% of the alarms we've sold are our S-Lite model, which has Bluetooth only. Remote monitoring of those would need a hub in each property; we don't make one, and engineering estimates it would cost £35 a unit. The other 40% (Model S) have Wi-Fi.
 - A new device takes about 14 months from design to shelf.
 - We can email registered users about their devices. Legal says a clearly labelled research invitation is fine; a sales offer is not.
 - I have 8 weeks starting 5 January and £12,000 for discovery, with a designer half-time and an engineer two days a week.
