@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -42,15 +43,17 @@ def fetch(c: Contestant, cache: Path) -> Path:
     env_skip_lfs = {"GIT_LFS_SKIP_SMUDGE": "1"}
     subprocess.run(
         ["git", "fetch", "-q", "--depth", "1", "origin", c.commit],
-        cwd=dest, check=True, capture_output=True, text=True, env={**_env(), **env_skip_lfs},
+        cwd=dest,
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**_env(), **env_skip_lfs},
     )
     git("checkout", "-q", "FETCH_HEAD", cwd=dest)
     return dest
 
 
 def _env():
-    import os
-
     return dict(os.environ)
 
 

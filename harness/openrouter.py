@@ -96,7 +96,7 @@ def chat(system: str, prompt: str, model: str, max_tokens: int = 4000, send=post
         if reply.get("error"):
             raise RuntimeError(str(reply["error"])[:200])
         text = reply["choices"][0]["message"].get("content") or ""
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         raise BilledError(str(e)[:200], billed) from None
     return {
         "text": text,

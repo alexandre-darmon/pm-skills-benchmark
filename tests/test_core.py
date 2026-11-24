@@ -30,8 +30,13 @@ def _contestants(tmp_path, entries):
 
 
 def _entry(**kw):
-    e = {"id": "acme-pm", "repo": "acme/pm", "url": "https://github.com/acme/pm", "commit": SHA,
-         "install": {"mode": "plugin", "plugins": ["plug"]}}
+    e = {
+        "id": "acme-pm",
+        "repo": "acme/pm",
+        "url": "https://github.com/acme/pm",
+        "commit": SHA,
+        "install": {"mode": "plugin", "plugins": ["plug"]},
+    }
     e.update(kw)
     return e
 
@@ -95,12 +100,16 @@ def test_task_errors(tmp_path):
 
 
 def test_trace_parse(write_trace):
-    p = write_trace(skills=["pm-execution:create-prd"], reads=["/x/skills/roadmap/SKILL.md", "/x/notes.md"],
-                    agents=["general-purpose", "pm-researcher"], init_skills=["dataviz", "pm-execution:create-prd"],
-                    init_agents=["general-purpose", "pm-researcher"])
+    p = write_trace(
+        skills=["pm-execution:create-prd"],
+        reads=["/x/skills/roadmap/SKILL.md", "/x/notes.md"],
+        agents=["general-purpose", "pm-researcher"],
+        init_skills=["dataviz", "pm-execution:create-prd"],
+        init_agents=["general-purpose", "pm-researcher"],
+    )
     t = traces.parse(p)
     assert t["answer"] == "Here is the PRD."
-    assert t["skills"] == ["create-prd"]
+    assert t["skills"] == ["pm-execution:create-prd"]
     assert t["skill_reads"] == ["/x/skills/roadmap/SKILL.md"]
     assert t["agents"] == ["general-purpose", "pm-researcher"]
     assert (t["input_tokens"], t["output_tokens"], t["num_turns"]) == (10, 500, 2)
@@ -116,12 +125,21 @@ def test_builtin_only_is_not_invoked(write_trace):
     assert not traces.invoked(t, {"dataviz"}, {"Explore"})
 
 
+def test_plugin_skill_named_like_a_builtin_counts(write_trace):
+    # phuryn ships pm-ai-shipping:code-review; Claude Code has a built-in code-review.
+    t = traces.parse(write_trace(skills=["pm-ai-shipping:code-review"]))
+    assert traces.own(t, {"code-review"}, set())["skills"] == ["pm-ai-shipping:code-review"]
+    assert not traces.invoked(traces.parse(write_trace(skills=["code-review"])), {"code-review"}, set())
+
+
 def test_trace_errors(write_trace, tmp_path):
     assert traces.parse(tmp_path / "none.jsonl")["error"] == "trace missing"
-    t = traces.parse(write_trace(is_error=True, subtype="error_during_execution", answer="Claude AI usage limit reached"))
+    t = traces.parse(
+        write_trace(is_error=True, subtype="error_during_execution", answer="Claude AI usage limit reached")
+    )
     assert t["error"] == "error_during_execution" and t["limit_hit"]
     bad = tmp_path / "bad.jsonl"
-    bad.write_text("not json\n{\"type\": \"system\"}\n")
+    bad.write_text('not json\n{"type": "system"}\n')
     assert traces.parse(bad)["error"] == "no result event"
 
 
@@ -156,8 +174,14 @@ def test_blind_keeps_ordinary_slashes():
 
 @pytest.mark.parametrize(
     ("first", "second", "verdict"),
-    [("A", "B", "win"), ("B", "A", "loss"), ("tie", "tie", "tie"), ("A", "A", "tie"),
-     ("A", "tie", "tie"), (None, "B", None)],
+    [
+        ("A", "B", "win"),
+        ("B", "A", "loss"),
+        ("tie", "tie", "tie"),
+        ("A", "A", "tie"),
+        ("A", "tie", "tie"),
+        (None, "B", None),
+    ],
 )
 def test_pair_verdict(first, second, verdict):
     assert stats.pair_verdict(first, second) == verdict
@@ -180,7 +204,7 @@ def test_win_rate_and_interval():
 def test_bootstrap_matches_ai_pm_skills_behaviour():
     lo, hi = stats.bootstrap_ci([[0.0, 1.0, 1.0, 0.5]], draws=4000)
     assert lo < 0.625 < hi  # unclamped: the stretch may pass 1
-    assert stats.win_rate({'T1': ['loss'], 'T2': ['win'], 'T3': ['win'], 'T4': ['tie']})['ci_high'] <= 1
+    assert stats.win_rate({"T1": ["loss"], "T2": ["win"], "T3": ["win"], "T4": ["tie"]})["ci_high"] <= 1
     assert stats.bootstrap_ci([[0.7]]) == (0.7, 0.7)  # one case: nothing to resample
     assert stats.overlaps((0.4, 0.6), (0.55, 0.8)) and not stats.overlaps((0.1, 0.2), (0.3, 0.4))
     assert stats.p90([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) == 9
@@ -190,7 +214,7 @@ def test_bootstrap_matches_ai_pm_skills_behaviour():
 
 
 def _contestant(repo, commit, **kw):
-    base = dict(id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="plugin", plugins=["plug"])
+    base = {"id": "acme", "repo": "acme/pm", "url": str(repo), "commit": commit, "mode": "plugin", "plugins": ["plug"]}
     base.update(kw)
     return Contestant(**base)
 
@@ -230,9 +254,9 @@ def test_build_proxy_for_bare_skills(git_repo, tmp_path):
 
 def test_build_errors(git_repo, tmp_path):
     repo, commit = git_repo
-    with pytest.raises(FileNotFoundError, match="plugin.json"):
+    with pytest.raises(FileNotFoundError, match=r"plugin\.json"):
         arms.build_arm(_contestant(repo, commit, plugins=["skills"]), repo, tmp_path / "a")
-    with pytest.raises(FileNotFoundError, match="SKILL.md"):
+    with pytest.raises(FileNotFoundError, match=r"SKILL\.md"):
         arms.build_arm(_contestant(repo, commit, mode="skills", plugins=[], skills=["plug"]), repo, tmp_path / "b")
 
 
@@ -246,8 +270,13 @@ def test_write_case(tmp_path):
     [task] = load_tasks(ids=["T01"])
     case = suites.write_case(tmp_path, task, ["/h/plugins/p"], {"max_turns": 9, "allowed_tools": ["Read", "Skill"]}, 2)
     meta, body = split_frontmatter((case / "prompt.md").read_text())
-    assert meta == {"runs": 2, "max_turns": 9, "timeout_seconds": 600, "allowed_tools": ["Read", "Skill"],
-                    "plugins": ["/h/plugins/p"]}
+    assert meta == {
+        "runs": 2,
+        "max_turns": 9,
+        "timeout_seconds": 600,
+        "allowed_tools": ["Read", "Skill"],
+        "plugins": ["/h/plugins/p"],
+    }
     assert body == task.prompt
     assert "type: tool_used" in (case / "graders" / "invoked.md").read_text()
     assert suites.task_hash(task) == suites.task_hash(task)

@@ -29,7 +29,7 @@ def bootstrap_ci(groups, draws=10_000, level=0.95, seed=0):
     stats = []
     for _ in range(draws):
         total = 0.0
-        for g, (n, m, stretch) in zip(groups, fixed):
+        for g, (n, m, stretch) in zip(groups, fixed, strict=True):
             resampled = sum(g[int(rng.random() * n)] for _ in range(n)) / n
             total += m + stretch * (resampled - m)
         stats.append(total / len(groups))

@@ -11,24 +11,54 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
-def trace_lines(answer="Here is the PRD.", skills=(), reads=(), agents=(), init_skills=(), init_agents=(),
-                is_error=False, subtype="success", usage=None, cost=0.05, duration_ms=12000, turns=2):
+def trace_lines(
+    *,
+    answer="Here is the PRD.",
+    skills=(),
+    reads=(),
+    agents=(),
+    init_skills=(),
+    init_agents=(),
+    is_error=False,
+    subtype="success",
+    usage=None,
+    cost=0.05,
+    duration_ms=12000,
+    turns=2,
+):
     """A minimal stream-json trace as claude -p writes it."""
-    events = [{
-        "type": "system", "subtype": "init", "skills": list(init_skills), "agents": list(init_agents),
-        "plugins": [{"name": "bench-host", "path": "/x"}],
-    }]
+    events = [
+        {
+            "type": "system",
+            "subtype": "init",
+            "skills": list(init_skills),
+            "agents": list(init_agents),
+            "plugins": [{"name": "bench-host", "path": "/x"}],
+        }
+    ]
     content = [{"type": "tool_use", "name": "Skill", "input": {"skill": s}} for s in skills]
     content += [{"type": "tool_use", "name": "Read", "input": {"file_path": p}} for p in reads]
     content += [{"type": "tool_use", "name": "Task", "input": {"subagent_type": a}} for a in agents]
     if content:
         events.append({"type": "assistant", "message": {"content": content}})
-    events.append({
-        "type": "result", "subtype": subtype, "is_error": is_error, "result": answer,
-        "usage": usage or {"input_tokens": 10, "output_tokens": 500, "cache_read_input_tokens": 1000,
-                           "cache_creation_input_tokens": 200},
-        "total_cost_usd": cost, "duration_ms": duration_ms, "num_turns": turns,
-    })
+    events.append(
+        {
+            "type": "result",
+            "subtype": subtype,
+            "is_error": is_error,
+            "result": answer,
+            "usage": usage
+            or {
+                "input_tokens": 10,
+                "output_tokens": 500,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200,
+            },
+            "total_cost_usd": cost,
+            "duration_ms": duration_ms,
+            "num_turns": turns,
+        }
+    )
     return "\n".join(json.dumps(e) for e in events) + "\n"
 
 
@@ -54,7 +84,9 @@ def git_repo(tmp_path):
     (repo / "plug" / ".claude-plugin").mkdir(parents=True)
     (repo / "plug" / ".claude-plugin" / "plugin.json").write_text('{"name": "plug"}\n')
     (repo / "plug" / "skills" / "write-prd").mkdir(parents=True)
-    (repo / "plug" / "skills" / "write-prd" / "SKILL.md").write_text("---\nname: write-prd\ndescription: d\n---\nbody\n")
+    (repo / "plug" / "skills" / "write-prd" / "SKILL.md").write_text(
+        "---\nname: write-prd\ndescription: d\n---\nbody\n"
+    )
     (repo / "plug" / "evals" / "c1").mkdir(parents=True)
     (repo / "plug" / "evals" / "c1" / "prompt.md").write_text("x\n")
     for name in ("roadmap", "okrs"):

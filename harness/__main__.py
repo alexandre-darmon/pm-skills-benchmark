@@ -7,7 +7,6 @@ import json
 import re
 import subprocess
 import sys
-from pathlib import Path
 
 from . import arms, calibrate, judge, run, summarize
 from .data import BASELINE, ROOT, DataError, load_config, load_contestants, load_tasks
@@ -48,11 +47,19 @@ def cmd_check(args) -> int:
     config = load_config()
     contestants = load_contestants()
     tasks = load_tasks()
-    ok, have = _version_ok(config["executor"].get("min_claude_code", "0.0.0"))
-    print(f"config: edition {config['edition']}, executor {config['executor'].get('model')}, judge {config['judge']['model']}")
+    executor, judge_model = config["executor"].get("model"), config["judge"]["model"]
+    print(f"config: edition {config['edition']}, executor {executor}, judge {judge_model}")
     print(f"contestants: {len(contestants)} ({', '.join(c.id for c in contestants)})")
     print(f"tasks: {len(tasks)} ({', '.join(t.id for t in tasks)})")
-    print(f"claude: {have} {'ok' if ok else '(needs ' + config['executor'].get('min_claude_code', '?') + ')'}")
+    for c in contestants:
+        missing = [t.id for t in tasks if t.id not in c.coverage]
+        if c.coverage and missing:
+            raise DataError(f"contestants.yaml: {c.id} coverage lacks {', '.join(missing)}")
+    if args.offline:  # CI: data only, no claude binary
+        return 0
+    minimum = config["executor"].get("min_claude_code", "0.0.0")
+    ok, have = _version_ok(minimum)
+    print(f"claude: {have} {'ok' if ok else f'(needs {minimum})'}")
     return 0 if ok else 1
 
 
@@ -81,17 +88,22 @@ def cmd_run(args) -> int:
     edition = args.edition or config["edition"]
     ok, have = _version_ok(config["executor"].get("min_claude_code", "0.0.0"))
     if not ok:
-        print(f"Claude Code {have} is too old or missing; need {config['executor']['min_claude_code']}+", file=sys.stderr)
+        print(
+            f"Claude Code {have} is too old or missing; need {config['executor']['min_claude_code']}+", file=sys.stderr
+        )
         return 1
     chosen, tasks = _select(args, config)
-    runs = args.runs or ((config.get("pilot") or {}).get("runs_per_task") if args.pilot else None) \
+    runs = (
+        args.runs
+        or ((config.get("pilot") or {}).get("runs_per_task") if args.pilot else None)
         or config["executor"]["runs_per_task"]
+    )
     # The baseline first: every repo is compared with it.
     chosen.sort(key=lambda c: c is not None)
     for c in chosen:
         name = c.id if c else BASELINE
         print(f"== {name}", file=sys.stderr)
-        report = run.run_arm(c, tasks, edition, config["executor"], runs, CACHE, BUILD)
+        report = run.run_arm(c, tasks, edition, config["executor"], runs, cache=CACHE, build=BUILD)
         print(json.dumps({name: report}))
         if report.get("stopped"):
             return 3
@@ -101,7 +113,7 @@ def cmd_run(args) -> int:
 def cmd_judge(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
-    result = judge.judge_edition(edition, load_tasks(), config, dry_run=args.dry_run)
+    result = judge.judge_edition(edition, load_tasks(), config, model=args.model, dry_run=args.dry_run)
     print(json.dumps(result))
     return 0
 
@@ -109,7 +121,7 @@ def cmd_judge(args) -> int:
 def cmd_summarize(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
-    result = summarize.summarize(edition, load_contestants(), config, readme=args.readme)
+    result = summarize.summarize(edition, load_contestants(), config, judge_model=args.model, readme=args.readme)
     print(f"results/{edition}/summary.md: {result['beats']} of {result['repos']} repos beat Claude alone")
     return 0
 
@@ -118,9 +130,10 @@ def cmd_calibrate(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
     if args.action == "sample":
-        print(json.dumps(calibrate.sample(edition, load_tasks(), n=args.n, seed=args.seed)))
+        model = args.model or config["judge"]["model"]
+        print(json.dumps(calibrate.sample(edition, load_tasks(), model, n=args.n, seed=args.seed)))
         return 0
-    result = calibrate.score(edition)
+    result = calibrate.score(edition, args.model or config["judge"]["model"])
     print(json.dumps(result))
     return 0 if result["passes"] else 1
 
@@ -137,7 +150,9 @@ def main(argv=None) -> int:
         if runs:
             sp.add_argument("--runs", type=int, help="runs per task (default: config)")
 
-    sub.add_parser("check", help="validate config, contestants, tasks and the claude version").set_defaults(func=cmd_check)
+    ch = sub.add_parser("check", help="validate config, contestants, tasks and the claude version")
+    ch.add_argument("--offline", action="store_true", help="data only: skip the claude version check (CI)")
+    ch.set_defaults(func=cmd_check)
     f = sub.add_parser("fetch", help="clone contestants at their pinned commit")
     f.add_argument("--arms", nargs="+", metavar="ID")
     f.set_defaults(func=cmd_fetch)
@@ -150,10 +165,15 @@ def main(argv=None) -> int:
     j = sub.add_parser("judge", help="blind pairwise + rubric judging via OpenRouter (cached)")
     j.add_argument("--edition")
     j.add_argument("--dry-run", action="store_true", help="count calls, no call")
+    j.add_argument(
+        "--model",
+        help="judge model (default: config judge.model); claude-* on the Claude account, vendor/model on OpenRouter",
+    )
     j.set_defaults(func=cmd_judge)
     s = sub.add_parser("summarize", help="runs.csv, eval_cost.csv, summary.md")
     s.add_argument("--edition")
     s.add_argument("--readme", action="store_true", help="also refresh Table 1 in README.md")
+    s.add_argument("--model", help="whose verdicts to summarize (default: config judge.model)")
     s.set_defaults(func=cmd_summarize)
 
     k = sub.add_parser("calibrate", help="blind sheet of judged pairs for a person, then judge-human agreement")
@@ -161,6 +181,7 @@ def main(argv=None) -> int:
     k.add_argument("--edition")
     k.add_argument("--n", type=int, default=30)
     k.add_argument("--seed", type=int, default=0)
+    k.add_argument("--model", help="judge whose verdicts are calibrated (default: config judge.model)")
     k.set_defaults(func=cmd_calibrate)
 
     args = p.parse_args(argv)

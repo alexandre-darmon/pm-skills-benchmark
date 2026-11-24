@@ -12,8 +12,14 @@ executor:
   max_cost_usd_per_call: 25       # --max-cost-usd for one arm × one task (API-equivalent estimate)
 
 judge:
-  model: openai/gpt-6.1-sol       # D2: a pinned non-Claude model on OpenRouter, chosen at the pilot
-  max_tokens: 4000
+  # For now the judge runs on the author's Claude account (claude -p, no API key). Executor and
+  # judge are then the same family: a self-preference risk, reported as such. Before publication
+  # the same answers are graded again by judges from other vendors, each in its own folder:
+  #   python -m harness judge --model openai/gpt-6.1-sol      (OpenRouter, billed)
+  #   typesafe/jev-1.14 (decision model): needs its own adapter, planned.
+  model: claude-opus-5-5
+  concurrency: 4
+  max_tokens: 4000            # OpenRouter judges only
 
 guardrails:
   cost_multiplier: 3              # flag when median tokens per run > 3× the baseline

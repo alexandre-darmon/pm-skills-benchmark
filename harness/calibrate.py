@@ -17,16 +17,17 @@ from pathlib import Path
 
 from . import blind
 from .data import ROOT, Task
-from .judge import blind_names, kept, numbered
-from .summarize import read_csv
+from .judge import blind_names, judge_folder, kept, numbered
+from .tables import read_csv
 
 THRESHOLD = 0.80
 LABELS = ("win", "tie", "loss")
 
 
-def sample(edition: str, tasks: list[Task], n: int = 30, seed: int = 0, root: Path = ROOT) -> dict:
-    out = root / "results" / edition / "calibration"
-    pairs = [p for p in read_csv(root / "results" / edition / "pairs.csv") if p.get("verdict")]
+def sample(edition: str, tasks: list[Task], model: str, *, n: int = 30, seed: int = 0, root: Path = ROOT) -> dict:
+    """Draw ``n`` pairs that judge ``model`` decided; the sheet is stored with that judge's results."""
+    out = judge_folder(edition, model, root) / "calibration"
+    pairs = [p for p in read_csv(judge_folder(edition, model, root) / "pairs.csv") if p.get("verdict")]
     if len(pairs) < n:
         raise SystemExit(f"only {len(pairs)} judged pairs in results/{edition}: run the judge first, or lower --n")
     rng = random.Random(seed)
@@ -50,9 +51,13 @@ def sample(edition: str, tasks: list[Task], n: int = 30, seed: int = 0, root: Pa
                 return blind.blind(text, names)
         raise KeyError((arm, task, run))
 
-    sheet = ["# Calibration sheet", "",
-             "For each item, read the request and the criteria, then both answers. Write 1, 2 or tie after "
-             "**Better:**, judged as the judge was asked: substance against the criteria, not length or format.", ""]
+    sheet = [
+        "# Calibration sheet",
+        "",
+        "For each item, read the request and the criteria, then both answers. Write 1, 2 or tie after "
+        "**Better:**, judged as the judge was asked: substance against the criteria, not length or format.",
+        "",
+    ]
     key = {"edition": edition, "seed": seed, "items": []}
     for i, p in enumerate(chosen, start=1):
         repo_first = rng.random() < 0.5
@@ -60,11 +65,41 @@ def sample(edition: str, tasks: list[Task], n: int = 30, seed: int = 0, root: Pa
         theirs = answer("baseline", p["task"], p["baseline_run"])
         one, two = (mine, theirs) if repo_first else (theirs, mine)
         t = by_task[p["task"]]
-        sheet += [f"## Item {i}", "", "### Request", "", t.prompt.strip(), "", "### Criteria", "", numbered(t.rubric), "",
-                  "### Answer 1", "", one.strip(), "", "### Answer 2", "", two.strip(), "", "**Better:** ", "", "---", ""]
-        key["items"].append({"item": i, "arm": p["arm"], "task": p["task"], "run": p["run"],
-                             "baseline_run": p["baseline_run"], "repo_is": 1 if repo_first else 2,
-                             "judge": p["verdict"]})
+        sheet += [
+            f"## Item {i}",
+            "",
+            "### Request",
+            "",
+            t.prompt.strip(),
+            "",
+            "### Criteria",
+            "",
+            numbered(t.rubric),
+            "",
+            "### Answer 1",
+            "",
+            one.strip(),
+            "",
+            "### Answer 2",
+            "",
+            two.strip(),
+            "",
+            "**Better:** ",
+            "",
+            "---",
+            "",
+        ]
+        key["items"].append(
+            {
+                "item": i,
+                "arm": p["arm"],
+                "task": p["task"],
+                "run": p["run"],
+                "baseline_run": p["baseline_run"],
+                "repo_is": 1 if repo_first else 2,
+                "judge": p["verdict"],
+            }
+        )
     out.mkdir(parents=True, exist_ok=True)
     (out / "sheet.md").write_text("\n".join(sheet), encoding="utf-8")
     (out / "key.json").write_text(json.dumps(key, indent=2) + "\n")
@@ -85,13 +120,13 @@ def kappa(a: list[str], b: list[str], labels=LABELS) -> float | None:
     n = len(a)
     if not n:
         return None
-    po = sum(x == y for x, y in zip(a, b)) / n
+    po = sum(x == y for x, y in zip(a, b, strict=True)) / n
     pe = sum((a.count(c) / n) * (b.count(c) / n) for c in labels)
     return None if pe == 1 else (po - pe) / (1 - pe)
 
 
-def score(edition: str, root: Path = ROOT) -> dict:
-    out = root / "results" / edition / "calibration"
+def score(edition: str, model: str, *, root: Path = ROOT) -> dict:
+    out = judge_folder(edition, model, root) / "calibration"
     key = json.loads((out / "key.json").read_text())
     picks = read_sheet((out / "sheet.md").read_text(encoding="utf-8"))
     human, judge = [], []
@@ -99,14 +134,11 @@ def score(edition: str, root: Path = ROOT) -> dict:
         pick = picks.get(it["item"])
         if pick is None:
             continue
-        if pick == "tie":
-            label = "tie"
-        else:
-            label = "win" if int(pick) == it["repo_is"] else "loss"
+        label = "tie" if pick == "tie" else "win" if int(pick) == it["repo_is"] else "loss"
         human.append(label)
         judge.append(it["judge"])
     n = len(human)
-    agreement = sum(h == j for h, j in zip(human, judge)) / n if n else None
+    agreement = sum(h == j for h, j in zip(human, judge, strict=True)) / n if n else None
     result = {
         "labelled": n,
         "agreement": agreement,

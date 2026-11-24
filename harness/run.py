@@ -40,12 +40,27 @@ def done_runs(edition: str, arm: str, task: Task, root: Path = ROOT) -> list[Pat
 
 def command(host: Path, case: str, runs: int, raw: Path, executor: dict) -> list[str]:
     cmd = [
-        "claude", "plugin", "eval", str(host),
-        "--ablation", "none", "--case", case, "--runs", str(runs),
-        "--keep-temp", "--trust-plugin", "--no-publish", "--threshold", "0",
-        "--json", str(raw),
-        "-j", str(executor.get("concurrency", 1)),
-        "--max-cost-usd", str(executor.get("max_cost_usd_per_call", 25)),
+        "claude",
+        "plugin",
+        "eval",
+        str(host),
+        "--ablation",
+        "none",
+        "--case",
+        case,
+        "--runs",
+        str(runs),
+        "--keep-temp",
+        "--trust-plugin",
+        "--no-publish",
+        "--threshold",
+        "0",
+        "--json",
+        str(raw),
+        "-j",
+        str(executor.get("concurrency", 1)),
+        "--max-cost-usd",
+        str(executor.get("max_cost_usd_per_call", 25)),
     ]
     if executor.get("model"):
         cmd += ["--model", executor["model"]]
@@ -58,11 +73,11 @@ def _remove_temp(trace_path: str | None) -> None:
         return
     tmp = Path(trace_path).parent.parent
     if tmp.name.startswith("claude-eval-") and tmp.parent == Path("/tmp"):
-        subprocess.run(["chmod", "-R", "u+rwX", str(tmp)], capture_output=True)
+        subprocess.run(["chmod", "-R", "u+rwX", str(tmp)], capture_output=True, check=False)
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def keep_runs(raw: dict, edition: str, arm: str, task: Task, model: str | None, root: Path = ROOT) -> dict:
+def keep_runs(raw: dict, edition: str, arm: str, task: Task, *, model: str | None, root: Path = ROOT) -> dict:
     """Copy each run of a `claude plugin eval` result; returns counts of kept, failed and limit-hit runs."""
     d = run_dir(edition, arm, task, root)
     out_d = root / "outputs" / edition / arm / task.id
@@ -77,7 +92,9 @@ def keep_runs(raw: dict, edition: str, arm: str, task: Task, model: str | None, 
                 error = r.get("error") or parsed["error"]
                 if error:
                     text = str(error).lower()
-                    counts["limit" if parsed["limit_hit"] or any(m in text for m in traces.LIMIT_MARKERS) else "failed"] += 1
+                    counts[
+                        "limit" if parsed["limit_hit"] or any(m in text for m in traces.LIMIT_MARKERS) else "failed"
+                    ] += 1
                     print(f"  ✗ {arm}/{task.id}: {str(error)[:200]}", file=sys.stderr)
                     _remove_temp(r.get("tracePath"))
                     continue
@@ -109,6 +126,7 @@ def run_arm(
     edition: str,
     executor: dict,
     runs: int,
+    *,
     cache: Path,
     build: Path,
     root: Path = ROOT,
@@ -135,7 +153,7 @@ def run_arm(
         if not raw_path.is_file():
             report[task.id] = {"kept": 0, "failed": missing, "error": "no result file"}
             continue
-        counts = keep_runs(json.loads(raw_path.read_text()), edition, arm, task, executor.get("model"), root)
+        counts = keep_runs(json.loads(raw_path.read_text()), edition, arm, task, model=executor.get("model"), root=root)
         report[task.id] = counts
         if counts.get("limit"):
             print(

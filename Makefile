@@ -1,13 +1,30 @@
 EDITION ?= $(shell python3 -c "import yaml;print(yaml.safe_load(open('config.yaml'))['edition'])")
 PY ?= python3
 
-.PHONY: test check fetch build pilot bench judge summary
+.PHONY: help install lint format test check ci fetch build pilot bench
+
+help:            ## list targets
+	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ —/'
+
+install:         ## dev dependencies (pinned)
+	$(PY) -m pip install -r requirements-dev.txt
+
+lint:            ## ruff lint and format check, as in CI
+	$(PY) -m ruff check .
+	$(PY) -m ruff format --check .
+
+format:          ## apply ruff fixes and formatting
+	$(PY) -m ruff check --fix .
+	$(PY) -m ruff format .
 
 test:            ## offline tests, no model call
-	$(PY) -m pytest -q
+	$(PY) -m pytest
 
-check:           ## validate config, contestants and tasks, no model call
+check:           ## validate config, contestants and tasks, and the claude version
 	$(PY) -m harness check
+
+ci: lint test    ## everything CI runs, locally
+	$(PY) -m harness check --offline
 
 fetch:           ## clone every contestant at its pinned commit into .cache/repos
 	$(PY) -m harness fetch

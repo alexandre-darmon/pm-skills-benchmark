@@ -1,17 +1,21 @@
 """Blind grading of kept answers: pairwise against the baseline, plus a rubric score.
 
+The judge is any model: a Claude id (``claude-opus-5-5``) runs on the user's Claude account
+through ``claude -p``; an id with a slash (``vendor/model``) runs through OpenRouter. Each
+judge writes to its own folder, results/<edition>/judges/<model>/, so several judges can grade
+the same answers and be compared.
+
 Pairwise: run n of a repo on a task is paired with run n of the baseline on the same task.
 The judge sees the brief, the rubric and both answers (blinded, labelled A and B) twice, the
 order swapped; ``stats.pair_verdict`` turns the two picks into win / tie / loss.
 Rubric: each answer alone, one point per criterion met (0 to 8).
 
 Every reply is cached by the hash of (model, system, prompt), so a rerun never pays twice.
-Writes results/<edition>/pairs.csv, rubric.csv and judge_calls.csv.
+Writes pairs.csv, rubric.csv, judge_calls.csv and judge.json in the judge's folder.
 """
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import re
@@ -19,10 +23,28 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import blind, openrouter, stats
+from . import blind, claude_judge, openrouter, stats
 from .data import BASELINE, ROOT, Task
+from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
+
+
+def provider(model: str) -> str:
+    return "openrouter" if "/" in model else "claude"
+
+
+def judge_folder(edition: str, model: str, root: Path = ROOT) -> Path:
+    """results/<edition>/judges/<model with / as -->/: one folder per judge."""
+    return root / "results" / edition / "judges" / model.replace("/", "--")
+
+
+def default_call(model: str, system: str, max_tokens: int):
+    if provider(model) == "claude":
+        claude_judge.check_model(model)
+        return lambda prompt: claude_judge.chat(system, prompt, model)
+    openrouter.check_model(model)
+    return lambda prompt: openrouter.chat(system, prompt, model, max_tokens)
 
 
 def template(name: str, judge_dir: Path = JUDGE_DIR) -> str:
@@ -114,20 +136,35 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
             rubric = numbered(task.rubric)
             for n, _meta, answer in items:
                 text = blind.blind(answer, names)
-                out.append({
-                    "kind": "rubric", "arm": arm, "task": task_id, "run": n,
-                    "prompt": rubric_t.format(brief=task.prompt.strip(), rubric=rubric, answer=text, n=len(task.rubric)),
-                    "n_criteria": len(task.rubric),
-                })
+                out.append(
+                    {
+                        "kind": "rubric",
+                        "arm": arm,
+                        "task": task_id,
+                        "run": n,
+                        "prompt": rubric_t.format(
+                            brief=task.prompt.strip(), rubric=rubric, answer=text, n=len(task.rubric)
+                        ),
+                        "n_criteria": len(task.rubric),
+                    }
+                )
             if arm == BASELINE:
                 continue
-            for (n, _m, mine), (bn, _bm, theirs) in zip(items, base.get(task_id, [])):
+            # Run n of the repo meets run n of the baseline; extra runs on either side stay unpaired.
+            for (n, _m, mine), (bn, _bm, theirs) in zip(items, base.get(task_id, []), strict=False):
                 a, b = blind.blind(mine, names), blind.blind(theirs, names)
                 for order, (x, y) in (("first", (a, b)), ("second", (b, a))):
-                    out.append({
-                        "kind": "pairwise", "order": order, "arm": arm, "task": task_id, "run": n, "baseline_run": bn,
-                        "prompt": pair_t.format(brief=task.prompt.strip(), rubric=rubric, answer_a=x, answer_b=y),
-                    })
+                    out.append(
+                        {
+                            "kind": "pairwise",
+                            "order": order,
+                            "arm": arm,
+                            "task": task_id,
+                            "run": n,
+                            "baseline_run": bn,
+                            "prompt": pair_t.format(brief=task.prompt.strip(), rubric=rubric, answer_a=x, answer_b=y),
+                        }
+                    )
     return out
 
 
@@ -135,10 +172,8 @@ def cache_key(model: str, system: str, prompt: str) -> str:
     return hashlib.sha256(json.dumps([model, system, prompt]).encode()).hexdigest()
 
 
-def run_jobs(todo: list[dict], model: str, system: str, cache_dir: Path, workers: int = 4,
-             max_tokens: int = 4000, call=None) -> list[dict]:
+def run_jobs(todo: list[dict], model: str, system: str, cache_dir: Path, *, workers: int = 4, call) -> list[dict]:
     """Call the judge for every job (cached replies are reused); returns jobs with their reply."""
-    call = call or (lambda prompt: openrouter.chat(system, prompt, model, max_tokens))
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     def one(job):
@@ -149,8 +184,14 @@ def run_jobs(todo: list[dict], model: str, system: str, cache_dir: Path, workers
             return {**job, **reply, "cached": True}
         try:
             reply = call(job["prompt"])
-            reply = {"text": reply["text"], "cost_usd": reply.get("cost_usd"), "input_tokens": reply.get("input_tokens"),
-                     "output_tokens": reply.get("output_tokens"), "served_model": reply.get("served_model"), "error": None}
+            reply = {
+                "text": reply["text"],
+                "cost_usd": reply.get("cost_usd"),
+                "input_tokens": reply.get("input_tokens"),
+                "output_tokens": reply.get("output_tokens"),
+                "served_model": reply.get("served_model"),
+                "error": None,
+            }
             try:  # only a usable reply is cached, so a rerun retries the others
                 parse_json(reply["text"])
                 path.write_text(json.dumps(reply) + "\n")
@@ -181,66 +222,85 @@ def read_replies(done: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
                 value = winner(data) if j["kind"] == "pairwise" else met(data, j["n_criteria"])
             except (ValueError, json.JSONDecodeError) as e:
                 error = f"unusable reply: {e}"
-        calls.append({
-            "task": j["task"], "arm": j["arm"], "run": j["run"],
-            "kind": j["kind"] if j["kind"] == "rubric" else f"pairwise-{j['order']}",
-            "input_tokens": j.get("input_tokens"), "output_tokens": j.get("output_tokens"),
-            "cost_usd": j.get("cost_usd"), "cached": j.get("cached"), "error": error,
-        })
-        if j["kind"] == "rubric":
-            rubric_rows.append({
-                "arm": j["arm"], "task": j["task"], "run": j["run"],
-                "score": None if value is None else sum(value),
-                "criteria": "" if value is None else "".join("1" if v else "0" for v in value),
+        calls.append(
+            {
+                "task": j["task"],
+                "arm": j["arm"],
+                "run": j["run"],
+                "kind": j["kind"] if j["kind"] == "rubric" else f"pairwise-{j['order']}",
+                "input_tokens": j.get("input_tokens"),
+                "output_tokens": j.get("output_tokens"),
+                "cost_usd": j.get("cost_usd"),
+                "cached": j.get("cached"),
                 "error": error,
-            })
+            }
+        )
+        if j["kind"] == "rubric":
+            rubric_rows.append(
+                {
+                    "arm": j["arm"],
+                    "task": j["task"],
+                    "run": j["run"],
+                    "score": None if value is None else sum(value),
+                    "criteria": "" if value is None else "".join("1" if v else "0" for v in value),
+                    "error": error,
+                }
+            )
         else:
             picks.setdefault((j["arm"], j["task"], j["run"], j["baseline_run"]), {})[j["order"]] = value
     pairs = []
     for (arm, task, run, brun), p in sorted(picks.items()):
-        pairs.append({
-            "arm": arm, "task": task, "run": run, "baseline_run": brun,
-            "first": p.get("first"), "second": p.get("second"),
-            "verdict": stats.pair_verdict(p.get("first"), p.get("second")),
-        })
+        pairs.append(
+            {
+                "arm": arm,
+                "task": task,
+                "run": run,
+                "baseline_run": brun,
+                "first": p.get("first"),
+                "second": p.get("second"),
+                "verdict": stats.pair_verdict(p.get("first"), p.get("second")),
+            }
+        )
     return pairs, rubric_rows, calls
 
 
-def write_csv(path: Path, rows: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not rows:
-        path.write_text("")
-        return
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-
-
-def judge_edition(edition: str, tasks: list[Task], config: dict, root: Path = ROOT, dry_run: bool = False,
-                  call=None, judge_dir: Path = JUDGE_DIR) -> dict:
+def judge_edition(
+    edition: str,
+    tasks: list[Task],
+    config: dict,
+    *,
+    model: str | None = None,
+    root: Path = ROOT,
+    dry_run: bool = False,
+    call=None,
+    judge_dir: Path = JUDGE_DIR,
+) -> dict:
+    """Grade every kept answer of an edition with one judge model (default: config judge.model)."""
     runs = kept(edition, root)
     if BASELINE not in runs:
         raise SystemExit(f"no baseline runs in runs/{edition}: run the baseline arm first")
     names = blind_names(runs)
     todo = jobs(runs, {t.id: t for t in tasks}, names, judge_dir)
     jcfg = config["judge"]
-    model = jcfg["model"]
+    model = model or jcfg["model"]
     system = template("system.md", judge_dir)
-    out = root / "results" / edition
-    cached = sum(1 for j in todo if (out / "judge-cache" / f"{cache_key(model, system, j['prompt'])}.json").is_file())
-    print(f"{len(todo)} judge calls ({cached} cached) with {model}; "
-          f"{sum(len(j['prompt']) for j in todo) // 4:,} prompt tokens (rough)", file=sys.stderr)
+    out = judge_folder(edition, model, root)
+    cached = sum(1 for j in todo if (out / "cache" / f"{cache_key(model, system, j['prompt'])}.json").is_file())
+    print(
+        f"{len(todo)} judge calls ({cached} cached) with {model}; "
+        f"{sum(len(j['prompt']) for j in todo) // 4:,} prompt tokens (rough)",
+        file=sys.stderr,
+    )
     if dry_run:
         return {"calls": len(todo), "cached": cached}
-    if call is None:
-        openrouter.check_model(model)
-    done = run_jobs(todo, model, system, out / "judge-cache", jcfg.get("concurrency", 4), jcfg.get("max_tokens", 4000), call)
+    call = call or default_call(model, system, jcfg.get("max_tokens", 4000))
+    done = run_jobs(todo, model, system, out / "cache", workers=jcfg.get("concurrency", 4), call=call)
     pairs, rubric_rows, calls = read_replies(done)
     write_csv(out / "pairs.csv", pairs)
     write_csv(out / "rubric.csv", rubric_rows)
     write_csv(out / "judge_calls.csv", calls)
-    (out / "judge.json").write_text(json.dumps({"model": model, "blinded_names": names}, indent=2) + "\n")
+    meta = {"model": model, "provider": provider(model), "blinded_names": names}
+    (out / "judge.json").write_text(json.dumps(meta, indent=2) + "\n")
     errors = sum(1 for c in calls if c["error"])
     if errors:
         print(f"⚠ {errors} judge call(s) failed or gave an unusable reply: excluded, rerun to retry", file=sys.stderr)

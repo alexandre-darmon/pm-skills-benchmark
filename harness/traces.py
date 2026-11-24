@@ -14,8 +14,8 @@ LIMIT_MARKERS = ("usage limit", "rate limit", "rate_limit", "429", "overloaded",
 
 
 def _events(path: Path):
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
         if not line.startswith("{"):
             continue
         try:
@@ -37,7 +37,7 @@ def _tool_uses(event):
 def parse(path: Path | str) -> dict:
     """Everything the benchmark reads from one trace.
 
-    ``skills`` lists Skill tool calls in order (plugin prefix dropped); ``skill_reads`` lists
+    ``skills`` lists Skill tool calls in order, as called (``plugin:skill`` or ``skill``); ``skill_reads`` lists
     SKILL.md files read directly; ``agents`` the sub-agents started. ``invoked`` is true when any
     of the three happened. Usage and duration come from the final ``result`` event.
     """
@@ -68,14 +68,12 @@ def parse(path: Path | str) -> dict:
     for event in _events(path):
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":
-            out["init_plugins"] = [
-                p.get("name") if isinstance(p, dict) else str(p) for p in event.get("plugins") or []
-            ]
+            out["init_plugins"] = [p.get("name") if isinstance(p, dict) else str(p) for p in event.get("plugins") or []]
             out["init_skills"] = [str(s) for s in event.get("skills") or []]
             out["init_agents"] = [str(a) for a in event.get("agents") or []]
         for name, args in _tool_uses(event):
             if name == "Skill":
-                out["skills"].append(str(args.get("skill", "")).split(":")[-1])
+                out["skills"].append(str(args.get("skill", "")))  # as called: "plugin:skill" or "skill"
             elif name == "Read" and str(args.get("file_path", "")).endswith("SKILL.md"):
                 out["skill_reads"].append(str(args["file_path"]))
             elif name in ("Task", "Agent"):
@@ -110,7 +108,9 @@ def own(parsed: dict, builtin_skills: set[str], builtin_agents: set[str]) -> dic
     Claude Code ships skills and agents of its own (``general-purpose``, ``Explore``, ...) in
     every arm, baseline included: ``builtin_*`` are the names the baseline's init event lists.
     """
-    skills = [s for s in parsed["skills"] if s not in builtin_skills]
+    # A prefixed call ("pm-ai-shipping:code-review") names a plugin's skill even when Claude Code
+    # has a built-in skill of the same short name ("code-review"); built-ins are never prefixed.
+    skills = [s for s in parsed["skills"] if ":" in s or s not in builtin_skills]
     agents = [a for a in parsed["agents"] if a not in builtin_agents]
     return {"skills": skills, "skill_reads": parsed["skill_reads"], "agents": agents}
 
