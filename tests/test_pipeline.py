@@ -1257,3 +1257,26 @@ def test_baseline_reuse_never_copies_a_run_twice(workspace, tmp_path, monkeypatc
     assert sorted(sources) == ["e1/1", "e1/2", "e1/3"]
     with pytest.raises(SystemExit, match="its own runs"):
         run.reuse_runs("e2", "e2", task, key, 3, claude_version="2.1.331", root=root)
+
+
+def test_judge_retest_measures_consistency(workspace, tmp_path, monkeypatch):
+    from harness import retest
+
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01", "T12"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "rt", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition("rt", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    seen = []
+    # Asked again on runs 1 only, the judge now meets one criterion more on the repo's answers.
+    result = judge.judge_edition("rt", tasks, CONFIG, root=root, call=rubric_judge(seen, met_better=7),
+                                 judge_dir=root / "judge", retest=2, first_runs=1)  # fmt: skip
+    assert len(seen) == 4 and result["errors"] == 0  # 2 arms × 2 tasks × run 1, all called again (own cache key)
+    out = retest.compare("rt", "vendor/judge-1", 2, root=root)
+    assert out["answers"] == 4 and out["criteria"] == 40
+    assert out["agreement"] == pytest.approx(38 / 40) and out["max_score_gap"] == 1 and out["within_one_point"] == 1.0
+    summarize.summarize("rt", [c], CONFIG, root=root, tasks=tasks)
+    md = (root / "results" / "rt" / "summary.md").read_text()
+    assert "Judge consistency: asked again on 4 answers, the judge gave the same call on 95% of 40 criteria" in md

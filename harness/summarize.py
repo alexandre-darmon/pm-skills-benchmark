@@ -22,7 +22,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import jev, plots, stats, traces
+from . import jev, plots, retest, stats, traces
 from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
 from .judge import digest, judge_folder, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
@@ -424,9 +424,19 @@ def eval_cost(runs: list[dict], calls: list[dict], reruns: list[dict] | None = N
     return rows
 
 
-def _judge_notes(judge_model: str, judge_meta: dict, calls: list[dict]) -> list[str]:
-    """What the reader must know about the judge: its family, how it samples, its blind spots."""
+def _judge_notes(judge_model: str, judge_meta: dict, calls: list[dict], consistency: dict | None = None) -> list[str]:
+    """What the reader must know about the judge: its family, how it samples, its blind spots,
+    and how often it agrees with itself when asked again."""
     lines = []
+    if consistency and consistency.get("answers"):
+        c = consistency
+        lines += [
+            "",
+            f"Judge consistency: asked again on {c['answers']} answers, the judge gave the same call on"
+            f" {c['agreement']:.0%} of {c['criteria']} criteria (kappa {c['kappa']:.2f}); scores moved by"
+            f" {c['mean_score_gap']:.1f} points out of 10 on average, at most {c['max_score_gap']}. A gain smaller"
+            " than that noise is not a difference.",
+        ]
     if provider(judge_model) == "claude":
         lines += [
             "",
@@ -472,6 +482,7 @@ def markdown(
     calls: list[dict] | None = None,
     appendix: list[dict] | None = None,
     warnings: list[str] | None = None,
+    consistency: dict | None = None,
 ) -> str:
     """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1).
     ``appendix``: rows of diagnostic arms, never ranked with the repos. ``warnings``: missing or
@@ -506,7 +517,7 @@ def markdown(
         lines += ["", "⚠ Runs come from several Claude Code versions: compare them with care."]
     for w in warnings or []:
         lines += ["", f"⚠ {w}"]
-    lines += _judge_notes(judge_model, judge_meta or {}, calls or [])
+    lines += _judge_notes(judge_model, judge_meta or {}, calls or [], consistency)
     lines += [
         "",
         "## Table 1: per repo",
@@ -798,6 +809,7 @@ def summarize(
         calls=calls,
         appendix=appendix,
         warnings=warnings,
+        consistency=retest.latest(edition, judge_model, root=root),
     )
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")

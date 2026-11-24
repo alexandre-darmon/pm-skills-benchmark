@@ -194,6 +194,7 @@ One measure: a strict rubric score out of 10, compared with Claude alone.
 - The judge sees the brief, the criteria and one output, with no indication of which arm produced it. Before judging, every mention of a skill, a plugin or a skill file path is removed from the output (and the same rules run on the baseline, to measure how much ordinary text they remove).
 - Strict grading: a criterion is met only if it is fully and correctly done, and the judge must quote the passage of the answer that proves it. The harness checks that the quote is in the answer. Partial, doubtful, unquoted or misquoted is not met.
 - A run that failed (the agent's own timeout or turn cap) scores 0 without a judge call.
+- A length limit (for example "within 300 words") cannot be proven by a quote: the harness counts the words itself (`[check: words <= N]` in the rubric) and overrides the judge on that criterion.
 
 **B. Rubric gain over Claude alone (the headline).**
 
@@ -207,6 +208,7 @@ One measure: a strict rubric score out of 10, compared with Claude alone.
 
 - The headline judge is named per edition. For the first passes it is a Claude model on the author's account, the same family as the executor: a self-preference risk, stated next to the results. Before publication the same answers are graded again by judges from other vendors (through OpenRouter), each in its own folder, and the results are read side by side.
 - Calibration before the full run: the author labels 20 answers criterion by criterion (200 calls), drawn from every arm, blind. If the judge agrees on fewer than 80% of the calls, the rubric or the judge prompt is revised and calibration is repeated. The human labels, the agreement rate, Cohen's kappa and the direction of the judge's errors (too lenient or too strict) are published.
+- Judge consistency is measured before the full run: the same judge scores one run per arm and task again, with its own cache key, and its agreement with itself (per criterion, kappa, score gap) is published next to the results. A gain smaller than that noise is not reported as a difference.
 - The judge prompt is published. Temperature 0 where the API takes it; `claude -p` has no temperature setting, so each answer is judged once and the reply is cached.
 - Every judge call is logged with its tokens and cost (billed USD for OpenRouter, API-equivalent for the Claude account) in an append-only ledger.
 - Judge cost is never added to a repo's cost (it pays for the measurement, not for the repo). It is added to the cost of the evaluation itself (see 5.9).

@@ -40,9 +40,11 @@ def provider(model: str) -> str:
     return "openrouter" if "/" in model else "claude"
 
 
-def judge_folder(edition: str, model: str, root: Path = ROOT) -> Path:
-    """results/<edition>/judges/<model with / as -->/: one folder per judge."""
-    return root / "results" / edition / "judges" / model.replace("/", "--")
+def judge_folder(edition: str, model: str, root: Path = ROOT, retest: int | None = None) -> Path:
+    """results/<edition>/judges/<model with / as -->/: one folder per judge. A test-retest pass
+    (the same judge asked again, to measure its consistency) goes to <model>--retest<k>/."""
+    name = model.replace("/", "--") + (f"--retest{retest}" if retest else "")
+    return root / "results" / edition / "judges" / name
 
 
 def default_call(model: str, system: str, max_tokens: int, pinned: dict | None = None):
@@ -548,8 +550,14 @@ def judge_edition(
     dry_run: bool = False,
     call=None,
     judge_dir: Path = JUDGE_DIR,
+    retest: int | None = None,
+    first_runs: int | None = None,
 ) -> dict:
-    """Grade every kept answer of an edition with one judge model (default: config judge.model)."""
+    """Grade every kept answer of an edition with one judge model (default: config judge.model).
+
+    ``retest`` asks the same judge again in its own folder, with a cache key of its own, to
+    measure how consistent it is (``harness retest`` compares the two); ``first_runs`` limits a
+    pass to runs 1..k of each arm and task (a sample)."""
     jcfg = config["judge"]
     model = model or jcfg["model"]
     pairwise = bool(jcfg.get("pairwise", False))
@@ -561,7 +569,7 @@ def judge_edition(
     todo = jobs(runs, task_map, names, judge_dir, pairwise=pairwise)
     for j in [j for j in todo if j["kind"] == "skip"]:
         print(f"⚠ {j['arm']}/{j['task']} run {j['run']} not paired: {j['reason']}", file=sys.stderr)
-    todo = [j for j in todo if j["kind"] != "skip"]
+    todo = [j for j in todo if j["kind"] != "skip" and (first_runs is None or int(j["run"]) <= first_runs)]
     for j in todo:  # a text judge must quote; the decision model returns levels, not text
         j["strict"] = not jev.is_decision(model)
     if jev.is_decision(model) and not jcfg.get("allow_held_out_on_jev", False):
@@ -572,7 +580,9 @@ def judge_edition(
             todo = [j for j in todo if not j.get("held_out")]
     system = template("system.md", judge_dir)
     judge_settings = settings(model, jcfg)
-    out = judge_folder(edition, model, root)
+    if retest:
+        judge_settings["retest"] = retest  # a key of its own: the judge is really asked again
+    out = judge_folder(edition, model, root, retest)
     todo_calls = [j for j in todo if "decided" not in j]
     cached = sum(
         1
@@ -625,6 +635,8 @@ def judge_edition(
         "provider": provider(model),
         "settings": judge_settings,
         "pairwise": pairwise,
+        "retest": retest,
+        "first_runs": first_runs,
         "blinded_names": names,
         "share_removed_by_blinding": removed,
     }

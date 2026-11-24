@@ -62,7 +62,7 @@ python -m harness judge --model typesafe/jev-1.14      # TypeSafe's Jev decision
 python -m harness summarize --model openai/gpt-6.1-sol
 ```
 
-Diagnostics: `python -m harness run --skills-only` (each repo's skills without hooks, agents or commands), `python -m harness proxy-check --arm <id> --task T01` (does the generated proxy plugin change triggering?), `python -m harness calibrate sample` then `score` (judge vs human labels), `python -m harness run --baseline-from <edition>` (reuse matching baseline runs).
+Diagnostics: `python -m harness run --skills-only` (each repo's skills without hooks, agents or commands), `python -m harness proxy-check --arm <id> --task T01` (does the generated proxy plugin change triggering?), `python -m harness calibrate sample` then `score` (judge vs human labels), `python -m harness judge --retest 2 --first-runs 1` then `python -m harness retest` (does the judge agree with itself?), `python -m harness run --baseline-from <edition>` (reuse matching baseline runs).
 
 Every task is also a valid `claude plugin eval` case, so a maintainer can rerun one with the official command.
 

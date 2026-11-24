@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import arms, calibrate, judge, proxycheck, run, summarize
+from . import arms, calibrate, judge, proxycheck, retest, run, summarize
 from .data import BASELINE, ROOT, DataError, load_config, load_contestants, private_tasks_dir
 from .data import load_tasks as _load_tasks
 
@@ -170,9 +170,20 @@ def cmd_proxy_check(args) -> int:
 def cmd_judge(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
-    result = judge.judge_edition(edition, load_tasks(), config, model=args.model, dry_run=args.dry_run)
+    result = judge.judge_edition(
+        edition, load_tasks(), config, model=args.model, dry_run=args.dry_run, retest=args.retest,
+        first_runs=args.first_runs,
+    )  # fmt: skip
     print(json.dumps(result))
     return 1 if result.get("errors") else 0
+
+
+def cmd_retest(args) -> int:
+    config = load_config()
+    edition = args.edition or config["edition"]
+    result = retest.compare(edition, args.model or config["judge"]["model"], args.retest)
+    print(json.dumps(result, indent=2))
+    return 0 if result["answers"] else 1
 
 
 def cmd_summarize(args) -> int:
@@ -239,7 +250,14 @@ def main(argv=None) -> int:
         "--model",
         help="judge model (default: config judge.model); claude-* on the Claude account, vendor/model on OpenRouter",
     )
+    j.add_argument("--retest", type=int, metavar="K", help="ask the same judge again, into <model>--retestK/")
+    j.add_argument("--first-runs", type=int, metavar="N", help="judge only runs 1..N of each arm and task")
     j.set_defaults(func=cmd_judge)
+    rt = sub.add_parser("retest", help="judge consistency: compare a --retest pass with the main pass")
+    rt.add_argument("--edition")
+    rt.add_argument("--model", help="judge (default: config judge.model)")
+    rt.add_argument("--retest", type=int, default=2, metavar="K")
+    rt.set_defaults(func=cmd_retest)
     s = sub.add_parser("summarize", help="runs.csv, eval_cost.csv, summary.md")
     s.add_argument("--edition")
     s.add_argument("--readme", action="store_true", help="also refresh Table 1 in README.md")
