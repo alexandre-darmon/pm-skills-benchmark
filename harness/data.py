@@ -1,0 +1,169 @@
+"""Loading the benchmark's data: config, contestants and tasks. No model call."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+BASELINE = "baseline"
+TASK_DIR_RE = re.compile(r"^(T\d{2})-[a-z0-9-]+$")
+INSTALL_MODES = ("marketplace", "plugin", "skills")
+
+
+class DataError(ValueError):
+    """A config, contestant or task file that cannot be used, with where and why."""
+
+
+def read_yaml(path: Path):
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise DataError(f"{path}: not found") from None
+    except yaml.YAMLError as exc:
+        raise DataError(f"{path}: invalid YAML ({exc})") from None
+
+
+def split_frontmatter(text: str) -> tuple[dict, str]:
+    """``(frontmatter, body)`` of a Markdown file with an optional ``---`` YAML header."""
+    if text.startswith("---\n"):
+        end = text.find("\n---", 4)
+        if end != -1:
+            meta = yaml.safe_load(text[4:end]) or {}
+            if not isinstance(meta, dict):
+                raise DataError("frontmatter must be a mapping")
+            return meta, text[end + 4 :].lstrip("\n")
+    return {}, text
+
+
+def load_config(path: Path | None = None) -> dict:
+    config = read_yaml(path or ROOT / "config.yaml")
+    if not isinstance(config, dict):
+        raise DataError("config.yaml must be a mapping")
+    for key in ("edition", "executor", "judge"):
+        if key not in config:
+            raise DataError(f"config.yaml: missing '{key}'")
+    return config
+
+
+@dataclass
+class Contestant:
+    id: str
+    repo: str
+    url: str
+    commit: str
+    mode: str
+    plugins: list[str] = field(default_factory=list)
+    skills: list[str] = field(default_factory=list)
+    stars: int | None = None
+    mcp: str = "off"
+    coverage: dict = field(default_factory=dict)
+    raw: dict = field(default_factory=dict)
+
+
+def load_contestants(path: Path | None = None) -> list[Contestant]:
+    """The repos under test, in file order. The baseline is implicit: it is not listed."""
+    path = path or ROOT / "contestants.yaml"
+    data = read_yaml(path)
+    entries = data.get("contestants") if isinstance(data, dict) else data
+    if not isinstance(entries, list) or not entries:
+        raise DataError(f"{path}: expected a non-empty list of contestants")
+    seen, out = set(), []
+    for i, e in enumerate(entries):
+        where = f"{path.name}[{i}]"
+        if not isinstance(e, dict):
+            raise DataError(f"{where}: must be a mapping")
+        for key in ("id", "repo", "url", "commit", "install"):
+            if not e.get(key):
+                raise DataError(f"{where}: missing '{key}'")
+        cid = e["id"]
+        if cid == BASELINE or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", cid):
+            raise DataError(f"{where}: id {cid!r} must be lowercase letters, digits and dashes, not 'baseline'")
+        if cid in seen:
+            raise DataError(f"{where}: duplicate id {cid!r}")
+        seen.add(cid)
+        if not re.fullmatch(r"[0-9a-f]{40}", str(e["commit"])):
+            raise DataError(f"{where}: commit must be a full 40-character SHA (got {e['commit']!r})")
+        install = e["install"]
+        mode = install.get("mode")
+        if mode not in INSTALL_MODES:
+            raise DataError(f"{where}: install.mode must be one of {', '.join(INSTALL_MODES)}")
+        plugins = list(install.get("plugins") or [])
+        skills = list(install.get("skills") or [])
+        if mode == "skills" and not skills:
+            raise DataError(f"{where}: install.mode 'skills' needs install.skills")
+        if mode != "skills" and not plugins:
+            raise DataError(f"{where}: install.mode '{mode}' needs install.plugins")
+        for p in plugins + skills:
+            if Path(p).is_absolute() or ".." in Path(p).parts:
+                raise DataError(f"{where}: install path {p!r} must be relative, inside the repo")
+        out.append(
+            Contestant(
+                id=cid,
+                repo=e["repo"],
+                url=e["url"],
+                commit=e["commit"],
+                mode=mode,
+                plugins=plugins,
+                skills=skills,
+                stars=e.get("stars_at_snapshot"),
+                mcp=str(e.get("mcp", "off")),
+                coverage=e.get("coverage") or {},
+                raw=e,
+            )
+        )
+    return out
+
+
+@dataclass
+class Task:
+    id: str
+    slug: str
+    path: Path
+    prompt: str
+    rubric: list[str]
+    meta: dict
+
+
+def parse_rubric(text: str) -> list[str]:
+    """The numbered criteria (``1. ...``) of a rubric file, in order."""
+    _, body = split_frontmatter(text)
+    criteria = []
+    for line in body.splitlines():
+        m = re.match(r"^\s*(\d+)\.\s+(.*\S)", line)
+        if m:
+            criteria.append(m.group(2))
+        elif criteria and line.startswith("   ") and line.strip():
+            criteria[-1] += " " + line.strip()
+    return criteria
+
+
+def load_tasks(root: Path | None = None, ids: list[str] | None = None) -> list[Task]:
+    """Tasks from ``tasks/Txx-slug/`` (prompt.md + rubric.md), sorted by id."""
+    root = root or ROOT / "tasks"
+    tasks = []
+    for d in sorted(p for p in root.iterdir() if p.is_dir()):
+        m = TASK_DIR_RE.match(d.name)
+        if not m:
+            continue
+        tid = m.group(1)
+        if ids and tid not in ids:
+            continue
+        try:
+            meta, prompt = split_frontmatter((d / "prompt.md").read_text(encoding="utf-8"))
+            rubric = parse_rubric((d / "rubric.md").read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise DataError(f"{d.name}: {Path(exc.filename).name} is missing") from None
+        if not prompt.strip():
+            raise DataError(f"{d.name}/prompt.md: empty brief")
+        if len(rubric) != 8:
+            raise DataError(f"{d.name}/rubric.md: needs 8 numbered criteria, found {len(rubric)}")
+        tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta))
+    if ids:
+        missing = sorted(set(ids) - {t.id for t in tasks})
+        if missing:
+            raise DataError(f"no task folder for {', '.join(missing)}")
+    return tasks

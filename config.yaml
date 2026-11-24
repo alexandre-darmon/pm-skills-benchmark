@@ -1,0 +1,29 @@
+# Settings for one edition of the benchmark. Committed before the run (PRD §5.6, §5.8).
+edition: "2026-12"
+
+executor:
+  model: claude-sonnet-5-5        # D1: exact model ID, to confirm before the full run
+  min_claude_code: "2.1.269"      # claude plugin eval
+  runs_per_task: 3
+  max_turns: 15
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Task]   # no Write/Bash: answers come back in the reply
+  concurrency: 1                  # claude plugin eval -j (1-8); runs share one rate limit
+  max_cost_usd_per_call: 25       # --max-cost-usd for one arm × one task (API-equivalent estimate)
+
+judge:
+  model: openai/gpt-6.1-sol       # D2: a pinned non-Claude model on OpenRouter, chosen at the pilot
+  max_tokens: 4000
+
+guardrails:
+  cost_multiplier: 3              # flag when median tokens per run > 3× the baseline
+  latency_multiplier: 3           # flag when median seconds per run > 3× the baseline
+
+stats:
+  bootstrap_draws: 10000
+  level: 0.95
+
+pilot:
+  tasks: [T01, T12]
+  arms: [baseline, phuryn-pm-skills, deanpeters-product-manager-skills]
+  runs_per_task: 3

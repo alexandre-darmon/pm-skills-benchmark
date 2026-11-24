@@ -1,0 +1,253 @@
+"""Offline tests: data loading, traces, blinding, stats, arms and suites. No model call."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+import yaml
+
+from harness import arms, blind, stats, suites, traces
+from harness.data import (
+    Contestant,
+    DataError,
+    load_contestants,
+    load_tasks,
+    parse_rubric,
+    split_frontmatter,
+)
+
+SHA = "a" * 40
+
+
+# ── data ──────────────────────────────────────────────────────────────────────
+
+
+def _contestants(tmp_path, entries):
+    p = tmp_path / "contestants.yaml"
+    p.write_text(yaml.safe_dump({"contestants": entries}))
+    return p
+
+
+def _entry(**kw):
+    e = {"id": "acme-pm", "repo": "acme/pm", "url": "https://github.com/acme/pm", "commit": SHA,
+         "install": {"mode": "plugin", "plugins": ["plug"]}}
+    e.update(kw)
+    return e
+
+
+def test_contestants_load(tmp_path):
+    [c] = load_contestants(_contestants(tmp_path, [_entry()]))
+    assert (c.id, c.mode, c.plugins) == ("acme-pm", "plugin", ["plug"])
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"id": "baseline"}, "not 'baseline'"),
+        ({"id": "Acme"}, "lowercase"),
+        ({"commit": "abc"}, "40-character"),
+        ({"install": {"mode": "zip"}}, "install.mode"),
+        ({"install": {"mode": "skills"}}, "needs install.skills"),
+        ({"install": {"mode": "plugin"}}, "needs install.plugins"),
+        ({"install": {"mode": "plugin", "plugins": ["../x"]}}, "inside the repo"),
+    ],
+)
+def test_contestant_errors(tmp_path, change, message):
+    with pytest.raises(DataError, match=message):
+        load_contestants(_contestants(tmp_path, [_entry(**change)]))
+
+
+def test_duplicate_contestant(tmp_path):
+    with pytest.raises(DataError, match="duplicate"):
+        load_contestants(_contestants(tmp_path, [_entry(), _entry()]))
+
+
+def test_frontmatter_and_rubric():
+    meta, body = split_frontmatter("---\nruns: 2\n---\n\nHello\n")
+    assert meta == {"runs": 2} and body == "Hello\n"
+    assert split_frontmatter("No header\n") == ({}, "No header\n")
+    text = "# R\n\n1. First\n   continued\n2. Second\n"
+    assert parse_rubric(text) == ["First continued", "Second"]
+
+
+def test_repo_tasks_are_valid():
+    tasks = load_tasks()
+    assert {t.id for t in tasks} >= {"T01", "T12"}
+    for t in tasks:
+        assert len(t.rubric) == 8
+        assert "skill" not in t.prompt.lower()  # a brief never names a skill
+        assert "in your reply" in t.prompt  # the answer must come back in the conversation
+
+
+def test_task_errors(tmp_path):
+    d = tmp_path / "T05-x"
+    d.mkdir()
+    (d / "prompt.md").write_text("brief\n")
+    (d / "rubric.md").write_text("1. only one\n")
+    with pytest.raises(DataError, match="8 numbered criteria"):
+        load_tasks(tmp_path)
+    with pytest.raises(DataError, match="no task folder for T09"):
+        load_tasks(tmp_path, ["T09"])
+
+
+# ── traces ────────────────────────────────────────────────────────────────────
+
+
+def test_trace_parse(write_trace):
+    p = write_trace(skills=["pm-execution:create-prd"], reads=["/x/skills/roadmap/SKILL.md", "/x/notes.md"],
+                    agents=["general-purpose", "pm-researcher"], init_skills=["dataviz", "pm-execution:create-prd"],
+                    init_agents=["general-purpose", "pm-researcher"])
+    t = traces.parse(p)
+    assert t["answer"] == "Here is the PRD."
+    assert t["skills"] == ["create-prd"]
+    assert t["skill_reads"] == ["/x/skills/roadmap/SKILL.md"]
+    assert t["agents"] == ["general-purpose", "pm-researcher"]
+    assert (t["input_tokens"], t["output_tokens"], t["num_turns"]) == (10, 500, 2)
+    assert traces.total_input_tokens(t) == 1210
+    assert t["error"] is None and not t["limit_hit"]
+    mine = traces.own(t, builtin_skills={"dataviz"}, builtin_agents={"general-purpose"})
+    assert mine["agents"] == ["pm-researcher"]
+    assert traces.invoked(t, {"create-prd"}, {"general-purpose", "pm-researcher"})  # the SKILL.md read still counts
+
+
+def test_builtin_only_is_not_invoked(write_trace):
+    t = traces.parse(write_trace(skills=["dataviz"], agents=["Explore"]))
+    assert not traces.invoked(t, {"dataviz"}, {"Explore"})
+
+
+def test_trace_errors(write_trace, tmp_path):
+    assert traces.parse(tmp_path / "none.jsonl")["error"] == "trace missing"
+    t = traces.parse(write_trace(is_error=True, subtype="error_during_execution", answer="Claude AI usage limit reached"))
+    assert t["error"] == "error_during_execution" and t["limit_hit"]
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text("not json\n{\"type\": \"system\"}\n")
+    assert traces.parse(bad)["error"] == "no result event"
+
+
+# ── blinding ──────────────────────────────────────────────────────────────────
+
+
+def test_blind_removes_tells():
+    text = (
+        "I couldn't save the PRD because the Write tool is disabled.\n"
+        "Following the create-prd skill, here is the PRD.\n"
+        "See references/prd-template.md for details.\n"
+        "Run /create-prd again to refresh it.\n"
+        "## Problem\n"
+        "No-shows are at 11% against 6%.\n"
+        "The roadmap-planner output is below.\n"
+    )
+    out = blind.blind(text, ["roadmap-planner", "okr"])
+    assert "No-shows are at 11% against 6%." in out
+    assert "## Problem" in out
+    for tell in ("Write tool", "skill", "references/", "/create-prd", "roadmap-planner"):
+        assert tell not in out
+    assert "okr" not in blind.TELLS  # names under 4 characters are not used
+
+
+def test_blind_keeps_ordinary_slashes():
+    out = blind.blind("Revenue is €55/no-show and 45/60 minutes and/or more.\n")
+    assert "€55/no-show" in out and "and/or" in out
+
+
+# ── stats ─────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "verdict"),
+    [("A", "B", "win"), ("B", "A", "loss"), ("tie", "tie", "tie"), ("A", "A", "tie"),
+     ("A", "tie", "tie"), (None, "B", None)],
+)
+def test_pair_verdict(first, second, verdict):
+    assert stats.pair_verdict(first, second) == verdict
+
+
+def test_win_rate_and_interval():
+    by_task = {f"T{i:02d}": ["win", "win", "tie"] for i in range(1, 11)}
+    by_task["T11"] = ["loss", None, "loss"]
+    wr = stats.win_rate(by_task, draws=2000)
+    assert wr["win"] == 20 and wr["tie"] == 10 and wr["loss"] == 2 and wr["errors"] == 1
+    assert wr["win_rate"] == pytest.approx((20 + 5) / 32)
+    assert wr["ci_low"] < wr["win_rate"] < wr["ci_high"]
+    assert wr["tasks_won"] == 10 and wr["tasks_scored"] == 11
+    assert wr["beats_baseline"] == "yes"
+    assert stats.verdict_vs_baseline(0.4, 0.6) == "tie"
+    assert stats.verdict_vs_baseline(0.1, 0.4) == "no"
+    assert stats.win_rate({"T01": [None]})["beats_baseline"] == "n/a"
+
+
+def test_bootstrap_matches_ai_pm_skills_behaviour():
+    lo, hi = stats.bootstrap_ci([[0.0, 1.0, 1.0, 0.5]], draws=4000)
+    assert lo < 0.625 < hi  # unclamped: the stretch may pass 1
+    assert stats.win_rate({'T1': ['loss'], 'T2': ['win'], 'T3': ['win'], 'T4': ['tie']})['ci_high'] <= 1
+    assert stats.bootstrap_ci([[0.7]]) == (0.7, 0.7)  # one case: nothing to resample
+    assert stats.overlaps((0.4, 0.6), (0.55, 0.8)) and not stats.overlaps((0.1, 0.2), (0.3, 0.4))
+    assert stats.p90([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) == 9
+
+
+# ── arms and suites ───────────────────────────────────────────────────────────
+
+
+def _contestant(repo, commit, **kw):
+    base = dict(id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="plugin", plugins=["plug"])
+    base.update(kw)
+    return Contestant(**base)
+
+
+def test_fetch_pins_the_commit(git_repo, tmp_path):
+    repo, commit = git_repo
+    c = _contestant(repo, commit)
+    path = arms.fetch(c, tmp_path / "cache")
+    assert arms.git("rev-parse", "HEAD", cwd=path) == commit
+    assert arms.fetch(c, tmp_path / "cache") == path  # already there: no refetch
+
+
+def test_build_plugin_arm_copies_unchanged(git_repo, tmp_path):
+    repo, commit = git_repo
+    c = _contestant(repo, commit)
+    info = arms.build_arm(c, repo, tmp_path / "arm")
+    [plugin] = info["plugins"]
+    assert plugin.endswith("plugins/plug")
+    copied = (tmp_path / "arm" / "plugins" / "plug" / "skills" / "write-prd" / "SKILL.md").read_bytes()
+    assert copied == (repo / "plug" / "skills" / "write-prd" / "SKILL.md").read_bytes()
+    assert not (tmp_path / "arm" / "plugins" / "plug" / "evals").exists()  # the repo's own cases stay out
+    host = json.loads((tmp_path / "arm" / ".claude-plugin" / "plugin.json").read_text())
+    assert host["name"] == arms.HOST_NAME and not info["proxy"]
+    assert "plug/.claude-plugin/plugin.json" in info["files"]
+
+
+def test_build_proxy_for_bare_skills(git_repo, tmp_path):
+    repo, commit = git_repo
+    c = _contestant(repo, commit, mode="skills", plugins=[], skills=["skills/roadmap", "skills/okrs"])
+    info = arms.build_arm(c, repo, tmp_path / "arm")
+    proxy = tmp_path / "arm" / "plugins" / "acme"
+    assert info["proxy"] and info["plugins"] == [str(proxy)]
+    assert json.loads((proxy / ".claude-plugin" / "plugin.json").read_text())["name"] == "acme"
+    assert sorted(p.name for p in (proxy / "skills").iterdir()) == ["okrs", "roadmap"]
+    assert (proxy / "skills" / "okrs" / "SKILL.md").read_bytes() == (repo / "skills" / "okrs" / "SKILL.md").read_bytes()
+
+
+def test_build_errors(git_repo, tmp_path):
+    repo, commit = git_repo
+    with pytest.raises(FileNotFoundError, match="plugin.json"):
+        arms.build_arm(_contestant(repo, commit, plugins=["skills"]), repo, tmp_path / "a")
+    with pytest.raises(FileNotFoundError, match="SKILL.md"):
+        arms.build_arm(_contestant(repo, commit, mode="skills", plugins=[], skills=["plug"]), repo, tmp_path / "b")
+
+
+def test_baseline_is_the_host_alone(tmp_path):
+    info = arms.build_arm(None, None, tmp_path / "base")
+    assert info["plugins"] == [] and info["arm"] == "baseline"
+    assert not (tmp_path / "base" / "plugins").exists()
+
+
+def test_write_case(tmp_path):
+    [task] = load_tasks(ids=["T01"])
+    case = suites.write_case(tmp_path, task, ["/h/plugins/p"], {"max_turns": 9, "allowed_tools": ["Read", "Skill"]}, 2)
+    meta, body = split_frontmatter((case / "prompt.md").read_text())
+    assert meta == {"runs": 2, "max_turns": 9, "timeout_seconds": 600, "allowed_tools": ["Read", "Skill"],
+                    "plugins": ["/h/plugins/p"]}
+    assert body == task.prompt
+    assert "type: tool_used" in (case / "graders" / "invoked.md").read_text()
+    assert suites.task_hash(task) == suites.task_hash(task)
