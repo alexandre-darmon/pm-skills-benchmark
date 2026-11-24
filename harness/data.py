@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -138,6 +139,29 @@ class Task:
     prompt: str
     rubric: list[str]
     meta: dict
+    held_out: bool = False
+
+
+# Where a task's runs and answers are stored. A held-out task's traces and answers contain its
+# brief, so they go to git-ignored folders (PRD §5.1: only aggregate results are published).
+def runs_root(task_held_out: bool) -> str:
+    return "runs-private" if task_held_out else "runs"
+
+
+def outputs_root(task_held_out: bool) -> str:
+    return "outputs-private" if task_held_out else "outputs"
+
+
+PRIVATE_ENV = "PMSB_PRIVATE_TASKS"
+
+
+def private_tasks_dir(config: dict | None = None) -> Path | None:
+    """The held-out tasks' folder: $PMSB_PRIVATE_TASKS, else config tasks.private_dir, else none."""
+    value = os.environ.get(PRIVATE_ENV) or ((config or {}).get("tasks") or {}).get("private_dir")
+    if not value:
+        return None
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else ROOT / path
 
 
 def parse_rubric(text: str) -> list[str]:
@@ -161,12 +185,22 @@ def parse_rubric(text: str) -> list[str]:
     return criteria
 
 
-def load_tasks(root: Path | None = None, ids: list[str] | None = None) -> list[Task]:
-    """Tasks from ``tasks/Txx-slug/`` (prompt.md + rubric.md), sorted by id."""
+def load_tasks(root: Path | None = None, ids: list[str] | None = None, private: Path | None = None) -> list[Task]:
+    """Tasks from ``tasks/Txx-slug/`` (prompt.md + rubric.md), plus held-out tasks from ``private``,
+    sorted by id. A task id may appear only once across both folders."""
     root = root or ROOT / "tasks"
     tasks = []
     seen: dict[str, str] = {}
-    for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_"))):
+    folders = [
+        (d, False) for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+    ]
+    if private is not None:
+        if not private.is_dir():
+            raise DataError(f"held-out tasks folder {private} does not exist")
+        folders += [
+            (d, True) for d in sorted(p for p in private.iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+        ]
+    for d, held_out in folders:
         m = TASK_DIR_RE.match(d.name)
         if not m:
             raise DataError(f"tasks/{d.name}: folder names must look like T01-short-name")
@@ -185,9 +219,9 @@ def load_tasks(root: Path | None = None, ids: list[str] | None = None) -> list[T
             raise DataError(f"{d.name}/prompt.md: empty brief")
         if len(rubric) != 8:
             raise DataError(f"{d.name}/rubric.md: needs 8 numbered criteria, found {len(rubric)}")
-        tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta))
+        tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta, held_out))
     if ids:
         missing = sorted(set(ids) - {t.id for t in tasks})
         if missing:
             raise DataError(f"no task folder for {', '.join(missing)}")
-    return tasks
+    return sorted(tasks, key=lambda t: t.id)

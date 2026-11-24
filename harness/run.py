@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 from . import arms, suites, traces
-from .data import BASELINE, ROOT, Contestant, Task
+from .data import BASELINE, ROOT, Contestant, Task, outputs_root, runs_root
 from .env import child_env
 
 MAX_INFRA_ATTEMPTS = 3
@@ -49,7 +49,11 @@ def run_key(task: Task, arm_fp: str, exec_fp: str) -> dict:
 
 
 def run_dir(edition: str, arm: str, task: Task, root: Path = ROOT) -> Path:
-    return root / "runs" / edition / arm / task.id
+    return root / runs_root(task.held_out) / edition / arm / task.id
+
+
+def out_dir(edition: str, arm: str, task: Task, root: Path = ROOT) -> Path:
+    return root / outputs_root(task.held_out) / edition / arm / task.id
 
 
 def _metas(d: Path) -> list[tuple[Path, dict]]:
@@ -76,7 +80,7 @@ def set_aside_stale(edition: str, arm: str, task: Task, key: dict, root: Path = 
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     dest = d / "stale" / stamp
     dest.mkdir(parents=True)
-    out_d = root / "outputs" / edition / arm / task.id
+    out_d = out_dir(edition, arm, task, root)
     for f, _m in stale:
         for p in (f, f.with_suffix(".jsonl"), out_d / f"{f.stem}.md"):
             if p.exists():
@@ -173,7 +177,7 @@ def keep_runs(
 ) -> dict:
     """Keep each run of a `claude plugin eval` result as ok or failed; log the others for a rerun."""
     d = run_dir(edition, arm, task, root)
-    out_d = root / "outputs" / edition / arm / task.id
+    out_d = out_dir(edition, arm, task, root)
     d.mkdir(parents=True, exist_ok=True)
     out_d.mkdir(parents=True, exist_ok=True)
     counts = {"kept": 0, "failed": 0, "infra": 0, "limit": 0}

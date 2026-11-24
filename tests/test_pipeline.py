@@ -10,7 +10,7 @@ import pytest
 from conftest import trace_lines
 
 from harness import judge, openrouter, run, summarize
-from harness.data import ROOT, Contestant, load_tasks
+from harness.data import ROOT, Contestant, DataError, load_tasks
 from harness.tables import read_csv
 
 EXECUTOR = {"model": "claude-test", "runs_per_task": 2, "max_turns": 5, "concurrency": 1}
@@ -798,3 +798,65 @@ def test_calibration_skips_pairs_no_judge_saw(workspace, tmp_path, monkeypatch):
     assert sorted(p["judged"] for p in pairs) == ["False", "True"]
     with pytest.raises(SystemExit, match="only 1 judged pairs"):
         calibrate.sample("jk", [task], "vendor/judge-1", n=2, root=root)
+
+
+def test_position_bias_counts_same_slot_and_disagreements():
+    from harness import stats
+
+    pairs = [
+        {"first": "A", "second": "B", "judged": "True"},  # agree: win
+        {"first": "A", "second": "A", "judged": "True"},  # same slot
+        {"first": "tie", "second": "B", "judged": "True"},  # disagree
+        {"first": "tie", "second": "tie", "judged": "True"},  # agree: tie
+        {"first": "B", "second": "A", "judged": "False"},  # decided without a judge: left out
+        {"first": "", "second": "A", "judged": "True"},  # a failed call: left out
+    ]
+    bias = stats.position_bias(pairs)
+    assert bias == {
+        "judged_pairs": 4,
+        "same_slot": 1,
+        "same_slot_rate": 0.25,
+        "disagreement": 2,
+        "disagreement_rate": 0.5,
+    }
+
+
+def test_held_out_tasks_stay_private_and_aggregate(workspace, tmp_path, monkeypatch):
+    import shutil as sh
+
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    private = tmp_path / "private"
+    private.mkdir()
+    sh.copytree(ROOT / "tasks" / "T12-genai-feature-spec", private / "T12-genai-feature-spec")
+    public_root = tmp_path / "public"
+    public_root.mkdir()
+    sh.copytree(ROOT / "tasks" / "T01-prd-from-brief", public_root / "T01-prd-from-brief")
+    tasks = load_tasks(public_root, private=private)
+    assert [(t.id, t.held_out) for t in tasks] == [("T01", False), ("T12", True)]
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "ho", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    # Held-out traces and answers quote the brief: never in the public folders.
+    assert (root / "runs-private" / "ho" / "acme" / "T12" / "1.json").is_file()
+    assert (root / "outputs-private" / "ho" / "acme" / "T12" / "1.md").is_file()
+    assert not (root / "runs" / "ho" / "acme" / "T12").exists()
+
+    def fake(prompt):
+        if "<answer_a>" in prompt:
+            a = re.search(r"<answer_a>(.*?)</answer_a>", prompt, re.DOTALL).group(1)
+            return {"text": json.dumps({"winner": "A" if "Better" in a else "B"})}
+        return {"text": json.dumps({"met": [True] * 8})}
+
+    judge.judge_edition("ho", tasks, CONFIG, root=root, call=fake, judge_dir=root / "judge")
+    jdir = root / "results" / "ho" / "judges" / "vendor--judge-1"
+    assert any((jdir / "cache-private").iterdir()) and any((jdir / "cache").iterdir())
+    summarize.summarize("ho", [c], CONFIG, root=root, tasks=tasks)
+    md = (root / "results" / "ho" / "summary.md").read_text()
+    assert "| Repo | T01 | held-out |" in md and "T12" not in md
+    assert "## Public and held-out tasks" in md
+    cost = read_csv(jdir / "eval_cost.csv")
+    assert [r["task"] for r in cost] == ["T01", "held-out", "TOTAL"]
+    with pytest.raises(DataError, match="already used"):
+        sh.copytree(ROOT / "tasks" / "T01-prd-from-brief", private / "T01-prd-from-brief")
+        load_tasks(public_root, private=private)

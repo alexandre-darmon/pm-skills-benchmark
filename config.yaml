@@ -1,6 +1,11 @@
 # Settings for one edition of the benchmark. Committed before the run (PRD §5.6, §5.8).
 edition: "2026-12"
 
+tasks:
+  # Held-out briefs (PRD §5.1) live outside this public repo; only aggregate results are
+  # published. Set the folder here or in $PMSB_PRIVATE_TASKS (e.g. a private repo's tasks/).
+  private_dir: null
+
 executor:
   model: claude-sonnet-5-5        # D1: exact model ID, to confirm before the full run
   min_claude_code: "2.1.269"      # claude plugin eval

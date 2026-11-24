@@ -147,3 +147,32 @@ def p90(values):
         return None
     k = max(0, math.ceil(0.9 * len(values)) - 1)
     return values[k]
+
+
+def position_bias(pairs: list[dict]) -> dict:
+    """How much the judge's pick depended on the order, over pairs a judge actually decided.
+
+    ``same_slot``: the judge picked the same position in both orders (A then A, or B then B), so
+    the position, not the content, decided; the two-order rule turns these into ties.
+    ``disagreement``: the two orders gave different verdicts for the repo (same_slot included).
+    """
+
+    def decided(p):
+        return (
+            str(p.get("judged", "True")) == "True"
+            and p.get("first") not in (None, "")
+            and p.get("second") not in (None, "")
+        )
+
+    judged = [p for p in pairs if decided(p)]
+    same = sum(1 for p in judged if p["first"] == p["second"] and p["first"] != "tie")
+    disagree = sum(1 for p in judged if pair_verdict(p["first"], p["second"]) == "tie" and p["first"] != p["second"])
+    disagree += same
+    n = len(judged)
+    return {
+        "judged_pairs": n,
+        "same_slot": same,
+        "same_slot_rate": same / n if n else None,
+        "disagreement": disagree,
+        "disagreement_rate": disagree / n if n else None,
+    }

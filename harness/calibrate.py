@@ -30,7 +30,10 @@ def sample(edition: str, tasks: list[Task], model: str, *, n: int = 30, seed: in
     pairs = [
         p
         for p in read_csv(judge_folder(edition, model, root) / "pairs.csv")
-        if p.get("verdict") and p.get("judged", "True") == "True"  # only pairs a judge actually decided
+        if p.get("verdict")
+        and p.get("judged", "True") == "True"  # only pairs a judge actually decided
+        # held-out briefs are never shown outside the private folder
+        and not any(t.held_out for t in tasks if t.id == p["task"])
     ]
     if len(pairs) < n:
         raise SystemExit(f"only {len(pairs)} judged pairs in results/{edition}: run the judge first, or lower --n")

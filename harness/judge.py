@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import blind, claude_judge, openrouter, run, stats, suites
-from .data import BASELINE, ROOT, Task
+from .data import BASELINE, ROOT, Task, outputs_root, runs_root
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
@@ -107,9 +107,11 @@ def kept(
     exec_fp = run.executor_fingerprint(executor) if executor else None
     out: dict = {}
     skipped = 0
-    base = root / "runs" / edition
     hashes = {t.id: suites.task_hash(t) for t in (tasks or {}).values()}
-    files = sorted(base.glob("*/T*/*.json"), key=lambda p: (p.parent.parent.name, p.parent.name, int(p.stem)))
+    files = sorted(
+        [f for held in (False, True) for f in (root / runs_root(held) / edition).glob("*/T*/*.json")],
+        key=lambda p: (p.parent.parent.name, p.parent.name, int(p.stem)),
+    )
     for meta_file in files:
         meta = json.loads(meta_file.read_text())
         arm, task, n = meta_file.parent.parent.name, meta_file.parent.name, int(meta_file.stem)
@@ -123,7 +125,8 @@ def kept(
             continue
         if meta.get("status", "ok") not in ("ok", "failed"):
             continue
-        answer_file = root / "outputs" / edition / arm / task / f"{n}.md"
+        held = meta_file.parents[3].name == runs_root(True)
+        answer_file = root / outputs_root(held) / edition / arm / task / f"{n}.md"
         answer = answer_file.read_text(encoding="utf-8") if answer_file.is_file() else ""
         out.setdefault(arm, {}).setdefault(task, []).append((n, meta, answer))
     if skipped:
@@ -242,6 +245,8 @@ def jobs(runs: dict, tasks: dict[str, Task], names: list[str], judge_dir: Path =
                             "prompt": pair_t.format(brief=task.prompt.strip(), rubric=rubric, answer_a=x, answer_b=y),
                         }
                     )
+    for j in out:
+        j["held_out"] = tasks[j["task"]].held_out
     return out
 
 
@@ -279,7 +284,10 @@ def run_jobs(
         if "decided" in job:  # a failed run: no judge call
             return {**job, "text": "", "cost_usd": 0.0, "error": None, "cached": False}
         key = cache_key(model, system, job["prompt"])
-        path = cache_dir / f"{key}.json"
+        # A held-out task's replies quote its brief: they go to a git-ignored folder.
+        folder = cache_dir.with_name("cache-private") if job.get("held_out") else cache_dir
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{key}.json"
         if path.is_file():
             try:  # an unreadable or unusable cache entry is a miss, never a crash
                 reply = json.loads(path.read_text())
@@ -403,7 +411,13 @@ def judge_edition(
     system = template("system.md", judge_dir)
     out = judge_folder(edition, model, root)
     todo_calls = [j for j in todo if "decided" not in j]
-    cached = sum(1 for j in todo_calls if (out / "cache" / f"{cache_key(model, system, j['prompt'])}.json").is_file())
+    cached = sum(
+        1
+        for j in todo_calls
+        if (
+            out / ("cache-private" if j.get("held_out") else "cache") / f"{cache_key(model, system, j['prompt'])}.json"
+        ).is_file()
+    )
     print(
         f"{len(todo_calls)} judge calls ({cached} cached) with {model}; "
         f"{sum(len(j['prompt']) for j in todo_calls) // 4:,} prompt tokens (rough)",

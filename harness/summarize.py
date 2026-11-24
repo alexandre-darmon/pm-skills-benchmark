@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 
 from . import stats, traces
-from .data import BASELINE, ROOT, Contestant, Task
+from .data import BASELINE, ROOT, Contestant, Task, runs_root
 from .judge import judge_folder, kept, provider
 from .tables import read_csv, write_csv
 
@@ -72,7 +72,8 @@ def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task
 def collect_reruns(edition: str, root: Path = ROOT) -> list[dict]:
     """Executor attempts that are not results: infra or limit failures (attempts.jsonl) and stale runs."""
     out = []
-    for arm_dir in sorted((root / "runs" / edition).glob("*/")):
+    arm_dirs = [d for held in (False, True) for d in sorted((root / runs_root(held) / edition).glob("*/"))]
+    for arm_dir in arm_dirs:
         for task_dir in sorted(arm_dir.glob("T*/")):
             attempts = task_dir / "attempts.jsonl"
             if attempts.is_file():
@@ -202,6 +203,29 @@ def picks(table1: list[dict]) -> dict:
     return out
 
 
+def public_vs_held_out(table1: list[dict], pairs: list[dict], held: set[str], config: dict) -> list[dict]:
+    """Per repo, the win rate on public tasks (with its interval) and on held-out tasks. A held-out
+    rate outside the public interval is reported: the public briefs may have been tuned for (§5.1)."""
+    draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
+    out = []
+    for r in table1:
+        public: dict = {}
+        hidden: dict = {}
+        for p in pairs:
+            if p["arm"] == r["arm"]:
+                (hidden if p["task"] in held else public).setdefault(p["task"], []).append(p["verdict"] or None)
+        pw = stats.win_rate(public, draws=draws)
+        hw = stats.win_rate(hidden, draws=200)
+        diverges = (
+            hw["win_rate"] is not None
+            and pw["ci_low"] is not None
+            and not (pw["ci_low"] <= hw["win_rate"] <= pw["ci_high"])
+        )
+        out.append({"repo": r["repo"], "public": pw["win_rate"], "public_low": pw["ci_low"],
+                    "public_high": pw["ci_high"], "held_out": hw["win_rate"], "diverges": diverges})  # fmt: skip
+    return out
+
+
 def eval_cost(runs: list[dict], calls: list[dict], reruns: list[dict] | None = None) -> list[dict]:
     """Table 4: per task, executor (API-equivalent estimate) and judge, never merged.
 
@@ -243,8 +267,17 @@ def markdown(
     cost: list[dict],
     config: dict,
     judge_model: str,
+    held: set[str] | None = None,
+    split: list[dict] | None = None,
 ) -> str:
+    """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1)."""
+    held = held or set()
+
+    def alias(task: str) -> str:
+        return "held-out" if task in held else task
+
     on_claude = provider(judge_model) == "claude"
+    bias = stats.position_bias(pairs)
     level = int(config.get("stats", {}).get("level", 0.95) * 100)
     beats = sum(1 for r in table1 if r["beats_baseline"] == "yes")
     named = picks(table1)
@@ -258,6 +291,13 @@ def markdown(
         f"Judge: `{judge_model}` · Win rate = (wins + ½ ties) / pairs, {level}% interval resampling tasks then runs. "
         '"Beats" means the whole interval is above 50%; repos whose intervals overlap share a rank.',
     ]
+    if bias["judged_pairs"]:
+        lines += [
+            "",
+            f"Position bias of the judge: on {bias['same_slot']} of {bias['judged_pairs']} pairs "
+            f"({bias['same_slot_rate']:.0%}) it picked the same slot in both orders; the two orders disagreed on "
+            f"{bias['disagreement']} ({bias['disagreement_rate']:.0%}). Each disagreement counts as a tie.",
+        ]
     if len(versions) > 1:
         lines += ["", "⚠ Runs come from several Claude Code versions; only same-version pairs were judged."]
     if on_claude:
@@ -306,10 +346,26 @@ def markdown(
             "Costs and latencies are comparable (no repo above "
             f"{config.get('guardrails', {}).get('cost_multiplier', 3)}× the baseline); the difference is in quality.",
         ]
-    tasks = sorted({p["task"] for p in pairs})
+    if split:
+        lines += [
+            "",
+            "## Public and held-out tasks",
+            "",
+            "| Repo | Public win rate [interval] | Held-out win rate | Held-out outside the public interval |",
+            "| --- | --- | --- | --- |",
+        ]
+        for r in split:
+            ci = "" if r["public_low"] is None else f" [{r['public_low'] * 100:.0f}, {r['public_high'] * 100:.0f}]"
+            lines.append(
+                f"| `{r['repo']}` | {_pct(r['public'])}{ci} | {_pct(r['held_out'])} | "
+                f"{'**yes**' if r['diverges'] else 'no'} |"
+            )
+    public = sorted({p["task"] for p in pairs} - held)
+    tasks = public + (["held-out"] if held & {p["task"] for p in pairs} else [])
     lines += [
         "",
-        "## Table 2: per task (W/T/L across runs)",
+        "## Table 2: per task (W/T/L across runs)"
+        + (f"; the {len(held)} held-out tasks in one column" if held else ""),
         "",
         "| Repo | " + " | ".join(tasks) + " |",
         "| --- | " + " | ".join("---" for _ in tasks) + " |",
@@ -317,7 +373,7 @@ def markdown(
     for r in table1:
         cells = []
         for t in tasks:
-            v = [p["verdict"] for p in pairs if p["arm"] == r["arm"] and p["task"] == t]
+            v = [p["verdict"] for p in pairs if p["arm"] == r["arm"] and alias(p["task"]) == t]
             cells.append(f"{v.count('win')}/{v.count('tie')}/{v.count('loss')}" if v else "—")
         lines.append(f"| `{r['repo']}` | " + " | ".join(cells) + " |")
     lines += [
@@ -328,8 +384,8 @@ def markdown(
         "| --- | --- | --- | --- |",
     ]
     for arm in sorted({x["arm"] for x in runs} - {BASELINE}):
-        for t in sorted({x["task"] for x in runs if x["arm"] == arm}):
-            rr = [x for x in runs if x["arm"] == arm and x["task"] == t]
+        for t in sorted({alias(x["task"]) for x in runs if x["arm"] == arm}):
+            rr = [x for x in runs if x["arm"] == arm and alias(x["task"]) == t]
             counts: dict = {}
             for x in rr:
                 for name in filter(
@@ -405,11 +461,29 @@ def summarize(
         else read_csv(jdir / "judge_calls.csv")
     )
     table1 = repo_table(runs, pairs, rubric, contestants, config)
-    cost = eval_cost(runs, calls, collect_reruns(edition, root))
+    held = {t.id for t in tasks or [] if t.held_out}
+    split = public_vs_held_out(table1, pairs, held, config) if held else None
+
+    def hide(rows):  # Table 4 shows the held-out tasks as one row
+        return [{**r, "task": "held-out" if r.get("task") in held else r.get("task")} for r in rows]
+
+    cost = eval_cost(hide(runs), hide(calls), hide(collect_reruns(edition, root)))
     jdir.mkdir(parents=True, exist_ok=True)
     write_csv(jdir / "eval_cost.csv", cost)
     write_csv(jdir / "repos.csv", [{**r, "flags": ";".join(r["flags"])} for r in table1])
-    md = markdown(edition, table1, runs=runs, pairs=pairs, cost=cost, config=config, judge_model=judge_model)
+    md = markdown(
+        edition,
+        table1,
+        runs=runs,
+        pairs=pairs,
+        cost=cost,
+        config=config,
+        judge_model=judge_model,
+        held=held,
+        split=split,
+    )
+    bias = stats.position_bias(pairs)
+    (jdir / "position_bias.json").write_text(json.dumps(bias, indent=2) + "\n")
     (jdir / "summary.md").write_text(md, encoding="utf-8")
     headline = judge_model == config["judge"]["model"]
     if headline:

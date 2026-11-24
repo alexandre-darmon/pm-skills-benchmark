@@ -12,3 +12,7 @@ results/smoke*/
 runs/dev*/
 outputs/dev*/
 results/dev*/
+# Held-out tasks: their traces, answers and judge replies quote the private briefs.
+runs-private/
+outputs-private/
+results/**/cache-private/

@@ -9,9 +9,17 @@ import subprocess
 import sys
 
 from . import arms, calibrate, judge, run, summarize
-from .data import BASELINE, ROOT, DataError, load_config, load_contestants, load_tasks
+from .data import BASELINE, ROOT, DataError, load_config, load_contestants, private_tasks_dir
+from .data import load_tasks as _load_tasks
 
 CACHE = ROOT / ".cache" / "repos"
+
+
+def load_tasks(ids=None):
+    """Public tasks plus the held-out ones, when their private folder is configured."""
+    return _load_tasks(ids=ids, private=private_tasks_dir(load_config()))
+
+
 BUILD = ROOT / "build"
 
 
