@@ -53,8 +53,11 @@ def _esc(s) -> str:
     return html.escape(str(s), quote=True)
 
 
-def _pts(v: float, digits: int = 1) -> str:
-    """A gain in points, signed; zero (and anything that rounds to it) without a sign."""
+def _pts(v: float, digits: int | None = 1) -> str:
+    """A gain in points, signed; zero (and anything that rounds to it) without a sign. ``digits=None``:
+    one decimal under 1 point, none above, as in the summary tables (so -0.2 never prints as 0)."""
+    if digits is None:
+        digits = 1 if abs(v) < 1 else 0
     text = f"{v:+.{digits}f}"
     return text[1:] if float(text) == 0 else text
 
@@ -198,9 +201,9 @@ def pm_index(repos: list[dict], meta: dict | None = None, f=None) -> str:
         out.append(f'<circle cx="{sx(mine):.1f}" cy="{y}" r="7" fill="{VIOLET}"><title>{_esc(r["repo"])}: {mine:.0f}'
                    "</title></circle>")  # fmt: skip
         out.append(f["mono"](f"{mine:.0f}", cols[0], y + 5, 13, INK))
-        interval = "" if lo is None or hi is None else f"  [{_pts(10 * lo, 0)}, {_pts(10 * hi, 0)}]"
+        interval = "" if lo is None or hi is None else f"  [{_pts(10 * lo, None)}, {_pts(10 * hi, None)}]"
         verdict = str(r.get("beats_baseline") or "n/a")
-        out.append(f["mono"](f"{_pts(10 * gain, 0)}{interval}" if gain is not None else "—", cols[1], y + 5, 13,
+        out.append(f["mono"](f"{_pts(10 * gain, None)}{interval}" if gain is not None else "—", cols[1], y + 5, 13,
                              VIOLET if verdict == "yes" else INK))  # fmt: skip
         flags = [x for x in str(r.get("flags") or "").split(";") if x]
         out.append(f["mono"](verdict + (f"  {'+'.join(flags)} flag" if flags else ""), cols[2], y + 5, 13,
@@ -321,28 +324,47 @@ def _scatter(points, *, f, meta, xkey, xlabel, xmax, xticks, xfmt, title, notes,
         out.append(f["mono"](f"guardrail {xfmt(vline)}", x(vline) + 6, top + plot_h - 8, 12, FAINT))
     out.append(f["mono"]("gain over Claude alone, PM Index points", MARGIN, top - 22, 12, FAINT))
     out.append(f["mono"](xlabel, (left + right) / 2, top + plot_h + 48, 12, FAINT, "middle"))
-    placed: list[tuple] = []
+    dots = []
     for p, yv in zip(points, gains, strict=True):
         xv = _num(p.get(xkey))
         if xv is None or yv is None:
             continue
+        dots.append((p, xv, yv, x(xv), y(yv)))
         tip = f"{p['repo']}: gain {_pts(yv, 0)}, {xlabel} {xfmt(xv)}"
-        out.append(
-            f'<circle cx="{x(xv):.1f}" cy="{y(yv):.1f}" r="7" fill="{VIOLET}"><title>{_esc(tip)}</title></circle>'
+        out.append(  # a surface ring keeps overlapping dots apart
+            f'<circle cx="{x(xv):.1f}" cy="{y(yv):.1f}" r="7" fill="{VIOLET}" stroke="{WHITE}" stroke-width="2">'
+            f"<title>{_esc(tip)}</title></circle>"
         )
-        right_side = x(xv) > left + (right - left) * 0.6  # label to the left near the right edge
-        label = _short(p["repo"], 30)
+
+    def clash(box, mine) -> bool:
+        """Over another label, over another repo's dot, or out of the plot."""
+        if box[0] < left - 40 or box[2] > right + 4 or box[1] < top - 6 or box[3] > top + plot_h + 6:
+            return True
+        if any(b[0] < box[2] and box[0] < b[2] and b[1] < box[3] and box[1] < b[3] for b in placed):
+            return True
+        return any(
+            k != mine and cx - 10 < box[2] and box[0] < cx + 10 and cy - 10 < box[3] and box[1] < cy + 10
+            for k, (_p, _x, _y, cx, cy) in enumerate(dots)
+        )
+
+    placed: list[tuple] = []
+    for k, (p, _xv, _yv, cx, cy) in enumerate(dots):
+        label = _short(p["repo"], 36)
         lw = f["mono"].width(label, 12.5)
-        lx, anchor = (x(xv) - 14, "end") if right_side else (x(xv) + 14, "start")
-        x_lo = lx - lw if right_side else lx
-        ly = y(yv) + 4
-        for shift in (0, 15, -15, 30, -30):  # first free slot: labels never print over each other
-            box = (x_lo, ly + shift - 11, x_lo + lw, ly + shift + 3)
-            if not any(b[0] < box[2] and box[0] < b[2] and b[1] < box[3] and box[1] < b[3] for b in placed):
-                ly += shift
+        prefer_left = cx > left + (right - left) * 0.6  # near the right edge, the left side first
+        sides = ("left", "right") if prefer_left else ("right", "left")
+        options = [(side, shift) for side in sides for shift in (0, 15, -15, 30, -30, 45, -45)]
+        chosen = None
+        for side, shift in options:  # the first free slot: no label over another label or another dot
+            x_lo = cx - 14 - lw if side == "left" else cx + 14
+            box = (x_lo, cy + 4 + shift - 11, x_lo + lw, cy + 4 + shift + 3)
+            if not clash(box, k):
+                chosen = (side, shift, box)
                 break
-        placed.append((x_lo, ly - 11, x_lo + lw, ly + 3))
-        out.append(f["mono"](label, lx, ly, 12.5, INK, anchor))
+        side, shift, box = chosen or (sides[0], 0, (cx + 14, cy - 7, cx + 14 + lw, cy + 7))
+        placed.append(box)
+        lx, anchor = (cx - 14, "end") if side == "left" else (cx + 14, "start")
+        out.append(f["mono"](label, lx, cy + 4 + shift, 12.5, INK, anchor))
     out += _notes(f, notes, top + plot_h + 80)
     return _card(h, title, out)
 
