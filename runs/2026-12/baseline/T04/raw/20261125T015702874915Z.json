@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-25T01:55:13.672Z",
+  "durationSeconds": 109,
+  "costUsd": 0.4146276,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/baseline",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T04-metric-drop-diagnosis",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "bench-host",
+        "version": "0.0.0",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/baseline"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T04-metric-drop-diagnosis",
+      "dir": "evals/T04-metric-drop-diagnosis",
+      "source": "prose",
+      "promptMarkdown": "I'm the PM for Fareway, the ticketing app of a regional transit authority in Portugal: buses and trams, 1.1 million residents, four fare zones. About 40% of all fares are now sold in the app; the rest at the authority's ticket machines and kiosks.\n\nIn-app ticket purchases fell 17%: 848,000 in weeks 23 to 26 (June) against 707,000 in weeks 28 to 31 (July). The authority's board has noticed. On Monday I present to the transport director and the board; they want a first answer then and a firm one two weeks later.\n\nWhat happened around that time:\n- Schools closed for the summer on 26 June. Over the same weeks last year, in-app purchases fell 10%; last year, schools closed on 19 June.\n- On 1 July we released version 5.0. Its new checkout requires an account; guest checkout is gone. Before 5.0, 38% of single-ticket purchases were made as a guest. Our security officer pushed for this after a fraud wave in the spring, when chargebacks reached 1.8% of the value of guest purchases (0.2% for account purchases).\n- 5.0 went to all iOS users at once. On Android (58% of purchases), the staged rollout was paused at 50% on 3 July because of an unrelated crash, so half of Android users are still on 4.9, with guest checkout. The crash fix is ready, and the mobile team wants to resume the rollout next week.\n- 5.0 also replaced our analytics library. Every purchase count in this note comes from app analytics.\n- Also on 1 July, the authority switched on contactless bank-card tap-on on every bus in Zone 1 (the city centre). That isn't our project; the payment processor sends us daily tap counts per zone.\n- Customer support complaints about \"having to create an account\" went from 40 in June to 640 in July.\n\nBy ticket type, with June's average price:\n- single tickets: 70% of June purchases, \u20ac1.90, down 21%;\n- 24-hour passes: 14% of purchases, \u20ac5.50, down 9%;\n- 30-day passes: 16% of purchases, \u20ac36, down 4%.\n\nWhat people are telling me:\n- The transport director wants guest checkout back \"by Friday\". Any change to payments needs app-store review plus the authority's security sign-off, which takes about three weeks.\n- Our analytics lead says purchases per active account are flat at 3.1 per four weeks, so \"the app is fine, fewer people travel in summer\". An active account is a logged-in account that made a purchase.\n- Finance says app fare revenue for the same weeks, from the payment processor's settlement reports, is down only 2% \"because 30-day passes are most of the money\", so \"this isn't a big problem\".\n- Marketing says it's the summer and we should wait for September.\n\nI have one data analyst full-time. We can query in-app purchases by platform, app version, ticket type, zone, guest or account, and day, for this year and last year.\n\nWrite the diagnosis I'll take to Monday's meeting: what is most likely going on, how we'll confirm it, and what we do in the meantime. Give the whole diagnosis in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.1418792,
+            "judgeCostUsd": 0,
+            "durationSeconds": 109,
+            "startedAt": "2026-11-25T01:55:13.701Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-Ilw2li/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.1360392,
+            "judgeCostUsd": 0,
+            "durationSeconds": 102,
+            "startedAt": "2026-11-25T01:55:13.701Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-LRcp3p/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.1367092,
+            "judgeCostUsd": 0,
+            "durationSeconds": 104,
+            "startedAt": "2026-11-25T01:55:13.701Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-0x3UJI/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 0,
+    "overallPassRate": 0
+  }
+}

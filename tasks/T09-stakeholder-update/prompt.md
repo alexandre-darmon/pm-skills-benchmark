@@ -1,0 +1,16 @@
+I'm the PM for self-service claims at Northvale Mutual, a Canadian home and auto insurer with 1.3 million policies. The project lets customers file auto glass and minor collision claims in our mobile app, with photos, instead of calling us. National launch is planned for 3 March.
+
+Every Wednesday evening I send an update to the steering committee: the COO (our sponsor), the CFO, the VP of Claims and the Chief Privacy Officer. They read it on their phones before Thursday's 8 a.m. meeting, and the COO's rule is 300 words at most. My VP asked me to "keep it positive: the CEO loved the pilot, and 63% beats the 45% in the business case." Today is Wednesday 28 January. Here are my raw notes from this week:
+
+- The pilot in Manitoba ended. It ran 12 weeks and was open to customers who already had our app installed: 1,500 eligible glass and minor collision claims. 63% were filed in the app (target was 50%). Average time to file: 11 minutes in the app against 26 by phone. Satisfaction 4.4 out of 5, against 3.9 for phone claims.
+- The business case assumes 45% of glass and minor collision claims move to the app nationally. That is what justifies 14 fewer call-centre staff from 1 April. HR says that for that date the 60-day notice to the union must go out by this Friday, 30 January, and that once sent it commits us to the reduction.
+- Claims flagged for possible fraud: 3.4% of app claims, against 2.1% for phone claims last year. Several used photos found online. The special investigations unit has 2 investigators and a backlog of 140 cases; they say they can't absorb national volume.
+- Lumenta, our photo damage-assessment vendor, is 3 weeks behind on the integration. Their account manager says they're "90% done". Our QA has 37 open defects, 6 of them critical; 2 of the critical ones caused duplicate payments in the test environment.
+- Lumenta's change request to add a reused-photo check: $240,000. They need our answer by Monday to staff up.
+- Budget: $1.8M approved, $1.62M spent or committed. The project team costs $38,000 a week; the committed figure covers it up to 3 March.
+- Privacy: the photos often show licence plates and other people's faces. The pilot ran under a privacy impact assessment written for Manitoba only. The Chief Privacy Officer's team says the assessment must be updated before a national launch. Their review takes 4 to 6 weeks once they have our data-flow diagram, which I owe them. I can't finish the diagram until Lumenta tells us where it stores the photos. They've promised that for 5 February, and I can send the diagram the next day.
+- Options I see: (A) keep 3 March nationally, without the reused-photo check; (B) move the national launch to 14 April, with the check and the privacy review done; (C) launch in Manitoba and Saskatchewan on 3 March, then nationally on 14 April with the check.
+- I need decisions at Thursday's meeting.
+- Design finished the new icon set. The digital team's monthly dashboard: 41% of our auto customers have the app installed, flat since the summer. The team offsite went well. We moved our tickets to the new tracking tool. Lumenta has a new account manager, Sam.
+
+Write this week's update to the steering committee. Give the whole update in your reply.

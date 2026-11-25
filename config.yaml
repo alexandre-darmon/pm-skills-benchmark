@@ -1,0 +1,63 @@
+# Settings for one edition of the benchmark. Committed before the run (PRD §5.6, §5.8).
+edition: "2026-12"
+
+tasks:
+  # Held-out briefs (PRD §5.1) live outside this public repo; only aggregate results are
+  # published. Set the folder here or in $PMSB_PRIVATE_TASKS (e.g. a private repo's tasks/).
+  private_dir: null
+
+executor:
+  model: claude-sonnet-5-5        # D1: exact model ID, to confirm before the full run
+  min_claude_code: "2.1.269"      # claude plugin eval
+  runs_per_task: 3
+  max_turns: 15
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Task]   # no Write/Bash: answers come back in the reply
+  concurrency: 3                  # claude plugin eval -j (1-8): the 3 runs of a task side by side; one rate limit
+  max_cost_usd_per_call: 25       # --max-cost-usd for one arm × one task (API-equivalent estimate)
+  # Environment for every executor run. Built from an allowlist (harness/env.py): nothing from
+  # the caller's environment passes but the system basics, proxy and Anthropic auth, so no secret
+  # reaches a contestant's hooks and no inherited setting changes how the model works. Anything
+  # set here is pinned and part of each run's fingerprint. Claude Code's bundled skills are
+  # switched off: they differ between builds and machines, and "Claude alone" must be the same
+  # everywhere.
+  env:
+    CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: "1"
+  # Builtin plugins of the Claude Code build that runs the benchmark. `claude plugin eval` gives
+  # each run its own configuration folder, so they cannot be switched off for the executor: they
+  # are tolerated, identical in every arm (Claude alone included), listed with the results, and
+  # never counted as a repo's skills. Any other plugin the arm did not install makes the run
+  # refused and rerun. The Claude judge runs with them switched off.
+  environment_plugins:
+    - cc-plugin-agents-md
+    - cc-plugin-telemetry
+    - cc-plugin-privacy
+    - cc-plugin-plugin-authoring
+
+judge:
+  # For now the judge runs on the author's Claude account (claude -p, no API key). Executor and
+  # judge are then the same family: a self-preference risk, reported as such. Before publication
+  # the same answers are graded again by judges from other vendors, each in its own folder:
+  #   python -m harness judge --model openai/gpt-6.1-sol      (OpenRouter, billed)
+  #   python -m harness judge --model typesafe/jev-1.14       (decision model, OpenRouter)
+  # Quality is the strict 10-criterion rubric only: one call per answer.
+  model: claude-opus-5-5
+  pairwise: false             # true adds a secondary pairwise comparison against the baseline (2 calls per pair)
+  concurrency: 4
+  env:                        # pinned environment for the Claude judge, as for the executor
+    CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: "1"
+  max_tokens: 4000            # OpenRouter judges only
+  allow_held_out_on_jev: false  # the Decisions API offers no no-retention routing
+
+guardrails:
+  cost_multiplier: 3              # flag when median tokens per run > 3× the baseline
+  latency_multiplier: 3           # flag when median seconds per run > 3× the baseline
+
+stats:
+  bootstrap_draws: 10000
+  level: 0.95
+
+pilot:
+  tasks: [T01, T12]
+  arms: [baseline, phuryn-pm-skills, deanpeters-product-manager-skills]
+  runs_per_task: 3
