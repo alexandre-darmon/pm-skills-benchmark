@@ -35,12 +35,22 @@ def command(model: str, system: str) -> list[str]:
 
 
 def chat(
-    system: str, prompt: str, model: str, *, timeout: int = 600, runner=subprocess.run, pinned: dict | None = None
+    system: str,
+    prompt: str,
+    model: str,
+    *,
+    timeout: int = 600,
+    runner=subprocess.run,
+    pinned: dict | None = None,
+    disabled_plugins: list[str] | tuple[str, ...] = (),
 ) -> dict:
     """One judge call: ``{"text", "cost_usd", "input_tokens", "output_tokens", "served_model"}``.
 
     ``pinned`` holds the judge's environment settings from config.yaml (``judge.env``)."""
-    env = child_env(pinned, drop_api_key=True)
+    from .env import isolated_config  # noqa: PLC0415
+    from .run import CONFIG_DIR  # noqa: PLC0415
+
+    env = child_env(pinned, drop_api_key=True, config_dir=isolated_config(CONFIG_DIR, disabled_plugins))
     with tempfile.TemporaryDirectory() as cwd:  # empty folder: no CLAUDE.md, no skill, no repo context
         done = runner(
             command(model, system),

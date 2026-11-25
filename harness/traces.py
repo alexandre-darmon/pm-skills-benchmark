@@ -11,7 +11,14 @@ import re
 from pathlib import Path
 
 # Rate/usage limits end a run early. Such a run is rerun, never scored (PRD §5.2).
-LIMIT_MARKERS = ("usage limit", "rate limit", "rate_limit", "overloaded", "quota", "limit reached")
+LIMIT_MARKERS = (
+    "usage limit", "rate limit", "rate_limit", "overloaded", "quota", "limit reached", "hit your limit",
+    "hit your 5-hour limit", "hit your weekly limit", "reached your limit", "out of usage", "out of extra usage",
+    "usage credits",
+)  # fmt: skip
+# A timeout counts against the infrastructure only when Claude Code spent a real share of it
+# backing off on API errors; one short retry early in a slow run does not excuse the run.
+MATERIAL_BACKOFF_SHARE = 0.2
 LIMIT_STATUS = {429, 529}
 # HTTP codes only as whole numbers: "timed out after 1500s" holds 500 but is not an API error.
 LIMIT_CODE = re.compile(r"(?<![\w.])(?:429|529)(?![\w.])")
@@ -71,6 +78,7 @@ def parse(path: Path | str) -> dict:
         "api_retries": 0,  # Claude Code backing off on API errors (system/api_retry events)
         "retry_statuses": [],
         "retry_delay_ms": 0,
+        "permission_denials": [],  # tools the agent asked for and was refused
     }
     if not path.is_file():
         out["error"] = "trace missing"
@@ -124,6 +132,7 @@ def parse(path: Path | str) -> dict:
             is_error=bool(result.get("is_error")),
         )
         out["api_error_status"] = result.get("api_error_status")
+        out["permission_denials"] = [str((d or {}).get("tool_name", d)) for d in result.get("permission_denials") or []]
         if out["is_error"]:
             out["error"] = str(result.get("subtype") or "error")
     else:
@@ -145,11 +154,11 @@ TASK_FAILURE_MARKERS = ("timed out", "max_turns", "max turns", "error_max_turns"
 INFRA_MARKERS = (
     "plugins not loaded", "trace missing", "no result event", "wrote no result", "credential", "unauthorized",
     "authentication", "auth error", "api error", "could not start", "econnreset", "network", "5xx",
-    "internal server error",
+    "internal server error", "unexpected plugins", "claude code version changed",
 )  # fmt: skip
 
 
-def classify(error: str | None, parsed: dict) -> str:  # noqa: PLR0911 (one return per outcome)
+def classify(error: str | None, parsed: dict, *, timeout_seconds: float | None = None) -> str:  # noqa: PLR0911
     """How a run ended:
 
     - ``ok``: an answer;
@@ -165,11 +174,18 @@ def classify(error: str | None, parsed: dict) -> str:  # noqa: PLR0911 (one retu
     if parsed.get("error") == "error_max_turns":  # the trace's own outcome: the agent used its turns
         return "task"
     text = str(error).lower()
+    if parsed.get("is_error"):  # the session's own last words often name the limit
+        text += " " + str(parsed.get("answer") or "")[:300].lower()
     if parsed.get("limit_hit") or any(m in text for m in LIMIT_MARKERS) or LIMIT_CODE.search(text):
         return "limit"
     if parsed.get("api_error_status") or any(m in text for m in INFRA_MARKERS) or INFRA_CODE.search(text):
         return "infra"
-    if "timed out" in text and parsed.get("api_retries"):
+    backoff = (parsed.get("retry_delay_ms") or 0) / 1000
+    if (
+        "timed out" in text
+        and parsed.get("api_retries")
+        and backoff >= MATERIAL_BACKOFF_SHARE * (timeout_seconds or 600)
+    ):
         # The clock ran out while Claude Code was backing off on API errors: not the agent's failure.
         statuses = set(parsed.get("retry_statuses") or [])
         return "limit" if statuses & LIMIT_STATUS else "infra"

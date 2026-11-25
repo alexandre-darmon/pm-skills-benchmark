@@ -32,10 +32,11 @@ from pathlib import Path
 
 from . import arms, suites, traces
 from .data import BASELINE, ROOT, Contestant, Task, outputs_root, runs_root
-from .env import child_env
+from .env import child_env, isolated_config
 
 MAX_INFRA_ATTEMPTS = 3
-EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools", "env")
+EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools", "env", "disabled_plugins")
+CONFIG_DIR = ROOT / ".cache" / "claude-config"  # the executor's own Claude configuration (git-ignored)
 
 
 def executor_fingerprint(executor: dict) -> str:
@@ -214,25 +215,46 @@ def keep_runs(
     model: str | None,
     expected_plugins: list[str],
     root: Path = ROOT,
+    asked: int | None = None,
+    timeout_seconds: float | None = None,
 ) -> dict:
-    """Keep each run of a `claude plugin eval` result as ok or failed; log the others for a rerun."""
+    """Keep each run of a `claude plugin eval` result as ok or failed; log the others for a rerun.
+
+    A run is never kept when its session did not load exactly the arm's plugins (a plugin the
+    arm did not install, from the machine or the Claude Code build, would make "Claude alone"
+    not alone), or when it ran on another Claude Code version than the edition's. When the
+    eval returns fewer runs than ``asked`` (a partial result), the shortfall counts as
+    infrastructure failures, logged, and is rerun.
+    """
     d = run_dir(edition, arm, task, root)
     out_d = out_dir(edition, arm, task, root)
     d.mkdir(parents=True, exist_ok=True)
     out_d.mkdir(parents=True, exist_ok=True)
     counts = {"kept": 0, "failed": 0, "infra": 0, "limit": 0}
     call_id = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    (d / "raw").mkdir(exist_ok=True)  # the eval's own result, kept next to the traces (PRD §5.3)
+    (d / "raw" / f"{call_id}.json").write_text(json.dumps(raw, indent=2) + "\n")
     prior_unknown = unknown_failure_calls(edition, arm, task, key, root)
+    pinned = _pinned_version(edition, root)
     cases = [c for c in raw.get("cases", []) if c.get("name") == task.slug]
+    seen = 0
     for case in cases:
         for rs in (case.get("arms") or {}).values():
             for r in rs:
+                seen += 1
                 parsed = traces.parse(r.get("tracePath") or "")
                 error = r.get("error") or parsed["error"]
                 missing = [p for p in expected_plugins if p not in parsed["init_plugins"]]
+                extra = [p for p in parsed["init_plugins"] if p not in expected_plugins and p != arms.HOST_NAME]
                 if not error and missing:
                     error = f"plugins not loaded: {', '.join(missing)}"
-                kind = traces.classify(error, parsed)
+                if not error and extra:
+                    error = (
+                        f"unexpected plugins loaded: {', '.join(extra)} (switch them off in executor.disabled_plugins)"
+                    )
+                if not error and pinned and raw.get("claudeVersion") and raw["claudeVersion"] != pinned:
+                    error = f"Claude Code version changed: {raw['claudeVersion']} vs edition {pinned}"
+                kind = traces.classify(error, parsed, timeout_seconds=timeout_seconds)
                 if kind == "unknown" and prior_unknown + 1 >= MAX_INFRA_ATTEMPTS:
                     kind = "task"  # the same unexplained failure on several calls: the arm's own result
                 if kind in ("infra", "limit", "unknown"):
@@ -275,7 +297,19 @@ def keep_runs(
                 if failed:
                     print(f"  ✗ {arm}/{task.id} run {n}: {str(error)[:200]} (scored as a loss)", file=sys.stderr)
                 _remove_temp(r.get("tracePath"))
+    shortfall = (asked or 0) - seen
+    if shortfall > 0:  # a partial result (cost ceiling, auth failure, interruption): rerun the rest
+        reason = raw.get("partialReason") or "fewer runs than asked"
+        counts["limit" if reason == "auth_failed" else "infra"] += shortfall
+        log_attempt(d, {**key, "call": call_id, "kind": "infra", "error": f"partial result: {reason}"[:500],
+                        "missing_runs": shortfall, "cost_usd": None})  # fmt: skip
+        print(f"  ✗ {arm}/{task.id}: {shortfall} run(s) missing ({reason}), rerun later", file=sys.stderr)
     return counts
+
+
+def _pinned_version(edition: str, root: Path) -> str | None:
+    path = root / "runs" / edition / "edition.json"
+    return json.loads(path.read_text()).get("claude_version") if path.is_file() else None
 
 
 def run_arm(
@@ -330,9 +364,15 @@ def run_arm(
         cmd = command(host, task.slug, missing, raw_path, executor)
         raw_path.unlink(missing_ok=True)  # never re-read a previous call's result
         print(f"$ {' '.join(cmd)}", file=sys.stderr, flush=True)
-        call(cmd, cwd=root, env=child_env(executor.get("env")))
+        config_dir = isolated_config(root / CONFIG_DIR.relative_to(ROOT), executor.get("disabled_plugins") or [])
+        call(cmd, cwd=root, env=child_env(executor.get("env"), config_dir=config_dir))
         if not raw_path.is_file():
             report[task.id] = {"kept": 0, "infra": missing, "error": "claude plugin eval wrote no result"}
+            d = run_dir(edition, arm, task, root)
+            d.mkdir(parents=True, exist_ok=True)
+            log_attempt(d, {**key, "call": datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"),
+                            "kind": "infra", "error": "claude plugin eval wrote no result", "missing_runs": missing,
+                            "cost_usd": None})  # fmt: skip
             continue
         counts = keep_runs(
             json.loads(raw_path.read_text()),
@@ -343,6 +383,8 @@ def run_arm(
             model=executor.get("model"),
             expected_plugins=expected,
             root=root,
+            asked=missing,
+            timeout_seconds=executor.get("timeout_seconds"),
         )
         report[task.id] = counts
         if counts.get("limit"):

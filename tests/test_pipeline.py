@@ -582,11 +582,25 @@ def test_real_repo_trace_is_kept_ok(workspace, tmp_path, monkeypatch):
         "pm-execution",
     ]
     key = {"task_hash": "h", "arm_fingerprint": "a", "executor_fingerprint": "e"}
+    # That session also loaded three plugins of the machine's Claude Code build: refused, rerun.
+    counts = run.keep_runs(raw, "real", "phuryn-pm-skills", task, key=key, model="m", expected_plugins=names, root=root)
+    assert counts == {"kept": 0, "failed": 0, "infra": 1, "limit": 0}
+    attempt = json.loads((root / "runs" / "real" / "phuryn-pm-skills" / "T01" / "attempts.jsonl").read_text())
+    assert "unexpected plugins loaded: cc-plugin-agents-md" in attempt["error"]
+    # The same session without them is kept.
+    lines = []
+    for line in real.read_text().splitlines():
+        e = json.loads(line)
+        if e.get("type") == "system" and e.get("subtype") == "init":
+            e["plugins"] = [x for x in e["plugins"] if not x["name"].startswith("cc-plugin-")]
+        lines.append(json.dumps(e))
+    (d / "trace.jsonl").write_text("\n".join(lines) + "\n")
     counts = run.keep_runs(raw, "real", "phuryn-pm-skills", task, key=key, model="m", expected_plugins=names, root=root)
     assert counts == {"kept": 1, "failed": 0, "infra": 0, "limit": 0}
     meta = json.loads((root / "runs" / "real" / "phuryn-pm-skills" / "T01" / "1.json").read_text())
     assert meta["status"] == "ok" and meta["skills"] == ["pm-execution:create-prd"]
     assert arms.HOST_NAME not in meta["init_plugins"]
+    assert list((root / "runs" / "real" / "phuryn-pm-skills" / "T01" / "raw").glob("*.json"))  # the eval's own result
 
 
 def test_unknown_errors_escalate_per_call_not_per_run(workspace, tmp_path, monkeypatch):

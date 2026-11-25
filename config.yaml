@@ -15,10 +15,22 @@ executor:
   allowed_tools: [Read, Glob, Grep, Skill, Task]   # no Write/Bash: answers come back in the reply
   concurrency: 3                  # claude plugin eval -j (1-8): the 3 runs of a task side by side; one rate limit
   max_cost_usd_per_call: 25       # --max-cost-usd for one arm × one task (API-equivalent estimate)
-  # Environment for every executor run. Variables that change how the model works (effort,
-  # thinking budget, model overrides) are stripped from the caller's environment (harness/env.py);
-  # anything set here is pinned and part of each run's fingerprint. Empty: Claude Code defaults.
-  env: {}
+  # Environment for every executor run. Built from an allowlist (harness/env.py): nothing from
+  # the caller's environment passes but the system basics, proxy and Anthropic auth, so no secret
+  # reaches a contestant's hooks and no inherited setting changes how the model works. Anything
+  # set here is pinned and part of each run's fingerprint. Claude Code's bundled skills are
+  # switched off: they differ between builds and machines, and "Claude alone" must be the same
+  # everywhere.
+  env:
+    CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: "1"
+  # Builtin plugins of the Claude Code build that runs the benchmark, switched off in the
+  # executor's own configuration folder. A run whose session lists any plugin the arm did not
+  # install is refused and rerun, so a missing name here shows up at once.
+  disabled_plugins:
+    - cc-plugin-agents-md@builtin
+    - cc-plugin-telemetry@builtin
+    - cc-plugin-privacy@builtin
+    - cc-plugin-plugin-authoring@builtin
 
 judge:
   # For now the judge runs on the author's Claude account (claude -p, no API key). Executor and
@@ -30,7 +42,8 @@ judge:
   model: claude-opus-5-5
   pairwise: false             # true adds a secondary pairwise comparison against the baseline (2 calls per pair)
   concurrency: 4
-  env: {}                     # pinned environment for the Claude judge, as for the executor
+  env:                        # pinned environment for the Claude judge, as for the executor
+    CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: "1"
   max_tokens: 4000            # OpenRouter judges only
   allow_held_out_on_jev: false  # the Decisions API offers no no-retention routing
 

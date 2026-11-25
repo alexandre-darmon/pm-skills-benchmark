@@ -47,10 +47,10 @@ def judge_folder(edition: str, model: str, root: Path = ROOT, retest: int | None
     return root / "results" / edition / "judges" / name
 
 
-def default_call(model: str, system: str, max_tokens: int, pinned: dict | None = None):
+def default_call(model: str, system: str, max_tokens: int, pinned: dict | None = None, disabled_plugins=()):
     if provider(model) == "claude":
         claude_judge.check_model(model)
-        return lambda prompt: claude_judge.chat(system, prompt, model, pinned=pinned)
+        return lambda prompt: claude_judge.chat(system, prompt, model, pinned=pinned, disabled_plugins=disabled_plugins)
     openrouter.check_model(model)
     if jev.is_decision(model):
 
@@ -600,7 +600,9 @@ def judge_edition(
     )
     if dry_run:
         return {"calls": len(todo_calls), "cached": cached}
-    call = call or default_call(model, system, jcfg.get("max_tokens", 4000), jcfg.get("env"))
+    call = call or default_call(
+        model, system, jcfg.get("max_tokens", 4000), jcfg.get("env"), config["executor"].get("disabled_plugins") or ()
+    )
     out.mkdir(parents=True, exist_ok=True)
     done = run_jobs(
         todo,
