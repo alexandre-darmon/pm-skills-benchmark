@@ -1,0 +1,8 @@
+{
+  "arm": "baseline",
+  "host": "/home/user/pm-skills-benchmark/build/2026-12/baseline",
+  "plugins": [],
+  "plugin_names": [],
+  "proxy": false,
+  "fingerprint": "e71b27f5d23f1b25b9fe9b7e802f9a8e13b585ce1688aafeb6d07cc8f3e23734"
+}
