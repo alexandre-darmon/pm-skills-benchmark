@@ -671,6 +671,16 @@ def test_claude_version_is_pinned_per_edition(workspace, tmp_path, monkeypatch):
             call=call,
             claude_version="2.1.400",
         )
+    # Once `make claude-pinned` installed 2.1.331, run and judge put it first on PATH, once.
+    env = {"PATH": "/usr/bin"}
+    assert run.use_pinned_client("rv", root, environ=env) is None and env["PATH"] == "/usr/bin"
+    client = root / ".cache" / "claude-2.1.331" / "node_modules" / ".bin"
+    client.mkdir(parents=True)
+    (client / "claude").write_text("#!/bin/sh\n")
+    assert run.use_pinned_client("rv", root, environ=env) == client
+    run.use_pinned_client("rv", root, environ=env)
+    assert env["PATH"].split(":") == [str(client), "/usr/bin"]
+    assert run.use_pinned_client("no-such-edition", root, environ=env) is None
 
 
 def test_child_env_strips_behaviour_variables():

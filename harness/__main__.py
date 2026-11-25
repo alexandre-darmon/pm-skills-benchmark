@@ -95,6 +95,8 @@ def cmd_build(args) -> int:
 def cmd_run(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
+    if run.use_pinned_client(edition):
+        print(f"using the edition's own Claude Code client: {run.pinned_client(edition)}", file=sys.stderr)
     ok, have = _version_ok(config["executor"].get("min_claude_code", "0.0.0"))
     if not ok:
         print(
@@ -170,6 +172,7 @@ def cmd_proxy_check(args) -> int:
 def cmd_judge(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
+    run.use_pinned_client(edition)  # the Claude judge runs on the edition's client too
     result = judge.judge_edition(
         edition, load_tasks(), config, model=args.model, dry_run=args.dry_run, retest=args.retest,
         first_runs=args.first_runs,

@@ -25,6 +25,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -114,7 +115,8 @@ def pin_version(edition: str, version: str | None, root: Path = ROOT) -> None:
         if pinned and pinned != version:
             raise SystemExit(
                 f"Claude Code is {version} but edition {edition} ran on {pinned}. Baseline and repo runs must use"
-                " the same client: install that version, or start a new edition."
+                " the same client: `make claude-pinned` installs it into .cache/ (the harness then uses it), or start a"
+                " new edition."
             )
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -316,6 +318,23 @@ def builtin_ids(executor: dict) -> list[str]:
 def _pinned_version(edition: str, root: Path) -> str | None:
     path = root / "runs" / edition / "edition.json"
     return json.loads(path.read_text()).get("claude_version") if path.is_file() else None
+
+
+def pinned_client(edition: str, root: Path = ROOT) -> Path | None:
+    """The edition's own Claude Code client, installed by `make claude-pinned` into
+    .cache/claude-<version>/, if it is there: an edition keeps its client when the machine's updates."""
+    version = _pinned_version(edition, root)
+    folder = root / ".cache" / f"claude-{version}" / "node_modules" / ".bin" if version else None
+    return folder if folder is not None and (folder / "claude").exists() else None
+
+
+def use_pinned_client(edition: str, root: Path = ROOT, environ: dict | None = None) -> Path | None:
+    """Put the edition's own client first on PATH (this process and every child) when installed."""
+    environ = os.environ if environ is None else environ
+    folder = pinned_client(edition, root)
+    if folder is not None and str(folder) not in environ.get("PATH", "").split(os.pathsep):
+        environ["PATH"] = str(folder) + os.pathsep + environ.get("PATH", "")
+    return folder
 
 
 def run_arm(

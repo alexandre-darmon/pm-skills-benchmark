@@ -1,13 +1,18 @@
 EDITION ?= $(shell python3 -c "import yaml;print(yaml.safe_load(open('config.yaml'))['edition'])")
 PY ?= python3
 
-.PHONY: help install fonts banner lint format test check ci fetch build pilot bench add-repo
+.PHONY: help install claude-pinned fonts banner lint format test check ci fetch build pilot bench add-repo
 
 help:            ## list targets
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ —/'
 
 install:         ## dev dependencies (pinned)
 	$(PY) -m pip install -r requirements-dev.txt
+
+claude-pinned:   ## the edition's own Claude Code into .cache/claude-<version> (run and judge then use it)
+	@v=$$($(PY) -c "import json;print(json.load(open('runs/$(EDITION)/edition.json'))['claude_version'])") && \
+	mkdir -p .cache/claude-$$v && cd .cache/claude-$$v && \
+	npm install --no-audit --no-fund --silent @anthropic-ai/claude-code@$$v && ./node_modules/.bin/claude --version
 
 fonts:           ## Geist TTFs for the figures (outlined text, as in the author's other repos)
 	mkdir -p .cache/fonts && cd .cache/fonts && npm pack geist@1.3.1 --silent >/dev/null && \
