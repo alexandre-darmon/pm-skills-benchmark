@@ -101,6 +101,7 @@ Rules:
 - **Proxy plugin.** The harness runs on `claude plugin eval`, which needs a plugin. A repo that ships bare skills is wrapped in a generated plugin: only a `plugin.json` manifest is added, every file stays byte-identical to the pinned commit. The script and the generated manifests are published. The pilot checks that triggering is the same installed bare and through the proxy.
 - **What cannot be tested the same way.** Slash commands only run when a user types them, and no brief names one: they are not tested, and this is stated in the limits and in the coverage column. MCP servers are off by default (they may need network or keys); the decision is recorded per repo in `contestants.yaml`.
 - **Optional diagnostic arm, appendix only:** for repos that ship more than skills (hooks, sub-agents, MCP), a "skills only" arm shows whether the gain comes from the skills or from the rest.
+- **Skills-forced diagnostic arm** (`run --forced`, agreed 2026-11-25): each repo installed as in its arm, with one sentence before the brief asking Claude to load the skills `contestants.yaml` maps to the task (map fixed before any run), on those tasks only. The judge reads the unchanged brief. Reported beside Table 1, never ranked with it: gain over Claude alone, gain as installed on the same tasks, their difference, and how often the forced skill actually ran. It separates "the skills do not trigger" from "the skills do not help" (§2).
 - The list is re-ranked at each rerun. A repo that leaves the top 10 stays in the archive of past editions.
 
 ---

@@ -80,6 +80,8 @@ So this benchmark gives the same 12 PM tasks to Claude with each repo installed 
 
 The four checks at the bottom of the diagram are in section 6.
 
+**A second test: skills forced.** Most skills never fire on their own (section 1), so the main test mostly measures whether they trigger. A diagnostic test measures what they are worth when they run. Each repo is installed exactly as above. On every task that [`contestants.yaml`](contestants.yaml) maps one of its skills to, one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." That map was fixed before any run, so no skill is picked after seeing results. The judge reads the brief without that sentence, blind as always. The result is compared with Claude alone and with the repo as installed, on the same tasks. It is reported next to the ranking, never in it: a real user does not write that sentence.
+
 ## 4. What we tested
 
 The 10 most-starred public repos whose purpose includes PM skills for AI agents. Each is installed as its own README says, limited to its PM content, at a pinned commit. Stars were counted on 2026-11-24. Install details, file by file, are in [`contestants.yaml`](contestants.yaml).
