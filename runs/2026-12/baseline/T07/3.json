@@ -1,0 +1,49 @@
+{
+  "arm": "baseline",
+  "task": "T07",
+  "run": 3,
+  "task_hash": "f22dfd9c41b121d0b31d8b6a43352c15464a574a81483b8efcd28450354f1f59",
+  "arm_fingerprint": "e71b27f5d23f1b25b9fe9b7e802f9a8e13b585ce1688aafeb6d07cc8f3e23734",
+  "executor_fingerprint": "d80d7a7b3f502e18fa6301dde18c350aedae49abfc1b1d428bd016708d3616c9",
+  "status": "ok",
+  "model": "claude-sonnet-5-5",
+  "claude_version": "2.1.331",
+  "started_at": "2026-11-25T02:01:06.248Z",
+  "eval_cost_usd": 0.1250892,
+  "eval_duration_s": 90,
+  "init_plugins": [
+    "bench-host",
+    "cc-plugin-agents-md",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring"
+  ],
+  "init_skills": [
+    "doctor",
+    "plugin-authoring"
+  ],
+  "init_agents": [
+    "claude",
+    "Explore",
+    "general-purpose",
+    "Plan",
+    "statusline-setup"
+  ],
+  "skills": [],
+  "skill_reads": [],
+  "agents": [],
+  "input_tokens": 2,
+  "output_tokens": 10726,
+  "cache_read_tokens": 6092,
+  "cache_creation_tokens": 4304,
+  "cost_usd": 0.1250892,
+  "duration_ms": 89001,
+  "num_turns": 1,
+  "is_error": false,
+  "api_error_status": null,
+  "limit_hit": false,
+  "api_retries": 0,
+  "retry_statuses": [],
+  "retry_delay_ms": 0,
+  "permission_denials": [],
+  "error": null
+}
