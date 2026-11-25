@@ -53,7 +53,11 @@ def api_key(path: Path | None = None) -> str:
 
 
 def post(body: dict, tries: int = 4, opener=urllib.request.urlopen, sleep=time.sleep, path: str = CHAT) -> dict:
+    """POST with retries. A reply carries ``_attempts`` and ``_unconfirmed``: an attempt that timed
+    out or got a gateway error may still have been billed upstream, so the ledger can say the cost
+    it records may be understated."""
     data = json.dumps(body).encode()
+    unconfirmed = 0
     for attempt in range(tries):
         req = urllib.request.Request(
             API + path,
@@ -67,14 +71,19 @@ def post(body: dict, tries: int = 4, opener=urllib.request.urlopen, sleep=time.s
         )
         try:
             with opener(req, timeout=300) as resp:
-                return json.loads(resp.read().decode())
+                reply = json.loads(resp.read().decode())
+                if isinstance(reply, dict):
+                    reply.update({"_attempts": attempt + 1, "_unconfirmed": unconfirmed})
+                return reply
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")[:300]
             if e.code not in RETRY_STATUS or attempt == tries - 1:
                 raise RuntimeError(f"OpenRouter HTTP {e.code}: {detail}") from None
+            unconfirmed += e.code in (408, 524, 504)
         except (urllib.error.URLError, TimeoutError) as e:
             if attempt == tries - 1:
                 raise RuntimeError(f"OpenRouter unreachable: {e}") from None
+            unconfirmed += isinstance(e, TimeoutError)
         sleep(2**attempt * 2)
     raise RuntimeError("unreachable")
 
@@ -100,10 +109,13 @@ def chat(system: str, prompt: str, model: str, max_tokens: int = 4000, send=post
         text = reply["choices"][0]["message"].get("content") or ""
     except Exception as e:
         raise BilledError(str(e)[:200], billed) from None
-    return {
+    out = {
         "text": text,
         "cost_usd": billed,
         "input_tokens": usage.get("prompt_tokens"),
         "output_tokens": usage.get("completion_tokens"),
         "served_model": reply.get("model"),
     }
+    if reply.get("_unconfirmed"):  # earlier attempts may have been billed too: say so in the ledger
+        out["unconfirmed_attempts"] = reply["_unconfirmed"]
+    return out

@@ -18,7 +18,7 @@ Popular PM skill repos collect tens of thousands of GitHub stars. Stars measure 
 
 ## 3. What we tested
 
-The 10 most-starred public repos whose purpose includes PM skills for AI agents, each installed as its README says, at a pinned commit: see [`contestants.yaml`](contestants.yaml). The baseline is Claude Code with no skills installed.
+The 10 most-starred public repos whose purpose includes PM skills for AI agents, each installed as its README says, at a pinned commit: see [`contestants.yaml`](contestants.yaml). The baseline is Claude Code with no skills installed: no plugin, Claude Code's bundled skills switched off, and an environment stripped of the machine's own settings and secrets, so it is the same everywhere.
 
 ## 4. Models used
 

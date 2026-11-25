@@ -118,5 +118,5 @@ def call(job: dict, model: str, send=None) -> dict:
         "input_tokens": usage.get("prompt_tokens"),
         "output_tokens": usage.get("completion_tokens"),
         "served_model": reply.get("model"),
-        "long_context": len(json.dumps(body["state"]).encode()) > LONG_CONTEXT_BYTES,
+        "long_context": len(json.dumps(body).encode()) > LONG_CONTEXT_BYTES,  # the whole request, as documented
     }

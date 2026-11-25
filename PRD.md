@@ -14,7 +14,7 @@ Headline format: **"X of 10 repos beat Claude alone."**
 
 | Item | Value |
 | --- | --- |
-| Contestants | 10 public repos + 1 baseline (Claude Code with no skills) |
+| Contestants | 10 public repos + 1 baseline (Claude Code with no skills, no plugins, bundled skills off) |
 | Tasks | 12 PM tasks, one realistic brief each |
 | Runs | 11 arms × 12 tasks × 3 runs = 396 agent runs |
 | Axes | Quality first · Cost and latency as guardrails (flag above 3× baseline) · no composite score |
@@ -165,6 +165,8 @@ Task set rules:
 - **Guardrails:** a wall-clock timeout and a turn cap per run, plus a spend cap (`--max-budget-usd`) if it is enforced under subscription login (to verify in the pilot). A run that fails, times out or hits the cap is recorded as a loss and flagged in the results.
 - **Pinned and recorded per edition:** commit SHA of each repo, Claude Code version, executor model ID, judge model ID, run date.
 
+**Isolation.** Every `claude` process (executor and Claude judge) starts from an allowlisted environment (system basics, proxy, Anthropic auth) and its own configuration folder: no secret of the machine reaches a contestant's hooks, no inherited setting changes how the model works, and the builtin plugins and bundled skills of the local Claude Code build are switched off, so "Claude alone" is the same on every machine. A run whose session lists a plugin the arm did not install, or that ran on another Claude Code version than the edition's, is refused and rerun.
+
 ### 5.3 Logging
 
 Each run's trace (kept by `--keep-temp`) is copied to `runs/<edition>/<arm>/<task>/<n>.jsonl`, and `claude plugin eval`'s own result JSON is kept next to it. From the trace the parser extracts:
@@ -192,14 +194,15 @@ One measure: a strict rubric score out of 10, compared with Claude alone.
 
 - Each output is scored alone against its task rubric: one point per criterion met.
 - The judge sees the brief, the criteria and one output, with no indication of which arm produced it. Before judging, every mention of a skill, a plugin or a skill file path is removed from the output (and the same rules run on the baseline, to measure how much ordinary text they remove).
-- Strict grading: a criterion is met only if it is fully and correctly done, and the judge must quote the passage of the answer that proves it. The harness checks that the quote is in the answer. Partial, doubtful, unquoted or misquoted is not met.
+- Strict grading: a criterion is met only if it is fully and correctly done, and the judge must quote the passage of the answer that proves it (5 to 25 words). The harness checks that the quote is in the answer, fragments in order. Partial, doubtful, unquoted or misquoted is not met.
+- An absence criterion ("invents no fact or figure", criterion 10 of every task) cannot be proven by a quote: it is met unless the judge quotes the passage that violates it, and that quote is checked the same way.
 - A run that failed (the agent's own timeout or turn cap) scores 0 without a judge call.
 - A length limit (for example "within 300 words") cannot be proven by a quote: the harness counts the words itself (`[check: words <= N]` in the rubric) and overrides the judge on that criterion.
 
 **B. Rubric gain over Claude alone (the headline).**
 
 - On each task, the repo's mean score minus the baseline's mean score. The gain is the mean over tasks, each task counting once.
-- Runs are independent samples, so a repo's runs are not paired with the baseline's. The interval comes from a two-stage bootstrap: resample tasks, then, within each task, the repo's runs and the baseline's runs separately.
+- Runs are independent samples, so a repo's runs are not paired with the baseline's. The interval resamples the per-task gains (tasks only, with the Rao-Wu correction for few tasks): each task's gain is a mean over its runs and already carries their noise, so the runs are not resampled a second time. Its coverage is checked by simulation in the test suite.
 - Also reported: the criteria Claude alone misses in most runs and which repos meet them. This shows *where* an output is better, not only whether it is.
 
 **Why not a pairwise comparison.** Asking a judge which of two answers is better is more swayed by length, tone and position than checking criteria one at a time: in Tripathi et al. (2025), pairwise verdicts flipped under such distractors in about 35% of cases against about 9% for absolute scores, and in our pilot the judge picked the same slot in both orders on 2 of 6 pairs. Binary, instance-specific checklists agree well with human raters (CheckEval, TICK, HealthBench), and they cost one call per answer instead of two per pair on top of it. The harness keeps a two-order pairwise comparison as an optional diagnostic (`judge.pairwise`, off by default); it never sets the ranking.
@@ -208,7 +211,7 @@ One measure: a strict rubric score out of 10, compared with Claude alone.
 
 - The headline judge is named per edition. For the first passes it is a Claude model on the author's account, the same family as the executor: a self-preference risk, stated next to the results. Before publication the same answers are graded again by judges from other vendors (through OpenRouter), each in its own folder, and the results are read side by side.
 - Calibration before the full run: the author labels 20 answers criterion by criterion (200 calls), drawn from every arm, blind. If the judge agrees on fewer than 80% of the calls, the rubric or the judge prompt is revised and calibration is repeated. The human labels, the agreement rate, Cohen's kappa and the direction of the judge's errors (too lenient or too strict) are published.
-- Judge consistency is measured before the full run: the same judge scores one run per arm and task again, with its own cache key, and its agreement with itself (per criterion, kappa, score gap) is published next to the results. A gain smaller than that noise is not reported as a difference.
+- Judge consistency is measured before the full run: the same judge scores one run per arm and task again, with its own cache key, and its agreement with itself (per criterion, kappa, score gap) is published next to the results. Each answer is judged once, so this noise is already inside the run-to-run spread that the gain intervals cover.
 - The judge prompt is published. Temperature 0 where the API takes it; `claude -p` has no temperature setting, so each answer is judged once and the reply is cached.
 - Every judge call is logged with its tokens and cost (billed USD for OpenRouter, API-equivalent for the Claude account) in an append-only ledger.
 - Judge cost is never added to a repo's cost (it pays for the measurement, not for the repo). It is added to the cost of the evaluation itself (see 5.9).
@@ -235,7 +238,7 @@ In a company, output quality is what matters most. A team will wait longer and p
 
 | Guardrail | Threshold | Consequence when exceeded |
 | --- | --- | --- |
-| Cost | median tokens per run > 3× baseline | Visible flag next to the repo's result, e.g. "+1.5 points, at 4× the cost" |
+| Cost | median fresh tokens per run (input + cache writes + output; cache reads re-count the same context every turn and are reported apart) > 3× baseline | Visible flag next to the repo's result, e.g. "+1.5 points, at 4× the cost" |
 | Latency | median seconds per run > 3× baseline | Visible flag, e.g. "+1.5 points, 3.5× slower" |
 
 - **Below the thresholds, cost and latency are not discussed in the headline or the verdict.** If no repo exceeds them, the README says so in one sentence ("costs and latencies are comparable; the difference is in quality") and the quality-vs-cost figure moves to the appendix.
@@ -346,7 +349,7 @@ pm-skills-benchmark/
 │   ├── blind.py               # strips skill, plugin and file mentions before judging
 │   ├── judge.py               # blind rubric grading (Claude account, OpenRouter or Jev), quotes checked → rubric.csv, ledger
 │   ├── calibrate.py           # blind sheet for a person, judge-human agreement per criterion
-│   ├── stats.py               # rubric gain, two-stage bootstrap intervals, tie rule
+│   ├── stats.py               # rubric gain, bootstrap intervals over tasks, tie rule
 │   ├── summarize.py           # CSVs → summary.md + README table, eval_cost.csv, guardrail flags
 │   └── plots.py               # CSVs → visuals
 ├── runs/<edition>/<arm>/<task>/<n>.jsonl      # raw logs, published

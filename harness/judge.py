@@ -426,7 +426,8 @@ def run_jobs(
         if ledger is None:
             return
         row = {k: job.get(k) for k in ("kind", "order", "arm", "task", "run", "held_out")}
-        row.update({k: reply.get(k) for k in ("cost_usd", "input_tokens", "output_tokens", "error", "long_context")})
+        row.update({k: reply.get(k) for k in ("cost_usd", "input_tokens", "output_tokens", "error", "long_context",
+                                              "unconfirmed_attempts")})  # fmt: skip
         row.update({"key": key, "backfilled": backfilled})
         path = ledgers(ledger)[1] if job.get("held_out") else ledger  # held-out ids never in a public file
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -460,6 +461,7 @@ def run_jobs(
                 "output_tokens": got.get("output_tokens"),
                 "served_model": got.get("served_model"),
                 "long_context": got.get("long_context"),
+                "unconfirmed_attempts": got.get("unconfirmed_attempts"),
                 "error": None,
             }
             try:
