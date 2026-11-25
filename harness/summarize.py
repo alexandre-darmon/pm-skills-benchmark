@@ -22,7 +22,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import jev, plots, retest, stats, traces
+from . import calibrate, jev, plots, retest, stats, traces
 from .arms import HOST_NAME
 from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
 from .judge import JUDGE_DIR, digest, judge_folder, judge_hash, kept, provider, read_ledger, rubric_hash
@@ -454,10 +454,42 @@ def eval_cost(runs: list[dict], calls: list[dict], reruns: list[dict] | None = N
     return rows
 
 
-def _judge_notes(judge_model: str, judge_meta: dict, calls: list[dict], consistency: dict | None = None) -> list[str]:
+def _human_note(human: dict | None) -> list[str]:
+    """One line on how far the judge's calls are from a person's (PRD §5.4)."""
+    if not human:
+        return []
+    state = human.get("status")
+    if state != "scored":
+        why = {
+            "stale": "the labelled sheet no longer matches the current criteria",
+            "not scored": "the blind sheet is drawn but not yet labelled",
+        }.get(state, "no person has labelled a sample of answers yet")
+        return ["", f"⚠ Human calibration: not done ({why}). The judge's calls are not yet checked against a person's."]
+    bar = f"{human['threshold']:.0%}"
+    verdict = (
+        f"meets the {bar} bar"
+        if human.get("passes")
+        else f"below the {bar} bar or on fewer than {human['min_answers']} answers: read the scores with care"
+    )
+    kappa = "—" if human.get("kappa") is None else format(human["kappa"], ".2f")
+    return [
+        "",
+        f"Human calibration: on {human['answers_labelled']} answers ({human['criteria_labelled']} criteria) labelled"
+        f" blind by a person, the judge made the same call on {human['agreement']:.0%} (kappa {kappa}); too lenient"
+        f" on {human['judge_lenient']}, too strict on {human['judge_strict']}. It {verdict}.",
+    ]
+
+
+def _judge_notes(
+    judge_model: str,
+    judge_meta: dict,
+    calls: list[dict],
+    consistency: dict | None = None,
+    human: dict | None = None,
+) -> list[str]:
     """What the reader must know about the judge: its family, how it samples, its blind spots,
-    and how often it agrees with itself when asked again."""
-    lines = []
+    how often it agrees with itself when asked again, and with a person."""
+    lines = _human_note(human)
     if consistency and consistency.get("answers"):
         c = consistency
         lines += [
@@ -514,6 +546,7 @@ def markdown(
     appendix: list[dict] | None = None,
     warnings: list[str] | None = None,
     consistency: dict | None = None,
+    human: dict | None = None,
 ) -> str:
     """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1).
     ``appendix``: rows of diagnostic arms, never ranked with the repos. ``warnings``: missing or
@@ -548,7 +581,7 @@ def markdown(
         lines += ["", "⚠ Runs come from several Claude Code versions: compare them with care."]
     for w in warnings or []:
         lines += ["", f"⚠ {w}"]
-    lines += _judge_notes(judge_model, judge_meta or {}, calls or [], consistency)
+    lines += _judge_notes(judge_model, judge_meta or {}, calls or [], consistency, human)
     lines += [
         "",
         "## Table 1: per repo",
@@ -868,6 +901,7 @@ def summarize(
         appendix=appendix,
         warnings=warnings,
         consistency=retest.latest(edition, judge_model, root=root, recompute=True),
+        human=calibrate.status(edition, judge_model, tasks or [], root=root),
     )
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")

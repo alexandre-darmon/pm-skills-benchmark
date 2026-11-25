@@ -135,6 +135,24 @@ def kappa(a: list, b: list, labels=LABELS) -> float | None:
     return None if pe == 1 else (po - pe) / (1 - pe)
 
 
+def status(edition: str, model: str, tasks: list[Task], *, root: Path = ROOT) -> dict:
+    """Where the human calibration of this judge stands, for the summary: ``not drawn``,
+    ``not scored`` (sheet drawn, not yet filled and scored), ``stale`` (a rubric changed since the
+    sheet was drawn, or the sheet was edited after it was scored) or ``scored`` with the agreement."""
+    out = judge_folder(edition, model, root) / "calibration"
+    if not (out / "key.json").is_file():
+        return {"status": "not drawn"}
+    key = json.loads((out / "key.json").read_text())
+    hashes = {t.id: rubric_hash(t) for t in tasks}
+    if any(hashes.get(it["task"]) != it.get("rubric_hash") for it in key["items"]):
+        return {"status": "stale"}
+    if not (out / "agreement.json").is_file():
+        return {"status": "not scored"}
+    if (out / "sheet.md").stat().st_mtime > (out / "agreement.json").stat().st_mtime:
+        return {"status": "stale"}
+    return {"status": "scored", **json.loads((out / "agreement.json").read_text())}
+
+
 def score(edition: str, model: str, *, root: Path = ROOT, tasks: list[Task] | None = None) -> dict:
     out = judge_folder(edition, model, root) / "calibration"
     key = json.loads((out / "key.json").read_text())

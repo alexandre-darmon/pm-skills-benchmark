@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from pathlib import Path
@@ -314,6 +315,16 @@ def test_calibration_sheet_and_score(workspace, tmp_path, monkeypatch):
     assert result["judge_strict"] == 0 and result["mean_score_gap"] == pytest.approx(0.25)
     assert result["within_one_point"] == 1.0
     assert result["passes"] is False  # above 80 %, but under 20 answers
+    # The summary reports it: scored, then stale once a rubric changes.
+    from harness.summarize import _human_note
+
+    state = calibrate.status("cal", "vendor/judge-1", tasks, root=root)
+    assert state["status"] == "scored" and state["agreement"] == pytest.approx(39 / 40)
+    assert "same call on 98%" in _human_note(state)[1] and "read the scores with care" in _human_note(state)[1]
+    changed = [dataclasses.replace(tasks[0], rubric=[*tasks[0].rubric[:-1], "Something else."]), tasks[1]]
+    assert calibrate.status("cal", "vendor/judge-1", changed, root=root)["status"] == "stale"
+    assert calibrate.status("cal", "vendor/other", tasks, root=root)["status"] == "not drawn"
+    assert "not done" in _human_note({"status": "not drawn"})[1]
     assert calibrate.kappa([True, False], [True, False]) == 1.0
     one = "## Item 3\n**C2.** x\n\nMet (y/n): yes\n**C3.** y\n\nMet (y/n): maybe\n"
     assert calibrate.read_sheet(one) == {(3, 2): True}
@@ -1191,9 +1202,10 @@ def test_stale_verdicts_never_score_a_new_answer_or_rubric(workspace, tmp_path, 
     assert "README not updated" in capsys.readouterr().err
     judge.judge_edition("st", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
     summarize.summarize("st", [c], CONFIG, root=root, tasks=tasks)
-    assert "⚠" not in (root / "results" / "st" / "summary.md").read_text().split("## Table 1")[0].replace(
-        "⚠ The judge is a Claude model", ""
-    )
+    head = (root / "results" / "st" / "summary.md").read_text().split("## Table 1")[0]
+    for known in ("⚠ The judge is a Claude model", "⚠ Human calibration: not done"):
+        head = head.replace(known, "")
+    assert "⚠" not in head  # no stale-verdict warning once the stale rows are gone
 
 
 def test_diagnostic_arms_go_to_an_appendix(workspace, tmp_path, monkeypatch):
