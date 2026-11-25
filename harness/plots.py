@@ -481,13 +481,13 @@ METHOD_STEPS = (
     (
         "PM Index and gain",
         "PM Index: the mean score out of 100, each task counting once. Gain: the repo minus Claude alone,"
-        " with a 95% interval over tasks. A repo beats Claude alone only when all of it is above zero.",
+        " with a 95% interval over tasks. A repo beats Claude alone only when the whole interval is above 0.",
     ),
 )
 METHOD_CHECKS = (
     "Rubrics hardened on a separate calibration edition, never on the answers that are scored",
     "Every rubric audited independently before grading: figures recomputed, ambiguities fixed",
-    "Judge consistency: a sample of answers judged twice, call by call",
+    "Judge consistency: a sample of answers judged twice, criterion by criterion",
     "Human calibration: a person labels a blind sample, criterion by criterion",
 )
 

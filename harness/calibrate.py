@@ -1,6 +1,6 @@
 """Human calibration of the rubric judge (PRD §5.4): a blind sheet, then agreement per criterion.
 
-``sample`` draws answers the judge has scored, from every arm, baseline included, blinded as the
+``sample`` draws answers the judge has scored, spread at random over arms (baseline included) and tasks, blinded as the
 judge saw them, and writes ``sheet.md`` for the person: the request, the answer, then each
 criterion with a blank ``Met (y/n):`` line. ``key.json`` keeps which arm wrote each answer and
 the judge's call on each criterion; the person never sees it. ``score`` reads the filled sheet
