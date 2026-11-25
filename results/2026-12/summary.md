@@ -1,16 +1,12 @@
 # Results, edition 2026-12
 
-**1 of 7 repos beat Claude alone.** Best quality: **mohitagw15856/pm-claude-skills**. PM Index of Claude alone: **37**/100.
+**1 of 10 repos beat Claude alone.** Best quality: **mohitagw15856/pm-claude-skills**. PM Index of Claude alone: **37**/100.
 
-Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling tasks, then each arm's runs. "Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.
+Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.
 
-⚠ Kept runs with no usable score (mohitagw15856-pm-claude-skills 15, product-on-purpose-pm-skills 12) are left out of the means: run `harness judge --model claude-opus-5-5` again.
+⚠ Human calibration: not done (the blind sheet is drawn but not yet labelled). The judge's calls are not yet checked against a person's.
 
-⚠ mohitagw15856-pm-claude-skills has no scored run on T08, T09, T10, T11, T12: its index and gain cover fewer tasks (finish harness run and judge).
-
-⚠ product-on-purpose-pm-skills has no scored run on T01, T02, T03, T04, T05, T06, T07, T08, T09, T10, T11, T12: its index and gain cover fewer tasks (finish harness run and judge).
-
-⚠ Human calibration: not done (no person has labelled a sample of answers yet). The judge's calls are not yet checked against a person's.
+Judge consistency: asked again on 132 answers, the judge gave the same call on 95% of 1320 criteria (kappa 0.90); one answer's score moved by 0.4 points out of 10 on average, at most 3. Each answer is judged once, so this noise is already inside the run-to-run spread the intervals cover.
 
 ⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. Read these scores next to a judge from another vendor.
 
@@ -20,28 +16,36 @@ The Claude judge runs through `claude -p`, which has no temperature setting: jud
 
 | Rank | Repo | PM Index (0-100) | Gain vs Claude alone [interval] | Beats Claude alone | Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) | Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1= | `mohitagw15856/pm-claude-skills` | 47 | +10 [+3, +19] | yes | 6 / 0 of 7 | 11% | +14 | 0/36 | $0.184 | 1.7× | 116 | 166 | 1.2× | 92% | none |
+| 1= | `mohitagw15856/pm-claude-skills` | 46 | +9 [+4, +15] | yes | 10 / 1 of 12 | 11% | +14 (4 runs) | 0/36 | $0.184 | 1.7× | 116 | 166 | 1.2× | 92% | none |
+| 1= | `product-on-purpose/pm-skills` | 42 | +5 [-2, +11] | tie | 7 / 3 of 12 | 6% | -13 (2 runs) | 0/36 | $0.203 | 1.9× | 121 | 150 | 1.2× | 83% | none |
 | 1= | `anthropics/knowledge-work-plugins` | 41 | +4 [-2, +10] | tie | 6 / 3 of 12 | 0% | — | 0/36 | $0.146 | 1.1× | 107 | 139 | 1.1× | 75% | none |
 | 1= | `deanpeters/Product-Manager-Skills` | 41 | +4 [-0.2, +9] | tie | 5 / 3 of 12 | 0% | — | 0/36 | $0.188 | 1.7× | 120 | 168 | 1.2× | 83% | none |
-| 1= | `phuryn/pm-skills` | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% | -27 | 0/36 | $0.190 | 1.7× | 114 | 152 | 1.2× | 83% | none |
-| 1= | `alirezarezvani/claude-skills` | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% | -1 | 0/36 | $0.155 | 1.2× | 114 | 137 | 1.2× | 83% | none |
+| 1= | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 40 | +3 [-2, +8] | tie | 8 / 4 of 12 | 0% | — | 0/36 | $0.218 | 2.1× | 124 | 179 | 1.3× | 83% | none |
+| 1= | `Digidai/product-manager-skills` | 40 | +3 [-4, +9] | tie | 6 / 5 of 12 | 0% | — | 0/36 | $0.124 | 1.0× | 90 | 147 | 0.9× | 83% | none |
+| 1= | `phuryn/pm-skills` | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% | -27 (3 runs) | 0/36 | $0.190 | 1.7× | 114 | 152 | 1.2× | 83% | none |
+| 1= | `alirezarezvani/claude-skills` | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% | -1 (9 runs) | 0/36 | $0.155 | 1.2× | 114 | 137 | 1.2× | 83% | none |
+| 1= | `aakashg/pm-claude-skills` | 36 | -0.6 [-6, +5] | tie | 6 / 6 of 12 | 8% | -10 (3 runs) | 0/36 | $0.131 | 1.0× | 95 | 136 | 1.0× | 17% | none |
 | 1= | `refoundai/lenny-skills` | 36 | -1 [-6, +4] | tie | 2 / 6 of 12 | 0% | — | 0/36 | $0.172 | 1.5× | 110 | 161 | 1.1× | 92% | none |
-| 7 | `product-on-purpose/pm-skills` | — | — | n/a | 0 / 0 of 0 | 8% | — | 0/12 | $0.184 | 1.8× | 99 | 150 | 1.0× | 83% | none |
 
 Costs and latencies are comparable (no repo above 3× the baseline); the difference is in quality.
+
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), 1 of 1 still beats Claude alone: `mohitagw15856/pm-claude-skills` [+2, +18].
 
 ## Table 2: PM Index per task (gain vs Claude alone)
 
 | Repo | T01 | T02 | T03 | T04 | T05 | T06 | T07 | T08 | T09 | T10 | T11 | T12 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude alone | 50 | 37 | 23 | 47 | 40 | 20 | 47 | 23 | 40 | 43 | 37 | 37 |
-| `mohitagw15856/pm-claude-skills` | 53 (+3) | 43 (+7) | 33 (+10) | 47 (0.0) | 43 (+3) | 53 (+33) | 57 (+10) | — | — | — | — | — |
+| `mohitagw15856/pm-claude-skills` | 53 (+3) | 43 (+7) | 33 (+10) | 47 (0.0) | 43 (+3) | 53 (+33) | 57 (+10) | 27 (+3) | 50 (+10) | 40 (-3) | 50 (+13) | 57 (+20) |
+| `product-on-purpose/pm-skills` | 40 (-10) | 30 (-7) | 30 (+7) | 57 (+10) | 27 (-13) | 47 (+27) | 53 (+7) | 37 (+13) | 40 (0.0) | 43 (0.0) | 40 (+3) | 57 (+20) |
 | `anthropics/knowledge-work-plugins` | 37 (-13) | 37 (0.0) | 20 (-3) | 57 (+10) | 30 (-10) | 30 (+10) | 63 (+17) | 23 (0.0) | 40 (0.0) | 53 (+10) | 47 (+10) | 57 (+20) |
 | `deanpeters/Product-Manager-Skills` | 50 (0.0) | 43 (+7) | 33 (+10) | 47 (0.0) | 37 (-3) | 40 (+20) | 47 (0.0) | 27 (+3) | 37 (-3) | 43 (0.0) | 33 (-3) | 53 (+17) |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 43 (-7) | 30 (-7) | 30 (+7) | 50 (+3) | 53 (+13) | 27 (+7) | 60 (+13) | 33 (+10) | 33 (-7) | 33 (-10) | 50 (+13) | 40 (+3) |
+| `Digidai/product-manager-skills` | 37 (-13) | 33 (-3) | 30 (+7) | 60 (+13) | 40 (0.0) | 43 (+23) | 63 (+17) | 27 (+3) | 33 (-7) | 37 (-7) | 23 (-13) | 50 (+13) |
 | `phuryn/pm-skills` | 23 (-27) | 30 (-7) | 30 (+7) | 33 (-13) | 43 (+3) | 43 (+23) | 57 (+10) | 30 (+7) | 47 (+7) | 40 (-3) | 40 (+3) | 47 (+10) |
 | `alirezarezvani/claude-skills` | 40 (-10) | 23 (-13) | 30 (+7) | 50 (+3) | 37 (-3) | 43 (+23) | 47 (0.0) | 23 (0.0) | 37 (-3) | 33 (-10) | 47 (+10) | 43 (+7) |
+| `aakashg/pm-claude-skills` | 47 (-3) | 43 (+7) | 17 (-7) | 30 (-17) | 43 (+3) | 30 (+10) | 40 (-7) | 30 (+7) | 30 (-10) | 50 (+7) | 27 (-10) | 50 (+13) |
 | `refoundai/lenny-skills` | 30 (-20) | 30 (-7) | 23 (0.0) | 60 (+13) | 37 (-3) | 37 (+17) | 47 (0.0) | 23 (0.0) | 37 (-3) | 43 (0.0) | 30 (-7) | 33 (-3) |
-| `product-on-purpose/pm-skills` | — | — | — | — | — | — | — | — | — | — | — | — |
 
 ## Table 5: the criteria Claude alone misses
 
@@ -49,81 +53,81 @@ Criteria the baseline met in fewer than half of its runs, and the repos that met
 
 | Task | Criterion | Claude alone | Best repos |
 | --- | --- | --- | --- |
-| T01 | 1 | 0% | `deanpeters/Product-Manager-Skills` 33%, `mohitagw15856/pm-claude-skills` 33% |
+| T01 | 1 | 0% | `deanpeters/Product-Manager-Skills` 33%, `mohitagw15856/pm-claude-skills` 33%, `product-on-purpose/pm-skills` 33% |
 | T01 | 4 | 0% | `alirezarezvani/claude-skills` 33% |
 | T01 | 5 | 0% | none higher |
-| T01 | 8 | 0% | `deanpeters/Product-Manager-Skills` 67%, `anthropics/knowledge-work-plugins` 33% |
-| T02 | 1 | 33% | `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67%, `mohitagw15856/pm-claude-skills` 67% |
-| T02 | 2 | 0% | none higher |
+| T01 | 8 | 0% | `deanpeters/Product-Manager-Skills` 67%, `anthropics/knowledge-work-plugins` 33%, `product-on-purpose/pm-skills` 33% |
+| T02 | 1 | 33% | `aakashg/pm-claude-skills` 67%, `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67% |
+| T02 | 2 | 0% | `aakashg/pm-claude-skills` 33%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33% |
 | T02 | 3 | 0% | none higher |
 | T02 | 4 | 33% | none higher |
-| T02 | 6 | 0% | `mohitagw15856/pm-claude-skills` 33% |
+| T02 | 6 | 0% | `Digidai/product-manager-skills` 33%, `mohitagw15856/pm-claude-skills` 33%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33% |
 | T02 | 7 | 33% | `deanpeters/Product-Manager-Skills` 100%, `phuryn/pm-skills` 67%, `refoundai/lenny-skills` 67% |
-| T02 | 8 | 0% | `mohitagw15856/pm-claude-skills` 67%, `deanpeters/Product-Manager-Skills` 33%, `phuryn/pm-skills` 33% |
-| T03 | 1 | 33% | `alirezarezvani/claude-skills` 67%, `mohitagw15856/pm-claude-skills` 67% |
-| T03 | 2 | 0% | `phuryn/pm-skills` 33% |
+| T02 | 8 | 0% | `mohitagw15856/pm-claude-skills` 67%, `aakashg/pm-claude-skills` 33%, `deanpeters/Product-Manager-Skills` 33% |
+| T03 | 1 | 33% | `alirezarezvani/claude-skills` 67%, `Digidai/product-manager-skills` 67%, `mohitagw15856/pm-claude-skills` 67% |
+| T03 | 2 | 0% | `phuryn/pm-skills` 33%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33% |
 | T03 | 3 | 0% | `alirezarezvani/claude-skills` 33%, `deanpeters/Product-Manager-Skills` 33%, `phuryn/pm-skills` 33% |
 | T03 | 4 | 0% | none higher |
 | T03 | 5 | 0% | none higher |
-| T03 | 6 | 0% | `phuryn/pm-skills` 33%, `refoundai/lenny-skills` 33% |
-| T03 | 7 | 0% | `alirezarezvani/claude-skills` 33%, `deanpeters/Product-Manager-Skills` 33%, `phuryn/pm-skills` 33% |
+| T03 | 6 | 0% | `phuryn/pm-skills` 33%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33%, `refoundai/lenny-skills` 33% |
+| T03 | 7 | 0% | `Digidai/product-manager-skills` 67%, `alirezarezvani/claude-skills` 33%, `deanpeters/Product-Manager-Skills` 33% |
 | T03 | 8 | 33% | `deanpeters/Product-Manager-Skills` 67%, `mohitagw15856/pm-claude-skills` 67%, `phuryn/pm-skills` 67% |
-| T04 | 2 | 33% | `mohitagw15856/pm-claude-skills` 100%, `refoundai/lenny-skills` 67% |
+| T04 | 2 | 33% | `mohitagw15856/pm-claude-skills` 100%, `Digidai/product-manager-skills` 67%, `refoundai/lenny-skills` 67% |
 | T04 | 3 | 33% | `phuryn/pm-skills` 67% |
-| T04 | 4 | 0% | none higher |
-| T04 | 5 | 33% | `deanpeters/Product-Manager-Skills` 67% |
+| T04 | 4 | 0% | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33% |
+| T04 | 5 | 33% | `deanpeters/Product-Manager-Skills` 67%, `product-on-purpose/pm-skills` 67% |
 | T04 | 6 | 33% | `alirezarezvani/claude-skills` 100%, `mohitagw15856/pm-claude-skills` 100%, `anthropics/knowledge-work-plugins` 67% |
-| T04 | 8 | 33% | `anthropics/knowledge-work-plugins` 100%, `deanpeters/Product-Manager-Skills` 100%, `refoundai/lenny-skills` 67% |
-| T05 | 3 | 0% | `phuryn/pm-skills` 67%, `anthropics/knowledge-work-plugins` 33%, `mohitagw15856/pm-claude-skills` 33% |
+| T04 | 8 | 33% | `anthropics/knowledge-work-plugins` 100%, `deanpeters/Product-Manager-Skills` 100%, `Digidai/product-manager-skills` 67% |
+| T05 | 3 | 0% | `Digidai/product-manager-skills` 67%, `phuryn/pm-skills` 67%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 67% |
 | T05 | 4 | 0% | none higher |
-| T05 | 6 | 0% | `phuryn/pm-skills` 33% |
+| T05 | 6 | 0% | `phuryn/pm-skills` 33%, `product-on-purpose/pm-skills` 33% |
 | T05 | 7 | 33% | `mohitagw15856/pm-claude-skills` 67% |
-| T05 | 9 | 0% | `anthropics/knowledge-work-plugins` 33%, `deanpeters/Product-Manager-Skills` 33%, `mohitagw15856/pm-claude-skills` 33% |
+| T05 | 9 | 0% | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 67%, `anthropics/knowledge-work-plugins` 33%, `deanpeters/Product-Manager-Skills` 33% |
 | T06 | 2 | 0% | `alirezarezvani/claude-skills` 67%, `deanpeters/Product-Manager-Skills` 67%, `mohitagw15856/pm-claude-skills` 67% |
-| T06 | 4 | 0% | `mohitagw15856/pm-claude-skills` 67%, `refoundai/lenny-skills` 67%, `phuryn/pm-skills` 33% |
-| T06 | 5 | 0% | `alirezarezvani/claude-skills` 100%, `anthropics/knowledge-work-plugins` 67%, `refoundai/lenny-skills` 67% |
+| T06 | 4 | 0% | `mohitagw15856/pm-claude-skills` 67%, `refoundai/lenny-skills` 67%, `aakashg/pm-claude-skills` 33% |
+| T06 | 5 | 0% | `alirezarezvani/claude-skills` 100%, `aakashg/pm-claude-skills` 67%, `anthropics/knowledge-work-plugins` 67% |
 | T06 | 6 | 33% | none higher |
-| T06 | 7 | 0% | `alirezarezvani/claude-skills` 67%, `phuryn/pm-skills` 67%, `deanpeters/Product-Manager-Skills` 33% |
-| T06 | 8 | 0% | `deanpeters/Product-Manager-Skills` 67%, `mohitagw15856/pm-claude-skills` 67%, `anthropics/knowledge-work-plugins` 33% |
-| T06 | 9 | 0% | `mohitagw15856/pm-claude-skills` 67%, `deanpeters/Product-Manager-Skills` 33%, `phuryn/pm-skills` 33% |
-| T06 | 10 | 33% | `alirezarezvani/claude-skills` 100%, `mohitagw15856/pm-claude-skills` 67% |
-| T07 | 2 | 33% | `mohitagw15856/pm-claude-skills` 100%, `alirezarezvani/claude-skills` 67%, `phuryn/pm-skills` 67% |
+| T06 | 7 | 0% | `alirezarezvani/claude-skills` 67%, `phuryn/pm-skills` 67%, `product-on-purpose/pm-skills` 67% |
+| T06 | 8 | 0% | `deanpeters/Product-Manager-Skills` 67%, `mohitagw15856/pm-claude-skills` 67%, `aakashg/pm-claude-skills` 33% |
+| T06 | 9 | 0% | `mohitagw15856/pm-claude-skills` 67%, `product-on-purpose/pm-skills` 67%, `deanpeters/Product-Manager-Skills` 33% |
+| T06 | 10 | 33% | `alirezarezvani/claude-skills` 100%, `Digidai/product-manager-skills` 100%, `mohitagw15856/pm-claude-skills` 67% |
+| T07 | 2 | 33% | `Digidai/product-manager-skills` 100%, `mohitagw15856/pm-claude-skills` 100%, `alirezarezvani/claude-skills` 67% |
 | T07 | 4 | 0% | `anthropics/knowledge-work-plugins` 33% |
-| T07 | 7 | 0% | `alirezarezvani/claude-skills` 33%, `anthropics/knowledge-work-plugins` 33%, `mohitagw15856/pm-claude-skills` 33% |
-| T07 | 10 | 0% | `anthropics/knowledge-work-plugins` 100%, `deanpeters/Product-Manager-Skills` 67%, `mohitagw15856/pm-claude-skills` 33% |
-| T08 | 1 | 0% | `phuryn/pm-skills` 33% |
-| T08 | 2 | 33% | `anthropics/knowledge-work-plugins` 67%, `refoundai/lenny-skills` 67% |
-| T08 | 3 | 0% | `anthropics/knowledge-work-plugins` 33% |
-| T08 | 4 | 0% | `alirezarezvani/claude-skills` 33%, `phuryn/pm-skills` 33%, `refoundai/lenny-skills` 33% |
-| T08 | 5 | 0% | `deanpeters/Product-Manager-Skills` 33%, `phuryn/pm-skills` 33%, `refoundai/lenny-skills` 33% |
-| T08 | 6 | 0% | `refoundai/lenny-skills` 33% |
-| T08 | 8 | 33% | `alirezarezvani/claude-skills` 67%, `deanpeters/Product-Manager-Skills` 67%, `phuryn/pm-skills` 67% |
-| T08 | 9 | 0% | none higher |
+| T07 | 7 | 0% | `alirezarezvani/claude-skills` 33%, `anthropics/knowledge-work-plugins` 33%, `Digidai/product-manager-skills` 33% |
+| T07 | 10 | 0% | `anthropics/knowledge-work-plugins` 100%, `product-on-purpose/pm-skills` 100%, `deanpeters/Product-Manager-Skills` 67% |
+| T08 | 1 | 0% | `phuryn/pm-skills` 33%, `product-on-purpose/pm-skills` 33% |
+| T08 | 2 | 33% | `aakashg/pm-claude-skills` 67%, `anthropics/knowledge-work-plugins` 67%, `product-on-purpose/pm-skills` 67% |
+| T08 | 3 | 0% | `aakashg/pm-claude-skills` 33%, `anthropics/knowledge-work-plugins` 33%, `Digidai/product-manager-skills` 33% |
+| T08 | 4 | 0% | `product-on-purpose/pm-skills` 100%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 67%, `aakashg/pm-claude-skills` 33% |
+| T08 | 5 | 0% | `deanpeters/Product-Manager-Skills` 33%, `mohitagw15856/pm-claude-skills` 33%, `phuryn/pm-skills` 33% |
+| T08 | 6 | 0% | `aakashg/pm-claude-skills` 33%, `refoundai/lenny-skills` 33% |
+| T08 | 8 | 33% | `alirezarezvani/claude-skills` 67%, `deanpeters/Product-Manager-Skills` 67%, `Digidai/product-manager-skills` 67% |
+| T08 | 9 | 0% | `Digidai/product-manager-skills` 33%, `mohitagw15856/pm-claude-skills` 33%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33% |
 | T09 | 3 | 0% | none higher |
-| T09 | 6 | 0% | `phuryn/pm-skills` 33% |
-| T09 | 7 | 0% | `anthropics/knowledge-work-plugins` 33% |
-| T09 | 8 | 0% | none higher |
+| T09 | 6 | 0% | `Digidai/product-manager-skills` 33%, `phuryn/pm-skills` 33%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33% |
+| T09 | 7 | 0% | `aakashg/pm-claude-skills` 33%, `anthropics/knowledge-work-plugins` 33%, `mohitagw15856/pm-claude-skills` 33% |
+| T09 | 8 | 0% | `aakashg/pm-claude-skills` 67% |
 | T09 | 9 | 0% | `phuryn/pm-skills` 67%, `alirezarezvani/claude-skills` 33%, `anthropics/knowledge-work-plugins` 33% |
 | T10 | 2 | 33% | none higher |
 | T10 | 3 | 0% | none higher |
-| T10 | 7 | 33% | `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67%, `phuryn/pm-skills` 67% |
-| T10 | 8 | 0% | `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 33% |
+| T10 | 7 | 33% | `aakashg/pm-claude-skills` 100%, `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67% |
+| T10 | 8 | 0% | `anthropics/knowledge-work-plugins` 67%, `aakashg/pm-claude-skills` 33%, `deanpeters/Product-Manager-Skills` 33% |
 | T10 | 9 | 0% | none higher |
 | T10 | 10 | 33% | `anthropics/knowledge-work-plugins` 100%, `phuryn/pm-skills` 67% |
-| T11 | 2 | 33% | `alirezarezvani/claude-skills` 100%, `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67% |
-| T11 | 4 | 33% | `anthropics/knowledge-work-plugins` 67%, `refoundai/lenny-skills` 67% |
-| T11 | 7 | 0% | `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67%, `alirezarezvani/claude-skills` 33% |
-| T11 | 8 | 0% | `alirezarezvani/claude-skills` 33% |
-| T11 | 9 | 33% | `refoundai/lenny-skills` 67% |
-| T11 | 10 | 0% | `refoundai/lenny-skills` 33% |
+| T11 | 2 | 33% | `alirezarezvani/claude-skills` 100%, `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 100%, `anthropics/knowledge-work-plugins` 67% |
+| T11 | 4 | 33% | `mohitagw15856/pm-claude-skills` 100%, `anthropics/knowledge-work-plugins` 67%, `product-on-purpose/pm-skills` 67% |
+| T11 | 7 | 0% | `aakashg/pm-claude-skills` 67%, `anthropics/knowledge-work-plugins` 67%, `deanpeters/Product-Manager-Skills` 67% |
+| T11 | 8 | 0% | `aakashg/pm-claude-skills` 33%, `alirezarezvani/claude-skills` 33%, `Digidai/product-manager-skills` 33% |
+| T11 | 9 | 33% | `mohitagw15856/pm-claude-skills` 67%, `refoundai/lenny-skills` 67% |
+| T11 | 10 | 0% | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 33%, `refoundai/lenny-skills` 33% |
 | T12 | 1 | 33% | none higher |
 | T12 | 2 | 33% | `anthropics/knowledge-work-plugins` 100%, `phuryn/pm-skills` 100%, `deanpeters/Product-Manager-Skills` 67% |
-| T12 | 4 | 0% | none higher |
-| T12 | 5 | 33% | `deanpeters/Product-Manager-Skills` 100%, `alirezarezvani/claude-skills` 67%, `anthropics/knowledge-work-plugins` 67% |
-| T12 | 6 | 33% | `alirezarezvani/claude-skills` 67%, `deanpeters/Product-Manager-Skills` 67%, `phuryn/pm-skills` 67% |
-| T12 | 7 | 33% | `anthropics/knowledge-work-plugins` 100%, `alirezarezvani/claude-skills` 67%, `deanpeters/Product-Manager-Skills` 67% |
-| T12 | 8 | 0% | `anthropics/knowledge-work-plugins` 33%, `phuryn/pm-skills` 33%, `refoundai/lenny-skills` 33% |
-| T12 | 10 | 33% | `alirezarezvani/claude-skills` 100% |
+| T12 | 4 | 0% | `aakashg/pm-claude-skills` 33% |
+| T12 | 5 | 33% | `aakashg/pm-claude-skills` 100%, `deanpeters/Product-Manager-Skills` 100%, `Digidai/product-manager-skills` 100% |
+| T12 | 6 | 33% | `mohitagw15856/pm-claude-skills` 100%, `product-on-purpose/pm-skills` 100%, `aakashg/pm-claude-skills` 67% |
+| T12 | 7 | 33% | `aakashg/pm-claude-skills` 100%, `anthropics/knowledge-work-plugins` 100%, `Digidai/product-manager-skills` 100% |
+| T12 | 8 | 0% | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` 100%, `product-on-purpose/pm-skills` 67%, `anthropics/knowledge-work-plugins` 33% |
+| T12 | 10 | 33% | `alirezarezvani/claude-skills` 100%, `mohitagw15856/pm-claude-skills` 100% |
 
 ## Table 6: criteria that do not separate
 
@@ -131,25 +135,32 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 
 | Task | Criterion | Kind | Claude alone | Arms |
 | --- | --- | --- | --- | --- |
-| T01 | 5 | never met | 0% | 7 |
-| T02 | 2 | never met | 0% | 7 |
-| T02 | 3 | never met | 0% | 7 |
-| T02 | 9 | always met | 100% | 7 |
-| T03 | 4 | never met | 0% | 7 |
-| T03 | 5 | never met | 0% | 7 |
-| T04 | 4 | never met | 0% | 7 |
-| T05 | 4 | never met | 0% | 7 |
-| T08 | 9 | never met | 0% | 6 |
-| T09 | 3 | never met | 0% | 6 |
-| T09 | 8 | never met | 0% | 6 |
-| T10 | 3 | never met | 0% | 6 |
-| T10 | 9 | never met | 0% | 6 |
-| T12 | 4 | never met | 0% | 6 |
+| T01 | 5 | never met | 0% | 11 |
+| T02 | 3 | never met | 0% | 11 |
+| T02 | 9 | always met | 100% | 11 |
+| T03 | 4 | never met | 0% | 11 |
+| T03 | 5 | never met | 0% | 11 |
+| T05 | 4 | never met | 0% | 11 |
+| T09 | 3 | never met | 0% | 11 |
+| T10 | 3 | never met | 0% | 11 |
+| T10 | 9 | never met | 0% | 11 |
 
 ## Table 3: skills invoked
 
 | Repo | Task | Runs with a skill | Skills and sub-agents called |
 | --- | --- | --- | --- |
+| `aakashg-pm-claude-skills` | T01 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T02 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T03 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T04 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T05 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T06 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T07 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T08 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T09 | 3/3 | aakashg-pm-claude-skills:status-update-writer ×3 |
+| `aakashg-pm-claude-skills` | T10 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T11 | 0/3 | none |
+| `aakashg-pm-claude-skills` | T12 | 0/3 | none |
 | `alirezarezvani-claude-skills` | T01 | 3/3 | product-skills:product-manager-toolkit ×3 |
 | `alirezarezvani-claude-skills` | T02 | 0/3 | none |
 | `alirezarezvani-claude-skills` | T03 | 3/3 | product-skills:product-manager-toolkit ×3 |
@@ -186,6 +197,18 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 | `deanpeters-product-manager-skills` | T10 | 0/3 | none |
 | `deanpeters-product-manager-skills` | T11 | 0/3 | none |
 | `deanpeters-product-manager-skills` | T12 | 0/3 | none |
+| `digidai-product-manager-skills` | T01 | 0/3 | none |
+| `digidai-product-manager-skills` | T02 | 0/3 | none |
+| `digidai-product-manager-skills` | T03 | 0/3 | none |
+| `digidai-product-manager-skills` | T04 | 0/3 | none |
+| `digidai-product-manager-skills` | T05 | 0/3 | none |
+| `digidai-product-manager-skills` | T06 | 0/3 | none |
+| `digidai-product-manager-skills` | T07 | 0/3 | none |
+| `digidai-product-manager-skills` | T08 | 0/3 | none |
+| `digidai-product-manager-skills` | T09 | 0/3 | none |
+| `digidai-product-manager-skills` | T10 | 0/3 | none |
+| `digidai-product-manager-skills` | T11 | 0/3 | none |
+| `digidai-product-manager-skills` | T12 | 0/3 | none |
 | `mohitagw15856-pm-claude-skills` | T01 | 2/3 | pm-essentials:prd-template ×2 |
 | `mohitagw15856-pm-claude-skills` | T02 | 0/3 | none |
 | `mohitagw15856-pm-claude-skills` | T03 | 0/3 | none |
@@ -214,6 +237,26 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 | `product-on-purpose-pm-skills` | T02 | 0/3 | none |
 | `product-on-purpose-pm-skills` | T03 | 0/3 | none |
 | `product-on-purpose-pm-skills` | T04 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T05 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T06 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T07 | 1/3 | pm-skills:discover-competitive-analysis ×1 |
+| `product-on-purpose-pm-skills` | T08 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T09 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T10 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T11 | 0/3 | none |
+| `product-on-purpose-pm-skills` | T12 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T01 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T02 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T03 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T04 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T05 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T06 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T07 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T08 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T09 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T10 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T11 | 0/3 | none |
+| `productfculty-aipm-pm-copilot-by-product-faculty` | T12 | 0/3 | none |
 | `refoundai-lenny-skills` | T01 | 0/3 | none |
 | `refoundai-lenny-skills` | T02 | 0/3 | none |
 | `refoundai-lenny-skills` | T03 | 0/3 | none |
@@ -233,16 +276,16 @@ Executor cost is Claude Code's API-equivalent estimate (runs are covered by a su
 
 | Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | Judge USD (API-equiv.) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T01 | 24 | 680,126 | $5.26 | 3 | $0.00 | 21 | 246,917 | $2.40 |
-| T02 | 24 | 453,265 | $3.02 | 0 | $0.00 | 21 | 186,058 | $1.88 |
-| T03 | 24 | 414,915 | $2.70 | 0 | $0.00 | 21 | 152,010 | $1.45 |
-| T04 | 24 | 566,656 | $4.34 | 0 | $0.00 | 21 | 183,898 | $1.89 |
-| T05 | 21 | 474,976 | $3.71 | 0 | $0.00 | 21 | 197,284 | $1.93 |
-| T06 | 21 | 485,220 | $3.82 | 0 | $0.00 | 21 | 180,329 | $1.94 |
-| T07 | 21 | 491,811 | $3.79 | 0 | $0.00 | 21 | 211,076 | $2.20 |
-| T08 | 21 | 604,926 | $4.99 | 0 | $0.00 | 18 | 154,251 | $1.66 |
-| T09 | 21 | 234,179 | $1.28 | 0 | $0.00 | 18 | 113,019 | $1.26 |
-| T10 | 21 | 472,038 | $3.68 | 0 | $0.00 | 18 | 169,657 | $1.70 |
-| T11 | 21 | 367,942 | $2.54 | 0 | $0.00 | 18 | 167,278 | $1.67 |
-| T12 | 21 | 445,767 | $3.39 | 0 | $0.00 | 18 | 211,408 | $2.09 |
-| TOTAL | 264 | 5,691,821 | $42.51 | 3 | $0.00 | 237 | 2,173,185 | $22.05 |
+| T01 | 33 | 914,970 | $7.13 | 3 | $0.00 | 44 | 515,347 | $4.84 |
+| T02 | 33 | 614,501 | $4.10 | 0 | $0.00 | 44 | 392,872 | $3.86 |
+| T03 | 33 | 555,322 | $3.62 | 0 | $0.00 | 44 | 317,945 | $2.95 |
+| T04 | 33 | 755,617 | $5.76 | 0 | $0.00 | 44 | 381,531 | $3.81 |
+| T05 | 33 | 766,078 | $5.88 | 3 | $0.00 | 44 | 416,273 | $3.96 |
+| T06 | 33 | 780,608 | $6.04 | 0 | $0.00 | 44 | 374,774 | $3.85 |
+| T07 | 33 | 802,032 | $6.12 | 0 | $0.00 | 44 | 436,913 | $4.35 |
+| T08 | 33 | 994,892 | $8.15 | 0 | $0.00 | 44 | 376,684 | $3.91 |
+| T09 | 33 | 411,956 | $2.24 | 0 | $0.00 | 44 | 273,172 | $2.90 |
+| T10 | 33 | 767,394 | $5.89 | 0 | $0.00 | 44 | 423,260 | $4.10 |
+| T11 | 33 | 600,359 | $4.07 | 0 | $0.00 | 44 | 410,719 | $3.94 |
+| T12 | 33 | 713,834 | $5.31 | 0 | $0.00 | 44 | 512,610 | $4.88 |
+| TOTAL | 396 | 8,677,563 | $64.32 | 6 | $0.00 | 528 | 4,832,100 | $47.33 |

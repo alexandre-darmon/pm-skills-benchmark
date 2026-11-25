@@ -20,8 +20,9 @@ fonts:           ## Geist TTFs for the figures (outlined text, as in the author'
 	  package/dist/fonts/geist-sans/Geist-Medium.ttf package/dist/fonts/geist-mono/GeistMono-Regular.ttf && \
 	mv package/dist/fonts/*/*.ttf . && rm -rf package geist-1.3.1.tgz
 
-banner:          ## docs/assets/banner.svg for the README
+banner:          ## docs/assets/banner.svg and methodology.svg for the README
 	$(PY) -m harness.plots banner
+	$(PY) -m harness.plots methodology
 
 lint:            ## ruff lint and format check, as in CI
 	$(PY) -m ruff check .

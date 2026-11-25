@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-25T08:09:38.115Z",
+  "durationSeconds": 211,
+  "costUsd": 0.8115555999999999,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/product-on-purpose-pm-skills",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T08-two-quarter-roadmap",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "pm-skills",
+        "version": "2.35.1",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/product-on-purpose-pm-skills/plugins/root"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T08-two-quarter-roadmap",
+      "dir": "evals/T08-two-quarter-roadmap",
+      "source": "prose",
+      "promptMarkdown": "I'm the head of product at Classbridge, a platform US middle and high schools use for assignments, grades and messages to parents. We sell to school districts: 140 districts, 610 schools, about 380,000 students and $9.2M in annual recurring revenue. Districts renew between April and June for the next school year. Last year our net revenue retention was 97%: we lost 8% of revenue to churn, mostly from districts that said teachers weren't using us. Teacher weekly active use is 52% on average, against 75% in our best districts.\n\nI need a roadmap for January to June 2027 for the CEO and the board, who meet on 14 January. The company goals for 2027: net revenue retention of 105%, and at least $2M of new business.\n\nEngineering is three squads of six people. Each squad spends about a quarter of its time on bugs, support escalations and on-call; the sizes below, from engineering, are in squad-weeks of full-time work, as if a squad did nothing else. January to June is 26 weeks.\n- Database migration: 30. The hosting contract for our old database ends on 30 June 2027 and can't be extended. No more than two squads can work on the migration at the same time.\n- Single sign-on with district identity systems: 4.\n- Accessibility fixes: 8, engineering's guess for whatever an external audit finds. The audit firm's first free slot starts on 1 February: 3 weeks of testing, then it sends its findings; once we've fixed them, it re-tests for 1 week before issuing its report.\n- Gradebook speed: 6. It's teachers' top complaint; large classes take 6 to 9 seconds to load.\n- Real-time grade sync with districts' student information systems: 10. Today we sync nightly, and 14% of districts reported sync errors last quarter. Real-time sync needs the new database.\n- Message translation for parents: 5. In our largest districts, 32% of families speak Spanish at home.\n- Rebuild of the parent mobile app (rated 2.9 out of 5): 20.\n- A lesson-planning feature: 16.\n\nWhat I'm hearing:\n- Sales: Marlow County Schools (64 schools, about $1.4M a year) will only sign if we have single sign-on and a passed accessibility audit report. Their board votes on 12 May, and they would go live in August.\n- Customer success: three states that account for 45% of our revenue now require an accessibility audit report before a district can renew.\n- The CEO wants lesson planning. Two competitors launched it this fall, and he believes that's why we lost districts last year. He wants it \"on the roadmap the board sees\".\n- Teachers and principals: please don't change anything in the classroom from 1 May until school ends in mid-June; that's exam season.\n- Customer success again: anything meant for next school year must ship by the end of June, because our training materials are written in July and teacher training happens in August.\n\nBuild the roadmap for the next two quarters. Give the whole roadmap in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.22567920000000002,
+            "judgeCostUsd": 0,
+            "durationSeconds": 131,
+            "startedAt": "2026-11-25T08:09:38.195Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-UbbPuf/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.2702552,
+            "judgeCostUsd": 0,
+            "durationSeconds": 170,
+            "startedAt": "2026-11-25T08:09:38.196Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-keVneG/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.3156212,
+            "judgeCostUsd": 0,
+            "durationSeconds": 211,
+            "startedAt": "2026-11-25T08:09:38.196Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-w3Z7h3/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 0,
+    "overallPassRate": 0
+  }
+}

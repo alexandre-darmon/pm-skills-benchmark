@@ -728,3 +728,20 @@ def test_held_out_divergence_tests_the_difference():
     assert lo < 0 < hi
     lo, _ = stats.difference_interval([5.0, 5.2], [0.1, 0.0, 0.2, -0.1])
     assert lo > 0
+
+
+def test_joint_note_holds_the_repos_together():
+    from harness.summarize import _joint_note
+
+    rows = [
+        {"repo": "a/a", "beats_baseline": "yes", "beats_jointly": "yes", "joint_level": 0.995, "joint_low": 0.25,
+         "joint_high": 1.8},
+        {"repo": "b/b", "beats_baseline": "yes", "beats_jointly": "tie", "joint_level": 0.995, "joint_low": -0.1,
+         "joint_high": 1.2},
+        {"repo": "c/c", "beats_baseline": "tie", "beats_jointly": "tie", "joint_level": 0.995, "joint_low": -1,
+         "joint_high": 1},
+    ]  # fmt: skip
+    text = _joint_note(rows, 95)[1]
+    assert "Held together (Bonferroni: 99.5% intervals)" in text
+    assert "1 of 2 still beats Claude alone: `a/a` [+2, +18]" in text and "Not robust to this check: `b/b`" in text
+    assert _joint_note(rows[2:], 95) == []  # nothing beats: nothing to check

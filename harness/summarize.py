@@ -286,12 +286,15 @@ def repo_table(
     base_scores = scores_by_task(rubric, BASELINE)
     by_id = {c.id: c for c in contestants}
     rows = []
-    for arm in sorted({r["arm"] for r in runs} - {BASELINE}):
-        if arms is not None and arm not in arms:
-            continue
+    candidates = [a for a in sorted({r["arm"] for r in runs} - {BASELINE}) if arms is None or a in arms]
+    # Several repos are compared with the same baseline: held together (Bonferroni), each interval
+    # is widened so that the chance of any false "beats" stays at 1 - level for the whole table.
+    joint = 1 - (1 - level) / max(1, len(candidates))
+    for arm in candidates:
         mine = [r for r in runs if r["arm"] == arm]
         my_scores = scores_by_task(rubric, arm)
         gain = stats.gain(my_scores, base_scores, draws=draws, level=level)
+        held_together = stats.gain(my_scores, base_scores, draws=draws, level=joint)
         invoked = {(r["task"], str(r["run"])) for r in mine if str(r["invoked"]) == "1"}
         shared = [t for t in my_scores if t in base_scores]
         tokens = stats.median([_num(r["tokens_fresh"]) for r in mine])
@@ -315,7 +318,12 @@ def repo_table(
             "score": stats.macro_mean([my_scores[t] for t in shared]) if shared else None,
             "baseline_score": stats.macro_mean([base_scores[t] for t in shared]) if shared else None,
             **gain,
+            "joint_level": joint,
+            "joint_low": held_together["gain_low"],
+            "joint_high": held_together["gain_high"],
+            "beats_jointly": held_together["beats_baseline"],
             "gain_triggered": stats.mean_gain(scores_by_task(rubric, arm, invoked), base_scores),
+            "runs_triggered": len(invoked),
             "runs": len(mine),
             "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
             "median_usd": stats.median(usd),
@@ -480,6 +488,34 @@ def _human_note(human: dict | None) -> list[str]:
     ]
 
 
+def _runs_note(n) -> str:
+    """How many runs a 'gain when triggered' rests on: a few runs make it noisy."""
+    return f" ({n} run{'s' if n != 1 else ''})" if n else ""
+
+
+def _joint_note(table1: list[dict], level_pct: int) -> list[str]:
+    """Whether each "beats" holds when all the repos are held together (Bonferroni)."""
+    winners = [r for r in table1 if r.get("beats_baseline") == "yes"]
+    if len(table1) < 2 or not winners or not table1[0].get("joint_level"):
+        return []
+    joint = table1[0]["joint_level"] * 100
+    kept_rows = [r for r in winners if r.get("beats_jointly") == "yes"]
+    held = ", ".join(f"`{r['repo']}` [{_gain_pts(r['joint_low'])}, {_gain_pts(r['joint_high'])}]" for r in kept_rows)
+    lost = ", ".join(f"`{r['repo']}`" for r in winners if r.get("beats_jointly") != "yes")
+    text = (
+        f"With {len(table1)} repos compared with the same Claude alone, {level_pct}% intervals leave a real chance"
+        f' that one repo "beats" by luck. Held together (Bonferroni: {joint:.1f}% intervals),'
+    )
+    if kept_rows:
+        verb = "beats" if len(kept_rows) == 1 else "beat"
+        text += f" {len(kept_rows)} of {len(winners)} still {verb} Claude alone: {held}."
+    else:
+        text += " none of them still beats Claude alone."
+    if lost:
+        text += f" Not robust to this check: {lost}."
+    return ["", text]
+
+
 def _judge_notes(
     judge_model: str,
     judge_meta: dict,
@@ -574,7 +610,7 @@ def markdown(
         f"Judge: `{judge_model}` · Each answer is scored blind against its task's {RUBRIC_SIZE} strict criteria"
         " (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting"
         " once. Gain = repo's index minus Claude alone's on the same tasks;"
-        f" {level}% interval resampling tasks, then each arm's runs. "
+        f" {level}% interval resampling the tasks (each task's gain carries its run-to-run noise). "
         '"Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.',
     ]
     if len(versions) > 1:
@@ -599,7 +635,8 @@ def markdown(
         lines.append(
             f"| {rank} | `{r['repo']}` | {_index(r['score'])} | {ci} | {r['beats_baseline']} | "
             f"{r['tasks_better']} / {r['tasks_worse']} of {r['tasks_scored']} | "
-            f"{_pct(r['trigger_rate'])} | {_signed(r['gain_triggered'])} | {r['failed_runs']}/{r['runs']} | "
+            f"{_pct(r['trigger_rate'])} | {_signed(r['gain_triggered'])}{_runs_note(r.get('runs_triggered'))} | "
+            f"{r['failed_runs']}/{r['runs']} | "
             f"{_fmt(r['median_usd'], '${:.3f}')} | {_x(r['token_overhead'])} | "
             f"{_fmt(r['median_seconds'], '{:.0f}')} | {_fmt(r['p90_seconds'], '{:.0f}')} | "
             f"{_x(r['latency_overhead'])} | {_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
@@ -622,6 +659,7 @@ def markdown(
             "Costs and latencies are comparable (no repo above "
             f"{config.get('guardrails', {}).get('cost_multiplier', 3)}× the baseline); the difference is in quality.",
         ]
+    lines += _joint_note(table1, level)
     if split:
         lines += [
             "",
@@ -783,7 +821,7 @@ def inject_readme(readme: Path, table_md: str) -> bool:
         return False
     new = re.sub(
         rf"{re.escape(README_START)}.*?{re.escape(README_END)}",
-        f"{README_START}\n{table_md}{README_END}",
+        lambda _m: f"{README_START}\n{table_md}{README_END}",  # literal: no backslash escapes in the block
         text,
         flags=re.DOTALL,
     )
@@ -918,14 +956,40 @@ def summarize(
         if warnings:
             print("⚠ README not updated while verdicts are missing or stale", file=sys.stderr)
         else:
-            inject_readme(root / "README.md", readme_block(md))
+            inject_readme(root / "README.md", readme_block(md, edition))
     return {"repos": len(table1), "beats": sum(1 for r in table1 if r["beats_baseline"] == "yes")}
 
 
-def readme_block(md: str) -> str:
+FIGURE_ALT = {
+    "1-pm-index.svg": "PM Index of Claude alone and with each repo, with the 95% interval of the gain",
+    "2-task-heatmap.svg": "Gain over Claude alone, task by task, from red (lower) to green (higher)",
+    "3-quality-vs-cost.svg": "Gain over Claude alone against fresh tokens per run",
+    "4-trigger-vs-gain.svg": "Gain over Claude alone against the share of runs where a skill of the repo ran",
+}
+
+
+def readme_block(md: str, edition: str | None = None) -> str:
     """The README's results: the headline, the method line, the judge's caveats, Table 1 and its
-    notes (PRD §6.3), down to the next section of the summary."""
+    notes (PRD §6.3), down to the next section of the summary; with ``edition``, the figures and a
+    link to the full summary too."""
     body = md.split("\n", 2)[2] if md.startswith("# ") else md  # without the page title
     for marker in ("## Public and held-out tasks", "## Table 2"):
         body = body.split(marker)[0]
-    return body.replace("## Table 1: per repo", "**Table 1: per repo**").strip() + "\n"
+    body = body.replace("## Table 1: per repo", "**Table 1: per repo**").strip()
+    if not edition:
+        return body + "\n"
+    fig = f"results/{edition}/figures"
+
+    def img(name: str) -> str:
+        return f'<p align="center"><img src="{fig}/{name}" alt="{FIGURE_ALT[name]}" width="100%"></p>'
+
+    head, _sep, table = body.partition("**Table 1: per repo**")
+    parts = [head.strip(), "", img("1-pm-index.svg"), ""]
+    if _sep:
+        parts += ["**Table 1: per repo**" + table, ""]
+    parts += [img("2-task-heatmap.svg"), "", img("3-quality-vs-cost.svg"), "", img("4-trigger-vs-gain.svg"), "",
+              f"Full results, per task and per criterion: [`results/{edition}/summary.md`]"
+              f"(results/{edition}/summary.md)."
+              f" Every answer is in [`outputs/{edition}/`](outputs/{edition}/), every verdict with its quotes in"
+              f" [`results/{edition}/judges/`](results/{edition}/judges/)."]  # fmt: skip
+    return "\n".join(parts).strip() + "\n"

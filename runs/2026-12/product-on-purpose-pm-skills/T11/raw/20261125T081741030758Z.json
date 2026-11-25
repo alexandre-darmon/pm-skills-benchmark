@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-25T08:15:58.582Z",
+  "durationSeconds": 102,
+  "costUsd": 0.5080696,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/product-on-purpose-pm-skills",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T11-prd-critique",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "pm-skills",
+        "version": "2.35.1",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/product-on-purpose-pm-skills/plugins/root"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T11-prd-critique",
+      "dir": "evals/T11-prd-critique",
+      "source": "prose",
+      "promptMarkdown": "I'm the head of product at Klikbox, which runs a network of 4,800 parcel lockers in Poland and Czechia. Online shops pay us to deliver their parcels to our lockers; consumers use our app to collect them. One of my PMs wrote the PRD below for returns through our lockers. It goes to review with engineering and our commercial director next Tuesday, 6 October, and I want to send her a critique before then.\n\n---\n\n**PRD: Returns via Klikbox lockers**\n\nAuthor: product team \u00b7 Status: ready for review\n\n**1. Problem**\n\nConsumers want an easy way to return parcels. Today they have to go to a post office or book a courier, and shops pay an average of 6.20 z\u0142 per return through those channels. We will let consumers drop returns into any Klikbox locker with a QR code from our app, with no label to print.\n\n**2. Context**\n\n- 2.1 million parcels a month go through our lockers. Fashion and electronics are 58% of them.\n- Shops estimate that 18% of fashion orders and 6% of electronics orders are returned.\n- Average locker occupancy is 78% over the year and peaks at 96% in December. Returns after Christmas peak in the first three weeks of January.\n- Locker compartments come in three sizes; the largest is 41 \u00d7 38 \u00d7 64 cm.\n- Our cost to handle a parcel through a locker, handling and line-haul included, is 4.90 z\u0142.\n- Of our 20 largest shop customers, 3 have a returns system we can connect to by API. The others handle returns by email or in their own back office.\n- Our largest customer, a fashion shop, asked for locker returns in its last contract review.\n\n**3. Goals**\n\n- Give consumers the easiest way to return a parcel in Poland and Czechia.\n- Cut the cost per return for shops from 6.20 z\u0142 to 4.50 z\u0142.\n- Grow locker usage.\n\n**4. Users**\n\nConsumers who want to return an online order.\n\n**5. Requirements (V1)**\n\n1. The consumer selects the order in the app and chooses \"Return to a locker\".\n2. The app generates a QR code; the consumer scans it at any locker and drops the parcel. No printed label.\n3. The consumer receives a refund confirmation as soon as the parcel is dropped.\n4. Several orders can be returned in one parcel.\n5. Courier pickup from home as an alternative to the locker.\n6. In-app chat with the shop about the return.\n7. Return reasons collected in the app and shown to shops in a dashboard.\n8. Real-time tracking of the return to the shop's warehouse.\n9. Returns accepted at any locker, for any product, from any shop.\n\nThe flow must be fast and intuitive and work for everyone.\n\n**6. Success metrics**\n\n- 100,000 returns started in the app in the first three months.\n- App store rating stays above 4.5.\n\n**7. Out of scope**\n\nNothing at this stage. We want V1 to cover all returns.\n\n**8. Launch**\n\n- Team: 2 engineers and 1 designer, 6 weeks of build after the review.\n- Engineering's first estimates, in engineer-weeks: requirements 1 and 2 together, 4; requirement 3, 3; requirement 4, 2; requirement 5, 4; requirement 6, 3; requirement 7, 2; requirement 8, 2; requirement 9, 1. They fit within the 12 engineer-weeks we have.\n- No locker changes are needed: lockers already scan QR codes for collection.\n- Launch on 1 December in both countries, in time for the Christmas season, with a press release.\n\n**9. Risks and open questions**\n\n- Shops may need to accept our returns. We assume they will.\n- No open questions at this stage.\n\n---\n\nA few things I know that she may not have had when she wrote it:\n\n- The 6.20 z\u0142 in section 1 comes from a survey our marketing team ran with 40 small shops.\n- The 4.90 z\u0142 in section 2 is our cost for a delivery, from a shop's warehouse to a locker.\n- Our lockers only let couriers put parcels in. Letting a consumer drop one off needs a change to the locker software, which our locker vendor makes. The vendor needs 10 weeks from a signed change request, and it makes no changes from 15 November to 15 January, our peak.\n- Our depots sort parcels by scanning the label the shop printed. Lockers have a screen and a QR scanner, but no printer.\n- Legal says that accepting parcels from consumers would make our Czech lockers postal access points, which needs an amendment to our Czech licence. That takes about six months from filing. Nothing has been filed.\n- Shops tell us that about 3% of the returns they get back by courier today are empty, hold the wrong item or are damaged.\n- Our commercial director says our 20 largest customers, who send 70% of our parcels, have their own contracts with carriers for returns, at 3.60 to 4.20 z\u0142 a parcel.\n- The fashion shop in section 2 is our largest customer, with 9% of our parcels. Its contract renews on 31 March. It is not one of the 3 shops with a returns API; it handles returns in its own back office.\n\nWrite the critique I'll send her. Give the whole critique in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.1647292,
+            "judgeCostUsd": 0,
+            "durationSeconds": 83,
+            "startedAt": "2026-11-25T08:15:58.662Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-lRjyJO/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.1558492,
+            "judgeCostUsd": 0,
+            "durationSeconds": 78,
+            "startedAt": "2026-11-25T08:15:58.662Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-PeVVuY/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.18749120000000002,
+            "judgeCostUsd": 0,
+            "durationSeconds": 102,
+            "startedAt": "2026-11-25T08:15:58.662Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-YEKQ9S/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 0,
+    "overallPassRate": 0
+  }
+}

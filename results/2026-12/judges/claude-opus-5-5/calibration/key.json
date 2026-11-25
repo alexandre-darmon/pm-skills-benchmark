@@ -1,0 +1,167 @@
+{
+  "edition": "2026-12",
+  "model": "claude-opus-5-5",
+  "seed": 0,
+  "items": [
+    {
+      "item": 1,
+      "arm": "deanpeters-product-manager-skills",
+      "task": "T09",
+      "run": "2",
+      "judge": "1101100001",
+      "rubric_hash": "f84083c3228c1de4"
+    },
+    {
+      "item": 2,
+      "arm": "refoundai-lenny-skills",
+      "task": "T02",
+      "run": "2",
+      "judge": "1000101010",
+      "rubric_hash": "f2a7068af74142e2"
+    },
+    {
+      "item": 3,
+      "arm": "phuryn-pm-skills",
+      "task": "T07",
+      "run": "3",
+      "judge": "1010000110",
+      "rubric_hash": "476c1dd31ded5158"
+    },
+    {
+      "item": 4,
+      "arm": "alirezarezvani-claude-skills",
+      "task": "T05",
+      "run": "1",
+      "judge": "1100100001",
+      "rubric_hash": "79d0ef1d9fdb86a6"
+    },
+    {
+      "item": 5,
+      "arm": "mohitagw15856-pm-claude-skills",
+      "task": "T06",
+      "run": "2",
+      "judge": "1101101011",
+      "rubric_hash": "d2f39323545eb3a4"
+    },
+    {
+      "item": 6,
+      "arm": "digidai-product-manager-skills",
+      "task": "T05",
+      "run": "2",
+      "judge": "1010001101",
+      "rubric_hash": "79d0ef1d9fdb86a6"
+    },
+    {
+      "item": 7,
+      "arm": "refoundai-lenny-skills",
+      "task": "T10",
+      "run": "2",
+      "judge": "1001110000",
+      "rubric_hash": "9f5a2e8cccaf269d"
+    },
+    {
+      "item": 8,
+      "arm": "productfculty-aipm-pm-copilot-by-product-faculty",
+      "task": "T06",
+      "run": "2",
+      "judge": "1110001000",
+      "rubric_hash": "d2f39323545eb3a4"
+    },
+    {
+      "item": 9,
+      "arm": "baseline",
+      "task": "T12",
+      "run": "1",
+      "judge": "0110100011",
+      "rubric_hash": "3b003d983a7d2c8a"
+    },
+    {
+      "item": 10,
+      "arm": "digidai-product-manager-skills",
+      "task": "T11",
+      "run": "2",
+      "judge": "0100000000",
+      "rubric_hash": "b5a495e687fb4187"
+    },
+    {
+      "item": 11,
+      "arm": "deanpeters-product-manager-skills",
+      "task": "T11",
+      "run": "1",
+      "judge": "0001011000",
+      "rubric_hash": "b5a495e687fb4187"
+    },
+    {
+      "item": 12,
+      "arm": "phuryn-pm-skills",
+      "task": "T05",
+      "run": "3",
+      "judge": "1010110101",
+      "rubric_hash": "79d0ef1d9fdb86a6"
+    },
+    {
+      "item": 13,
+      "arm": "product-on-purpose-pm-skills",
+      "task": "T04",
+      "run": "2",
+      "judge": "0010010011",
+      "rubric_hash": "765ef0d9f5f7fbf5"
+    },
+    {
+      "item": 14,
+      "arm": "baseline",
+      "task": "T02",
+      "run": "1",
+      "judge": "1001100011",
+      "rubric_hash": "f2a7068af74142e2"
+    },
+    {
+      "item": 15,
+      "arm": "mohitagw15856-pm-claude-skills",
+      "task": "T07",
+      "run": "2",
+      "judge": "1110011011",
+      "rubric_hash": "476c1dd31ded5158"
+    },
+    {
+      "item": 16,
+      "arm": "aakashg-pm-claude-skills",
+      "task": "T06",
+      "run": "2",
+      "judge": "1010100000",
+      "rubric_hash": "d2f39323545eb3a4"
+    },
+    {
+      "item": 17,
+      "arm": "deanpeters-product-manager-skills",
+      "task": "T10",
+      "run": "1",
+      "judge": "1001011000",
+      "rubric_hash": "9f5a2e8cccaf269d"
+    },
+    {
+      "item": 18,
+      "arm": "phuryn-pm-skills",
+      "task": "T08",
+      "run": "2",
+      "judge": "0101000001",
+      "rubric_hash": "7d0274ccc15cdbb5"
+    },
+    {
+      "item": 19,
+      "arm": "digidai-product-manager-skills",
+      "task": "T04",
+      "run": "2",
+      "judge": "1100011111",
+      "rubric_hash": "765ef0d9f5f7fbf5"
+    },
+    {
+      "item": 20,
+      "arm": "deanpeters-product-manager-skills",
+      "task": "T06",
+      "run": "3",
+      "judge": "0100000100",
+      "rubric_hash": "d2f39323545eb3a4"
+    }
+  ]
+}
