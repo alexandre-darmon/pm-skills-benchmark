@@ -383,7 +383,8 @@ def run_arm(
         sent = task  # what the executor reads
         if forced:
             names = (contestant.coverage or {}).get(task.id) or []
-            if not names:
+            if not names:  # runs forced under an earlier map are set aside: none matches an empty list
+                set_aside_stale(edition, arm, task, {**key, "forced_skills": []}, root)
                 report[task.id] = {"kept": 0, "skipped": "no mapped skill"}
                 continue
             skills = arms.resolve_skills(info, names)

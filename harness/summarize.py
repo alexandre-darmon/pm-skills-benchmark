@@ -499,15 +499,16 @@ def forced_table(runs: list[dict], rubric: list[dict], contestants: list[Contest
     draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
     level = config.get("stats", {}).get("level", 0.95)
     base = scores_by_task(rubric, BASELINE)
-    base_tokens = stats.median([_num(r["tokens_fresh"]) for r in runs if r["arm"] == BASELINE])
     by_id = {c.id: c for c in contestants}
     arms_ = sorted({r["arm"] for r in runs if r["arm"].endswith(FORCED)})
     joint = 1 - (1 - level) / max(1, len(arms_))
     rows = []
     for arm in arms_:
         repo_id = arm[: -len(FORCED)]
-        mine = [r for r in runs if r["arm"] == arm]
-        forced = scores_by_task(rubric, arm)
+        c = by_id.get(repo_id)
+        mapped = {t for t, v in (c.coverage if c else {}).items() if v}
+        mine = [r for r in runs if r["arm"] == arm and (not c or r["task"] in mapped)]
+        forced = scores_by_task(rubric, arm, {(r["task"], str(r["run"])) for r in mine})
         tasks = sorted(t for t in forced if base.get(t))
         forced = {t: forced[t] for t in tasks}
         installed_all = scores_by_task(rubric, repo_id)
@@ -524,7 +525,9 @@ def forced_table(runs: list[dict], rubric: list[dict], contestants: list[Contest
             return bool(wanted) and any(s in (r.get("skills_invoked") or "").split(";") for s in wanted)
 
         tokens = stats.median([_num(r["tokens_fresh"]) for r in mine])
-        c = by_id.get(repo_id)
+        base_tokens = stats.median(
+            [_num(r["tokens_fresh"]) for r in runs if r["arm"] == BASELINE and r["task"] in tasks]
+        )
         rows.append(
             {
                 "arm": arm,
@@ -567,15 +570,16 @@ def _forced_section(rows: list[dict], level_pct: int) -> list[str]:
         " on the same tasks; \"as installed\" is the repo's own gain on those tasks in Table 1's runs.",
         "",
         "| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone"
-        " | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        " | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         lines.append(
             f"| `{r['repo']}` | {r['tasks']} | {_pct(r['forced_ran'])} | "
             f"{_signed(r['gain'], r['gain_low'], r['gain_high'])} | {r['beats_baseline']} | "
             f"{_signed(r['installed_gain'])} | "
-            f"{_signed(r['forced_minus_installed'], r['diff_low'], r['diff_high'])} | {_x(r['token_overhead'])} |"
+            f"{_signed(r['forced_minus_installed'], r['diff_low'], r['diff_high'])} | {_x(r['token_overhead'])} | "
+            f"{r['failed_runs']}/{r['runs']} |"
         )
     lines += _joint_note(rows, level_pct)
     if any(r["tasks"] < stats.MIN_TASKS_FOR_TASK_INTERVAL for r in rows):
@@ -997,6 +1001,21 @@ def summarize(
             shown = ", ".join("held-out" if t in held else t for t in lacking)
             warnings.append(f"{'Claude alone' if arm == BASELINE else arm} has no scored run on {shown}:"
                             " its index and gain cover fewer tasks (finish harness run and judge).")  # fmt: skip
+    # Once any repo is run with its skills forced, every repo with a mapped task is, on all of them.
+    if forced:
+        done = {r["arm"] for r in forced}
+        for c in contestants:
+            mapped = {t for t, v in c.coverage.items() if v} & expected_tasks
+            if not mapped:
+                continue
+            if c.id + FORCED not in done:
+                warnings.append(f"{c.id} has no skills-forced runs (finish `harness run --forced` and judge).")
+                continue
+            lacking = sorted(mapped - set(scores_by_task(rubric, c.id + FORCED)))
+            if lacking:
+                shown = ", ".join("held-out" if t in held else t for t in lacking)
+                warnings.append(f"{c.id}{FORCED} has no scored run on {shown}, a task it maps a skill to"
+                                " (finish `harness run --forced` and judge).")  # fmt: skip
     for w in warnings:
         print(f"⚠ {w}", file=sys.stderr)
 
@@ -1023,6 +1042,8 @@ def summarize(
     )  # fmt: skip
     if forced:
         write_csv(jdir / "forced.csv", forced)
+    else:
+        (jdir / "forced.csv").unlink(missing_ok=True)
     md = markdown(
         edition,
         table1,
@@ -1051,6 +1072,8 @@ def summarize(
         (out / "summary.md").write_text(md, encoding="utf-8")
         for old in plots.OLD_FIGURES:
             (out / "figures" / old).unlink(missing_ok=True)
+        if not forced:
+            (out / "figures" / "5-skills-forced.svg").unlink(missing_ok=True)
         for fig in (jdir / "figures").glob("*.svg"):
             (out / "figures").mkdir(exist_ok=True)
             (out / "figures" / fig.name).write_text(fig.read_text(encoding="utf-8"), encoding="utf-8")

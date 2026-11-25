@@ -1450,6 +1450,24 @@ def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
     readme = (root / "README.md").read_text()
     assert "**Skills forced: what the skills are worth when they run**" in readme
     assert readme.index("4-trigger-vs-gain") < readme.index("**Skills forced") < readme.index("5-skills-forced")
+    assert "| 0/3 |" in section  # failed forced runs are shown
+
+    # A task the map now covers but the forced arm never ran: the README waits.
+    wider = dataclasses.replace(c, coverage={"T01": ["write-prd"], "T12": ["write-prd"]})
+    (root / "README.md").write_text("# x\n<!-- results:start -->\nold\n<!-- results:end -->\n")
+    summarize.summarize("fx", [wider], CONFIG, root=root, tasks=tasks, readme=True)
+    assert "acme--forced has no scored run on T12" in (root / "results" / "fx" / "summary.md").read_text()
+    assert "old" in (root / "README.md").read_text()
+    # A task the map no longer covers: its forced runs are set aside and stop counting.
+    narrower = dataclasses.replace(c, coverage={"T01": [], "T12": ["write-prd"]})
+    run.run_arm(narrower, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root,
+                call=call, forced=True)  # fmt: skip
+    assert not list((root / "runs" / "fx" / "acme--forced" / "T01").glob("*.json"))
+    assert list((root / "runs" / "fx" / "acme--forced" / "T01" / "stale").glob("*/1.json"))
+    judge.judge_edition("fx", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    summarize.summarize("fx", [narrower], CONFIG, root=root, tasks=tasks)
+    rows = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "forced.csv")
+    assert rows[0]["tasks"] == "1" and rows[0]["runs"] == "3"  # T12 only
 
 
 def suites_hash(task):
