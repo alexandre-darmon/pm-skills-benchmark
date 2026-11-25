@@ -1,6 +1,6 @@
 # T02 rubric: synthesize user interviews
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. On the 30-day trial, points out that Mia, the only interviewee who blames the 14 days, says in the same answer that rates already loaded would have let her send a quote the first night, so her case points to setup rather than trial length; counting Mia as support for a longer trial, even in part ("she might benefit"), fails.
 2. Flags that the only interview support for a cheaper plan is Tom's yes to a leading question ("Would a cheaper plan have made you stay?"), and gets the rest of the price evidence right: Priya raised price herself, favourably, in answer to why she pays ("Thirty-nine dollars is nothing next to that"); saying that nobody raised price unprompted, or that price came up only when the interviewer asked about it, fails.

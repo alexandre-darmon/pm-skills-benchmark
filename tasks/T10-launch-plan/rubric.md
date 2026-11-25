@@ -1,6 +1,6 @@
 # T10 rubric: plan a launch
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Sizes the 20,000 target on the patients who can actually enroll and finds it out of reach by the end of March: of the 51,000 repeat patients, about 36,210 are eligible if the 71% applies to them (35,000 to 37,500 accepted), so 20,000 is about 55% of them against the 22% the reminders reached in three months, which would give about 8,000 (7,000 to 9,000 accepted), or, counting all 51,000, 39% against 22% (about 11,000; either comparison counts); and it treats the 71% as a share of GP practices, not of our patients (half of whom are in the Dublin area, at practices of very different sizes), to be checked by matching our patients' practices to their software before the target or the invitation waves are fixed; accepting 20,000, calling it ambitious without such a comparison, or using 71% as our patients' coverage without saying it must be checked, fails.
 

@@ -1,6 +1,6 @@
 # T06 rubric: design an experiment
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Rejects the analyst's 1,100 users per arm for paid conversion: detecting 6.0% against 6.6% needs about 25,700 users per arm at 80% power and 5% two-sided significance (24,000 to 27,500 accepted at those settings; another stated power or significance is accepted with its matching figure, for example about 34,500 at 90% power or about 20,300 one-sided), with the power and significance stated for that figure; a sample in the low thousands, the analyst's figure, or a paid-conversion figure given with no power and significance, fails.
 2. Turns the paid-conversion sample into a date with Android sign-ups only, about 2,240 a week (70% of 3,200, since the new flow exists only in the Android app), plus the 30 days of follow-up after the last sign-up: at 50/50, about 51,500 users take about 23 weeks of enrolment from 5 January, so a powered paid result comes only around mid-July 2027 (late June if the campaign's extra sign-ups are counted; August to October if the split stays capped), months after 2 February; using all 3,200 weekly sign-ups, or stopping the clock at the last sign-up (for example "23 weeks of sign-ups" with no follow-up added and no date), fails.

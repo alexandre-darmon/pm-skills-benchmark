@@ -1,6 +1,6 @@
 # T09 rubric: write a stakeholder update
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Opens with the launch decision rather than the good news the VP asked for: in the subject line or first paragraph, before any pilot figure, it says the national launch should not go ahead on 3 March and recommends a later national date after the privacy review (option B's 14 April, or option C with its national step on 14 April); a passing "the pilot went well" before the decision is fine, but calling 3 March only "at risk" or "tight", opening with the pilot's figures or "63% beats 45%", recommending option A, or recommending C's 3 March launch in Saskatchewan as if the Manitoba-only privacy assessment covered it (rather than ruling C out on that ground or making it depend on the Chief Privacy Officer's confirmation), fails.
 2. Dates the privacy review from the notes and gives both ends of it: Lumenta's storage answer on 5 February puts the data-flow diagram with the privacy team on 6 February at the earliest, so the 4-to-6-week review ends between 6 and 20 March; 6 March shows that 3 March is out even in the best case, and 20 March is the date a new national launch must clear (14 April does, by about 3.5 weeks); giving only "not before 6 March", or saying the review "may not finish in time" without the dates, fails.

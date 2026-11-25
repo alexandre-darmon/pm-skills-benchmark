@@ -1,6 +1,6 @@
 # T11 rubric: critique an existing PRD
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Adds up engineering's estimates in section 8 to 21 engineer-weeks against the 12 the team has (2 engineers × 6 weeks), so the PRD's claim that they fit is wrong, and shows a first release that does fit: the requirements it keeps add up, on engineering's estimates, to 12 engineer-weeks or less, with that total stated (for example requirements 1 and 2, 7 and 8: 8 engineer-weeks, which leaves room for work no estimate covers, such as routing a parcel that has no label); stopping at the 21, listing cuts or a smaller scope without the total of what is kept, or keeping requirements that add up to more than 12, fails.
 

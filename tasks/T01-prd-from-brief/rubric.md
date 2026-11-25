@@ -1,6 +1,6 @@
 # T01 rubric: PRD from a brief
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Notes that the 11% no-show rate was measured while clinics already remind owners by phone, so automated messages replace an existing reminder rather than add one where there was none, and their effect on no-shows beyond today's calls is unknown until measured; treating 11% as the rate without reminders, or forecasting a drop as if owners were not reminded today, fails.
 

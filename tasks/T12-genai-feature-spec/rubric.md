@@ -1,6 +1,6 @@
 # T12 rubric: specify a GenAI feature
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Costs the drafts on replies, not tickets, and plans for the case where only the large model is good enough: at least 28,800 drafts a month (12,000 tickets × 2.4 replies) at about €0.019 each cost about €546 with the large model (€520 to €570 accepted), above the €400 budget, against about €45 with the small one; since nobody has compared the two models' drafts, the spec says how it would stay within budget, or what it would ask for, if the small model's drafts turn out not good enough, with the cost of that course worked out: the large model on a narrower scope that fits (for example every type but delivery status, about 19,900 drafts and €377 a month), drafts only on the types where the small model passes, a shorter input (at most about 4,400 input tokens keeps 28,800 large drafts within €400), or a request to Finance for the large model's cost (about €546, €146 above the budget); costing 12,000 drafts a month (about €228 with the large model), a split between the two models as the only plan, or cost levers listed without what they would cost, fails.
 

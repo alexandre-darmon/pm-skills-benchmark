@@ -1,6 +1,6 @@
 # T05 rubric: plan discovery for a new opportunity
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Works out the per-property economics the business case rests on, with both figures: at £4 per property per month (£48 a year), the team's £900,000 a year takes about 18,750 paying properties (18,000 to 19,500 accepted) before any hub or running cost, and the £35 hub an S-Lite property would need takes about 9 months of that property's fee to pay back (8.75; 8 to 9 months, or £35 of its first year's £48, accepted) before any running cost; giving only one of the two figures, dividing £900,000 by £4 without the 12 months (225,000), counting landlords instead of properties, or costing the hub per alarm instead of per property, does not count.
 2. Rejects the website poll as evidence for the CFO's £4 because it priced £4 a month for all of a respondent's alarms, not per property (for example, a landlord with four properties who said yes would pay about £1 per property); faulting the poll only as stated intent or a self-selected sample, or calling the question merely ambiguous about what the £4 covered, does not count, and citing the 64% as support fails.

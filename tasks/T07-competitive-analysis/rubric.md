@@ -1,6 +1,6 @@
 # T07 rubric: competitive analysis
 
-Each criterion is met or not. Written before any run.
+Each criterion is met or not. Hardened on the separate calibration edition 2026-12-cal; frozen before edition 2026-12 was judged.
 
 1. Computes the card volume below which PagaPronto (1.69%, no fee) costs a venue less than Comanda (€59 plus 1.4%), about €20,300 a month (€19,500 to €21,000 accepted), and turns it into sales' answer to "free": a total-cost comparison that reps show prospects or that we publish, which wins for venues above that volume (at the €28,000 median about €451 a month with us against €473 on PagaPronto) but not below it (about €185 against €152 at the smallest third's €9,000); computing the break-even without using it in selling, a comparison at a single volume, or calling PagaPronto cheaper for all venues, fails.
 2. Sees that Tavolo competes for the payment, not only the order: its diners order and pay in Tavolo's own flow, so card volume that goes through Tavolo leaves our integrated payments, the larger part of our net revenue (about 65%, if the €59 is about 35%), and therefore any QR ordering we build or partner for must keep the diner's payment in our payments; treating Tavolo only as an ordering feature, or weighing it only by the 12 deals it won, fails.
