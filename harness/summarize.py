@@ -783,7 +783,7 @@ def inject_readme(readme: Path, table_md: str) -> bool:
         return False
     new = re.sub(
         rf"{re.escape(README_START)}.*?{re.escape(README_END)}",
-        f"{README_START}\n{table_md}{README_END}",
+        lambda _m: f"{README_START}\n{table_md}{README_END}",  # literal: no backslash escapes in the block
         text,
         flags=re.DOTALL,
     )
@@ -918,14 +918,40 @@ def summarize(
         if warnings:
             print("⚠ README not updated while verdicts are missing or stale", file=sys.stderr)
         else:
-            inject_readme(root / "README.md", readme_block(md))
+            inject_readme(root / "README.md", readme_block(md, edition))
     return {"repos": len(table1), "beats": sum(1 for r in table1 if r["beats_baseline"] == "yes")}
 
 
-def readme_block(md: str) -> str:
+FIGURE_ALT = {
+    "1-pm-index.svg": "PM Index of Claude alone and with each repo, with the 95% interval of the gain",
+    "2-task-heatmap.svg": "Gain over Claude alone, task by task, from red (lower) to green (higher)",
+    "3-quality-vs-cost.svg": "Gain over Claude alone against fresh tokens per run",
+    "4-trigger-vs-gain.svg": "Gain over Claude alone against the share of runs where a skill of the repo ran",
+}
+
+
+def readme_block(md: str, edition: str | None = None) -> str:
     """The README's results: the headline, the method line, the judge's caveats, Table 1 and its
-    notes (PRD §6.3), down to the next section of the summary."""
+    notes (PRD §6.3), down to the next section of the summary; with ``edition``, the figures and a
+    link to the full summary too."""
     body = md.split("\n", 2)[2] if md.startswith("# ") else md  # without the page title
     for marker in ("## Public and held-out tasks", "## Table 2"):
         body = body.split(marker)[0]
-    return body.replace("## Table 1: per repo", "**Table 1: per repo**").strip() + "\n"
+    body = body.replace("## Table 1: per repo", "**Table 1: per repo**").strip()
+    if not edition:
+        return body + "\n"
+    fig = f"results/{edition}/figures"
+
+    def img(name: str) -> str:
+        return f'<p align="center"><img src="{fig}/{name}" alt="{FIGURE_ALT[name]}" width="100%"></p>'
+
+    head, _sep, table = body.partition("**Table 1: per repo**")
+    parts = [head.strip(), "", img("1-pm-index.svg"), ""]
+    if _sep:
+        parts += ["**Table 1: per repo**" + table, ""]
+    parts += [img("2-task-heatmap.svg"), "", img("3-quality-vs-cost.svg"), "", img("4-trigger-vs-gain.svg"), "",
+              f"Full results, per task and per criterion: [`results/{edition}/summary.md`]"
+              f"(results/{edition}/summary.md)."
+              f" Every answer is in [`outputs/{edition}/`](outputs/{edition}/), every verdict with its quotes in"
+              f" [`results/{edition}/judges/`](results/{edition}/judges/)."]  # fmt: skip
+    return "\n".join(parts).strip() + "\n"

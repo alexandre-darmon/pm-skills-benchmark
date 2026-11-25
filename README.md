@@ -2,57 +2,112 @@
 
 # pm-skills-benchmark
 
-Does installing a popular product-management skills repo make Claude better at PM work than Claude with no skills at all? The answer is one number per repo, the **PM Index** (0 to 100): the mean score of its answers on 12 PM tasks against strict criteria, next to Claude alone's.
-
-> **Status: in development.** The method is written ([PRD](PRD.md)), the harness is being built ([plan](PLAN.md)). No results yet.
+Does installing a popular product-management skills repo make Claude better at PM work than Claude with no skills at all? Each repo gets one number, the **PM Index** (0 to 100). It is the mean score of its answers on 12 realistic PM tasks, graded blind against strict criteria, and it sits next to Claude alone's index on the same tasks.
 
 ## 1. The result in one line
 
 <!-- results:start -->
-No results yet.
+Edition 2026-12 is running: 11 setups × 12 tasks × 3 runs. When every answer is judged, the harness fills this section with the headline, Table 1 and the four figures.
 <!-- results:end -->
 
 ## 2. The question we ask
 
-Popular PM skill repos collect tens of thousands of GitHub stars. Stars measure attention, not effect. This benchmark gives the same 12 realistic PM tasks to Claude with each repo installed, and to Claude with nothing installed, then scores every answer blind against strict criteria.
+Popular PM skill repos collect tens of thousands of GitHub stars. Stars measure attention, not effect. Three things can go wrong with a skill repo, and stars hide all three:
 
-## 3. What we tested
+1. **The skills do not trigger.** The agent never loads them for the task at hand.
+2. **The skills trigger but do not help.** The answer is no better than Claude's own.
+3. **The skills help but cost too much.** The extra context multiplies tokens and time for a small gain.
 
-The 10 most-starred public repos whose purpose includes PM skills for AI agents, each installed as its README says, at a pinned commit: see [`contestants.yaml`](contestants.yaml). The baseline is Claude Code with no skills installed: no plugin, Claude Code's bundled skills switched off, and an environment stripped of the machine's own settings and secrets, so it is the same everywhere.
+So this benchmark gives the same 12 PM tasks to Claude with each repo installed and to Claude with nothing installed. It then scores every answer blind against the same strict criteria and reports the gain, with how often the skills fire and what they cost.
 
-## 4. Models used
+## 3. How a repo is evaluated
 
-To be filled for each edition: the Claude executor model and the judge model from another vendor, with exact IDs, dates and how each is paid for.
+<p align="center"><img src="docs/assets/methodology.svg" alt="How a repo is evaluated: eleven setups, twelve tasks with three runs each, blind strict grading, then the PM Index and the gain over Claude alone, with four checks on the method" width="100%"></p>
+
+1. **Eleven setups.** Claude alone (the baseline) and Claude with each of the 10 repos installed. Every setup uses the same model and the same Claude Code version, pinned per edition. Each also gets a clean environment: none of the machine's settings, skills or secrets, and Claude Code's own bundled skills switched off. The only difference between two setups is the repo.
+2. **Twelve tasks, three runs each.** Every setup answers the same 12 briefs, 3 times each, through Claude Code's official `claude plugin eval` runner: 11 × 12 × 3 = 396 answers. The agent can read files and call skills and sub-agents, and answers in its reply. No brief names a skill, a framework or a repo: the agent decides on its own whether a skill applies, as it would for a real user.
+3. **Blind, strict grading.** Each answer is graded alone, with repo and skill names removed, against the task's 10 criteria (section 6). A criterion is met only if the judge quotes the passage that proves it, and the harness then checks that the quote really is in the answer. When in doubt, it is not met.
+4. **PM Index and gain.** An answer's score is the number of criteria it meets, out of 10. A setup's **PM Index** is its mean score × 10, each task counting once. A repo's **gain** is its index minus Claude alone's, task by task, averaged over the tasks. Its 95% interval comes from resampling the tasks. A repo **beats Claude alone** only when the whole interval is above zero. Repos whose intervals overlap share a rank.
+
+The four checks at the bottom of the diagram are in section 6.
+
+## 4. What we tested
+
+The 10 most-starred public repos whose purpose includes PM skills for AI agents. Each is installed as its own README says, limited to its PM content, at a pinned commit. Stars were counted on 2026-11-24. Install details, file by file, are in [`contestants.yaml`](contestants.yaml).
+
+| Repo | Stars | Installed as | Content (PM scope) | Tasks with a matching skill | Commit |
+| --- | --- | --- | --- | --- | --- |
+| [`anthropics/knowledge-work-plugins`](https://github.com/anthropics/knowledge-work-plugins) | 36,700 | marketplace plugin | 8 skills | 9/12 | `5e504ae` |
+| [`alirezarezvani/claude-skills`](https://github.com/alirezarezvani/claude-skills) | 28,700 | marketplace plugins | 17 skills, 1 agent, 1 hook | 10/12 | `ea7b5ab` |
+| [`phuryn/pm-skills`](https://github.com/phuryn/pm-skills) | 27,500 | marketplace plugins | 69 skills | 10/12 | `9af7bfd` |
+| [`deanpeters/Product-Manager-Skills`](https://github.com/deanpeters/Product-Manager-Skills) | 7,700 | marketplace plugin | 95 skills | 10/12 | `476ae12` |
+| [`refoundai/lenny-skills`](https://github.com/refoundai/lenny-skills) | 1,400 | skill folders | 76 skills | 11/12 | `13598cc` |
+| [`mohitagw15856/pm-claude-skills`](https://github.com/mohitagw15856/pm-claude-skills) | 1,300 | marketplace plugins | 59 skills | 11/12 | `04a88f1` |
+| [`product-on-purpose/pm-skills`](https://github.com/product-on-purpose/pm-skills) | 760 | marketplace plugin | 68 skills, 6 agents, 2 hooks | 10/12 | `3456e5e` |
+| [`Digidai/product-manager-skills`](https://github.com/Digidai/product-manager-skills) | 157 | skill folder | 1 skill | 10/12 | `ab7a406` |
+| [`aakashg/pm-claude-skills`](https://github.com/aakashg/pm-claude-skills) | 104 | skill folders | 5 skills | 2/12 | `64deebf` |
+| [`Productfculty-aipm/PM-Copilot-by-Product-Faculty`](https://github.com/Productfculty-aipm/PM-Copilot-by-Product-Faculty) | 80 | plugin | 65 skills, 8 agents | 10/12 | `8a4cb73` |
+
+"Tasks with a matching skill" counts the tasks for which a skill's own description matches the work. It is read from the repo's files before any run and only describes the repo: the score never depends on it. Repos that ship bare skill folders are wrapped in a generated plugin that adds only a `plugin.json`. MCP servers are never started, and slash commands are installed but never typed, so neither is tested.
+
+**The baseline** is the same Claude Code with no repo installed. Four plugins built into Claude Code itself (`cc-plugin-agents-md`, `cc-plugin-telemetry`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`) cannot be switched off under `claude plugin eval`. They are present identically in every setup, and any run that loads another plugin is refused.
 
 ## 5. The 12 tasks
 
-One realistic brief per task in [`tasks/`](tasks/). No brief names a skill, a framework or a repo: the agent decides on its own whether to use a skill.
+One realistic brief per task, in [`tasks/`](tasks/). Each brief is a message from a colleague, with the numbers, constraints and contradictions of a real situation. Each rubric lists what a strong answer must catch.
+
+<!-- tasks:start -->
+<!-- tasks:end -->
 
 ## 6. How outputs are graded
 
-- **Strict rubric, scored out of 10:** each answer is judged alone, blind, against the task's 10 criteria, written before any run. A criterion counts only if the judge quotes the passage that proves it, and the harness checks the quote is really in the answer. Doubtful or partial is not met. One criterion in every rubric checks that nothing is invented.
-- **Gain over Claude alone (headline):** on each task, the repo's mean score minus the baseline's, averaged over the 12 tasks, with an interval over tasks and runs. A repo "beats Claude alone" only when the whole interval is above zero; repos whose intervals overlap share a rank.
-- **Several judges:** a Claude judge first, then judges from other vendors on the same answers, each in its own folder, read side by side.
-- **Human calibration:** the author labels 20 answers criterion by criterion, blind; the judge must agree on at least 80% of the calls.
+**The rubric.** Every task has 10 criteria, each met or not, for a score out of 10. A criterion states a precise pass condition. That can be a decision to make, a figure computed from the brief with its tolerance, or a trap to catch, often with the tempting wrong answer that fails it. Criteria judge substance only, never a template, a heading or a named framework. Two kinds of criteria are checked differently:
 
-Why no head-to-head "which answer is better" judging: it is more swayed by length, tone and position than checking criteria one by one, and costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
+- **Criterion 10 of every task checks that nothing is invented.** It is met unless the judge quotes a passage that states a fact or figure the brief does not give.
+- **A length limit is counted by the harness**, not judged. For example, T09's update must fit in 330 words.
 
-## 7. Quality first
+**The judge.** A strong model reads the brief, the answer with names removed, and the 10 criteria. For each criterion it says met or not, and quotes 5 to 25 words of the answer as proof. The harness accepts a met criterion only if the quote is found in the answer. Every verdict, with its quotes, is published.
 
-Quality leads. Cost and latency are measured for every repo and flagged only when a repo goes above 3× the baseline.
+**A worked example (T11, criterion 10).** The brief says the 4.90 zł in the draft PRD is the cost of a *delivery*, not of a return. The cost of a return is never given. Criterion 10 therefore fails any answer that states a loss on every return as fact. In the calibration edition, all three of Claude alone's answers wrote it, for example "Pricing at 4.50 zł against a 4.90 zł cost loses money on every return". The judge quoted that sentence, and the criterion was not met.
 
-## 8. What this does not measure
+**Checks on the method itself:**
 
-Real team usage, other agents, other models, other languages. Slash commands (`/name`) are not tested: the agent never types them. MCP servers are off unless stated in `contestants.yaml`.
+- **Rubrics hardened on a separate edition.** The criteria were tightened on Claude alone's answers from a separate calibration edition (`2026-12-cal`), until a strong generic answer met about 4 to 6 of 10. That brought Claude alone from 6.9 to 4.3 out of 10. The published edition runs every setup afresh, Claude alone included, so no scored answer shaped a criterion.
+- **Independent audit before grading.** One auditor per task recomputed every figure in its rubric (317 in all) and looked for ambiguity or demands beyond the brief. Two skeptics then tried to refute each finding, with a third vote when they split. 16 of 34 findings were applied, each listed with its old and new text in [`docs/rubric-audit-2026-12.md`](docs/rubric-audit-2026-12.md).
+- **Judge consistency.** The same answers were judged twice. On the calibration edition, 98.6% of the 140 criterion calls were identical (Cohen's kappa 0.97) and no score moved. The test is repeated on the published edition and reported with the results.
+- **Human calibration.** A person labels 20 answers blind, criterion by criterion, from every setup. The judge must agree on at least 80% of the calls. The results say whether this has been done for the edition.
 
-## 9. Reproduce it
+**Why no head-to-head judging.** Asking a judge "which of these two answers is better" is more swayed by length, tone and position than checking criteria one by one, and it costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
+
+## 7. Models used
+
+| Role | Model | How it runs | Paid by |
+| --- | --- | --- | --- |
+| Executor (every setup) | `claude-sonnet-5-5` | Claude Code 2.1.331, `claude plugin eval`. Up to 15 turns and 600 s per run. Tools: Read, Glob, Grep, Skill and Task (no Write, no Bash). | The author's Claude subscription |
+| Judge | `claude-opus-5-5` | `claude -p`, in a clean configuration, one call per answer, each reply cached | The author's Claude subscription |
+
+Costs in the results are API-equivalent estimates reported by Claude Code. A judge from the same family as the executor can favour Claude's own style. Judges from other vendors, through OpenRouter, grade the same answers into their own folder, to be read side by side (section 10).
+
+## 8. Quality first
+
+Quality leads the ranking. Cost (fresh tokens per run) and latency (seconds per run) are measured for every repo. They enter the verdict only as a flag when a repo's median goes above 3× Claude alone's. There is no composite score.
+
+## 9. What this does not measure
+
+- **Natural triggering only.** Each skill must be picked by the agent on its own, as for a real user. A repo whose skills rarely fire can help little, however good they are. The trigger rate is reported for every repo.
+- **Not measured:** real team usage, other agents, other models, other languages, and slash commands (the agent never types them). MCP servers stay off.
+- **A sample of 12 tasks and 3 runs per task.** The intervals show how much the ranking can move. Gains of a few points are within them.
+
+## 10. Reproduce it
 
 ```bash
 pip install -r requirements-dev.txt
 make ci          # offline: lint, tests, protocol data
-make pilot       # 2 tasks × 3 arms × 3 runs (Claude Code ≥ 2.1.269, signed in)
+make pilot       # 2 tasks × 3 setups × 3 runs (Claude Code ≥ 2.1.269, signed in)
 make bench       # the full edition: runs, judging, summary, figures
 ```
+
+The edition's Claude Code version is pinned. If the machine updates, `make claude-pinned` installs the edition's version into `.cache/`, and `run` and `judge` use it.
 
 Other judges grade the same answers into their own folder:
 
@@ -62,18 +117,30 @@ python -m harness judge --model typesafe/jev-1.14      # TypeSafe's Jev decision
 python -m harness summarize --model openai/gpt-6.1-sol
 ```
 
-Diagnostics: `python -m harness run --skills-only` (each repo's skills without hooks, agents or commands), `python -m harness proxy-check --arm <id> --task T01` (does the generated proxy plugin change triggering?), `python -m harness calibrate sample` then `score` (judge vs human labels), `python -m harness judge --retest 2 --first-runs 1` then `python -m harness retest` (does the judge agree with itself?), `python -m harness run --baseline-from <edition>` (reuse matching baseline runs).
+Diagnostics:
+
+| Command | What it checks |
+| --- | --- |
+| `python -m harness run --skills-only` | Each repo's skills without its hooks, agents or commands |
+| `python -m harness proxy-check --arm <id> --task T01` | Whether the generated proxy plugin changes triggering |
+| `python -m harness calibrate sample`, then `score` | The judge against human labels |
+| `python -m harness judge --retest 2 --first-runs 1`, then `python -m harness retest` | Whether the judge agrees with itself |
+| `python -m harness run --baseline-from <edition>` | Reuses matching baseline runs from another edition |
 
 Every task is also a valid `claude plugin eval` case, so a maintainer can rerun one with the official command.
 
-**Adding a repo to an edition.** Add it to [`contestants.yaml`](contestants.yaml) at a pinned commit, then `make add-repo ID=<its id>`. Only its own runs execute and only its answers are judged: every earlier run stays valid (each run is keyed by the brief, the executor settings and the repo's files) and every earlier verdict comes from the judge's cache. The edition's Claude Code version is pinned; a different version is refused rather than mixed.
+**Adding a repo to an edition.** Add it to [`contestants.yaml`](contestants.yaml) at a pinned commit, then run `make add-repo ID=<its id>`. Only its own runs execute and only its answers are judged. Every earlier run stays valid, because each run is keyed by the brief, the executor settings and the repo's files. Every earlier verdict comes from the judge's cache.
 
-**Figures** follow the author's visual identity (Geist, outlined so GitHub renders them the same): `make fonts` once, then `make banner` and `python -m harness summarize`.
+**Figures** follow the author's visual identity: Geist, outlined so GitHub renders them the same everywhere. Run `make fonts` once, then `make banner` for the banner and this diagram, and `python -m harness summarize` for the result figures.
 
-## 10. Editions and right of reply
+## 11. Editions and right of reply
 
-None yet. Maintainers are notified before publication and their replies are linked here.
+| Edition | Setups | Status |
+| --- | --- | --- |
+| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs | Running |
 
-## 11. Disclosure
+Maintainers are notified before publication, and their replies are linked here. A factual correction to a repo's install reruns that repo.
 
-The author maintains a PM skills repo, [`ai-pm-skills`](https://github.com/alexandre-darmon/ai-pm-skills), which is not tested here. The harness in [`harness/`](harness/) is derived from that repo's evaluation scripts.
+## 12. Disclosure
+
+The author maintains a PM skills repo, [`ai-pm-skills`](https://github.com/alexandre-darmon/ai-pm-skills), which is not tested here. The harness in [`harness/`](harness/) is derived from that repo's evaluation scripts. The full method is in the [PRD](PRD.md).

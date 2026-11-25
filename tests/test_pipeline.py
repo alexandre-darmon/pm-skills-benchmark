@@ -210,6 +210,12 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert cost[-1]["task"] == "TOTAL" and float(cost[-1]["judge_usd"]) == pytest.approx(0.008)
     readme = (root / "README.md").read_text()
     assert "old" not in readme and "acme/pm" in readme
+    # The figures and the full summary are linked from the README, Table 1 between figures 1 and 2.
+    for name in ("1-pm-index", "2-task-heatmap", "3-quality-vs-cost", "4-trigger-vs-gain"):
+        assert f'src="results/test/figures/{name}.svg"' in readme
+        assert (root / "results" / "test" / "figures" / f"{name}.svg").is_file()
+    assert readme.index("1-pm-index") < readme.index("**Table 1: per repo**") < readme.index("2-task-heatmap")
+    assert "](results/test/summary.md)" in readme
 
     # Pairwise is an option: on, it adds two calls per pair and a secondary section.
     paired = {**CONFIG, "judge": {**CONFIG["judge"], "pairwise": True}}

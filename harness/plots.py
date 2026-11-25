@@ -448,8 +448,127 @@ def banner(path: Path, f=None) -> Path:
     return path
 
 
-if __name__ == "__main__":  # python -m harness.plots banner [path]
+def _wrap(f, text: str, size: float, width: float) -> list[str]:
+    """Greedy line breaks on the real glyph widths."""
+    lines, line = [], ""
+    for word in text.split():
+        trial = f"{line} {word}".strip()
+        if line and f.width(trial, size) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    return [*lines, line] if line else lines
+
+
+METHOD_STEPS = (
+    (
+        "Eleven setups",
+        "Claude alone, and Claude with each of 10 PM skills repos installed as its README says, at a pinned"
+        " commit. Same model, same Claude Code version and a clean environment for all.",
+    ),
+    (
+        "Twelve tasks, three runs",
+        "Realistic PM briefs with traps a generic answer misses. No brief names a skill: the agent decides on"
+        " its own whether to use one. 396 answers in all.",
+    ),
+    (
+        "Blind, strict grading",
+        "Repo and skill names are removed. A judge model checks the task's 10 criteria one by one: a"
+        " criterion counts only if the judge quotes the passage that proves it, and the quote is found in"
+        " the answer.",
+    ),
+    (
+        "PM Index and gain",
+        "PM Index: the mean score out of 100, each task counting once. Gain: the repo minus Claude alone,"
+        " with a 95% interval over tasks. A repo beats Claude alone only when all of it is above zero.",
+    ),
+)
+METHOD_CHECKS = (
+    "Rubrics hardened on a separate calibration edition, never on the answers that are scored",
+    "Every rubric audited independently before grading: figures recomputed, ambiguities fixed",
+    "Judge consistency: a sample of answers judged twice, call by call",
+    "Human calibration: a person labels a blind sample, criterion by criterion",
+)
+
+
+def _step_visual(i: int, x: float, y: float, f) -> list[str]:
+    """A small picture per step, in the marks of the figures (hollow = Claude alone, violet = a repo)."""
+    out = []
+    if i == 0:  # Claude alone, then the 10 repos
+        out.append(f'<circle cx="{x + 12}" cy="{y + 22}" r="10" fill="{WHITE}" stroke="{FAINT}" stroke-width="2"/>')
+        for k in range(10):
+            cx, cy = x + 52 + (k % 5) * 22, y + 11 + (k // 5) * 22
+            out.append(f'<circle cx="{cx}" cy="{cy}" r="7" fill="{VIOLET}"/>')
+    elif i == 1:  # 12 tasks × 3 runs
+        for t in range(12):
+            for r in range(3):
+                out.append(f'<rect x="{x + t * 17}" y="{y + r * 15}" width="13" height="11" rx="3" fill="{VIOLET}"'
+                           f' fill-opacity="{0.16 + 0.12 * r:.2f}"/>')  # fmt: skip
+    elif i == 2:  # 10 criteria, met or not
+        for c in range(10):
+            met = c in (0, 2, 3, 6)
+            fill = f'fill="{VIOLET}"' if met else f'fill="{WHITE}" stroke="{BORDER}" stroke-width="1.5"'
+            out.append(f'<rect x="{x + c * 17}" y="{y + 12}" width="13" height="20" rx="3" {fill}/>')
+        out.append(f["mono"]("4/10", x + 178, y + 27, 14, INK))
+    else:  # Claude alone → with the repo, the interval behind
+        out.append(
+            f'<rect x="{x + 30}" y="{y + 15}" width="92" height="14" rx="7" fill="{VIOLET}" fill-opacity="0.14"/>'
+        )
+        out.append(f'<path d="M{x + 18} {y + 22}H{x + 104}" stroke="{VIOLET}" stroke-opacity="0.35" stroke-width="4"/>')
+        out.append(f'<circle cx="{x + 14}" cy="{y + 22}" r="8" fill="{WHITE}" stroke="{FAINT}" stroke-width="2"/>')
+        out.append(f'<circle cx="{x + 110}" cy="{y + 22}" r="10" fill="{VIOLET}"/>')
+        out.append(f["mono"]("+gain", x + 128, y + 27, 13, INK))
+    return out
+
+
+def methodology(path: Path, f=None) -> Path:
+    """The README diagram of how a repo is evaluated, in the same card as the figures."""
+    f = f or fonts()
+    n, gap, top = len(METHOD_STEPS), 36, 140
+    cw = (W - 2 * MARGIN - (n - 1) * gap) / n
+    pad, size, lead = 20, 14, 20
+    bodies = [_wrap(f["sans"], text, size, cw - 2 * pad) for _t, text in METHOD_STEPS]
+    ch = 132 + lead * max(len(b) for b in bodies) + pad
+    out = _head(f, "pm-skills-benchmark · method", "How a repo is evaluated")
+    for i, ((title, _text), body) in enumerate(zip(METHOD_STEPS, bodies, strict=True)):
+        x = MARGIN + i * (cw + gap)
+        out.append(
+            f'<rect x="{x:.1f}" y="{top}" width="{cw:.1f}" height="{ch}" rx="14" fill="{WHITE}" stroke="{BORDER}"/>'
+        )
+        out.append(f["mono"](f"{i + 1:02d}", x + pad, top + 34, 14, VIOLET))
+        out.append(f["medium"](title, x + pad, top + 62, 19, INK))
+        out += _step_visual(i, x + pad, top + 78, f)
+        out += [f["sans"](line, x + pad, top + 148 + lead * k, size, MUTED) for k, line in enumerate(body)]
+        if i < n - 1:  # the arrow to the next step
+            ax, ay = x + cw + 6, top + ch / 2
+            out.append(f'<path d="M{ax:.1f} {ay:.1f}H{ax + gap - 16:.1f}" stroke="{VIOLET}" stroke-width="2"/>')
+            out.append(f'<path d="M{ax + gap - 18:.1f} {ay - 5:.1f}L{ax + gap - 11:.1f} {ay:.1f}L{ax + gap - 18:.1f}'
+                       f' {ay + 5:.1f}Z" fill="{VIOLET}"/>')  # fmt: skip
+    y = top + ch + 52
+    out.append(f["mono"]("checks on the method itself", MARGIN, y, 14, FAINT))
+    kw = (W - 2 * MARGIN - (len(METHOD_CHECKS) - 1) * 16) / len(METHOD_CHECKS)
+    checks = [_wrap(f["sans"], text, 13.5, kw - 52) for text in METHOD_CHECKS]
+    kh = 26 + 19 * max(len(c) for c in checks)
+    for i, lines in enumerate(checks):
+        x = MARGIN + i * (kw + 16)
+        out.append(f'<rect x="{x:.1f}" y="{y + 16}" width="{kw:.1f}" height="{kh}" rx="12" fill="{WHITE}"'
+                   f' fill-opacity="0.7" stroke="{BORDER}"/>')  # fmt: skip
+        out.append(f'<circle cx="{x + 24:.1f}" cy="{y + 39}" r="9" fill="{VIOLET}" fill-opacity="0.14"/>')
+        out.append(f'<path d="M{x + 19.5:.1f} {y + 39}l3 3l6 -6" fill="none" stroke="{VIOLET}" stroke-width="2"'
+                   ' stroke-linecap="round" stroke-linejoin="round"/>')  # fmt: skip
+        out += [f["sans"](line, x + 42, y + 44 + 19 * k, 13.5, INK) for k, line in enumerate(lines)]
+    h = int(y + 16 + kh + 40)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    label = "How a repo is evaluated: " + "; ".join(t for t, _x in METHOD_STEPS)
+    path.write_text(_card(h, label, out))
+    return path
+
+
+if __name__ == "__main__":  # python -m harness.plots banner|methodology [path]
     import sys
 
     if sys.argv[1:2] == ["banner"]:
         print(banner(Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "docs" / "assets" / "banner.svg"))
+    if sys.argv[1:2] == ["methodology"]:
+        print(methodology(Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "docs" / "assets" / "methodology.svg"))
