@@ -23,8 +23,9 @@ import sys
 from pathlib import Path
 
 from . import jev, plots, retest, stats, traces
+from .arms import HOST_NAME
 from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
-from .judge import digest, judge_folder, kept, provider, read_ledger, rubric_hash
+from .judge import JUDGE_DIR, digest, judge_folder, judge_hash, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
 
 README_START = "<!-- results:start -->"
@@ -43,7 +44,8 @@ def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task
             builtin_agents |= set(m.get("init_agents") or [])
     rows = []
     for m, answer in pairs:
-        mine = traces.own(m, builtin_skills, builtin_agents)
+        own_plugins = set() if m["arm"] == BASELINE else set(m.get("init_plugins") or []) - {HOST_NAME}
+        mine = traces.own(m, builtin_skills, builtin_agents | traces.BUILTIN_AGENTS, own_plugins)
         seconds = m["duration_ms"] / 1000 if m.get("duration_ms") is not None else m.get("eval_duration_s")
         fresh = [m.get(k) for k in ("input_tokens", "cache_creation_tokens", "output_tokens")]
         rows.append(
@@ -117,7 +119,7 @@ def _hard_criteria(criteria: list[dict], table1: list[dict], held: set[str]) -> 
             continue
         others = sorted(
             ((repo_of.get(c["arm"], c["arm"]), c["rate"]) for c in criteria
-             if c["arm"] != BASELINE and c["task"] == task and c["criterion"] == crit and c["rate"] > rate),
+             if c["arm"] in repo_of and c["task"] == task and c["criterion"] == crit and c["rate"] > rate),
             key=lambda x: -x[1],
         )  # fmt: skip
         out.append({"task": task, "criterion": crit, "baseline": rate, "best": others[:3]})
@@ -130,8 +132,10 @@ def _index(score) -> str:
 
 
 def _gain_pts(g) -> str:
-    text = f"{g * 100 / RUBRIC_SIZE:+.0f}"
-    return text[1:] if int(text) == 0 else text
+    """Index points, signed; one decimal under 1 point, so +0.4 and -0.4 never both print as 0."""
+    v = g * 100 / RUBRIC_SIZE
+    text = f"{v:+.1f}" if abs(v) < 1 else f"{v:+.0f}"
+    return text[1:] if float(text) == 0 else text
 
 
 def flat_criteria(criteria: list[dict], held: set[str], high: float = 0.9) -> list[dict]:
@@ -202,7 +206,9 @@ def task_gains(rubric: list[dict], held: set[str]) -> list[dict]:
     return out
 
 
-def valid_verdicts(rubric: list[dict], runs: list[dict], tasks: list[Task] | None) -> tuple[list[dict], dict]:
+def valid_verdicts(
+    rubric: list[dict], runs: list[dict], tasks: list[Task] | None, judge_hash: str | None = None
+) -> tuple[list[dict], dict]:
     """The rubric rows that score the kept runs as they are now, plus a 0 for every failed run.
 
     A row counts only if it was given on the kept run's answer (answer hash) and, when the tasks are
@@ -219,8 +225,10 @@ def valid_verdicts(rubric: list[dict], runs: list[dict], tasks: list[Task] | Non
         if run_ is None:
             continue
         brief_rub = current.get(r["task"])
-        if r.get("answer_hash") != run_.get("answer_hash") or (
-            brief_rub and (r.get("task_hash"), r.get("rubric_hash")) != brief_rub
+        if (
+            r.get("answer_hash") != run_.get("answer_hash")
+            or (brief_rub and (r.get("task_hash"), r.get("rubric_hash")) != brief_rub)
+            or (judge_hash and r.get("judge_hash") != judge_hash)  # another judge prompt or setting
         ):
             stale += 1
             continue
@@ -378,35 +386,39 @@ def picks(table1: list[dict]) -> dict:
         best = " = ".join(r["repo"] for r in top)
     out = {"best_quality": best}
     if any(r["flags"] for r in table1):
-        unflagged = [r for r in beating if not r["flags"]]
+        # Best quality for the cost: the best beating repos within the cost guardrail.
+        cheap = [r for r in beating if "cost" not in r["flags"]]
         out["best_quality_for_cost"] = (
-            " = ".join(r["repo"] for r in unflagged if r["rank"] == unflagged[0]["rank"]) if unflagged else "none"
+            " = ".join(r["repo"] for r in cheap if r["rank"] == cheap[0]["rank"]) if cheap else "none"
         )
-        if beating:
-            top = [r for r in beating if r["rank"] == beating[0]["rank"]]
-            fastest = min(top, key=lambda r: r["median_seconds"] or float("inf"))
-            out["fastest_at_equal_quality"] = fastest["repo"]
+        # Fastest at equal quality: within the best tie group, the quickest repo not over the latency guardrail.
+        top = [r for r in beating if r["rank"] == beating[0]["rank"]] if beating else []
+        quick = [r for r in top if "latency" not in r["flags"]]
+        out["fastest_at_equal_quality"] = (
+            min(quick, key=lambda r: r["median_seconds"] or float("inf"))["repo"] if quick else "none"
+        )
     return out
 
 
 def public_vs_held_out(table1: list[dict], rubric: list[dict], held: set[str], config: dict) -> list[dict]:
-    """Per repo, the gain on public tasks (with its interval) and on held-out tasks. A held-out
-    gain outside the public interval is reported: the public briefs may have been tuned for (§5.1)."""
+    """Per repo, the gain on public tasks (with its interval) and on held-out tasks, and whether
+    they differ: the interval of (held-out - public), each side's per-task gains resampled apart,
+    excludes 0. A difference suggests the public briefs may have been tuned for (§5.1)."""
     draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
+    level = config.get("stats", {}).get("level", 0.95)
     base = scores_by_task(rubric, BASELINE)
     out = []
     for r in table1:
         mine = scores_by_task(rubric, r["arm"])
-        level = config.get("stats", {}).get("level", 0.95)
         public = stats.gain({t: v for t, v in mine.items() if t not in held}, base, draws=draws, level=level)
         hidden = stats.mean_gain({t: v for t, v in mine.items() if t in held}, base)
-        diverges = (
-            hidden is not None
-            and public["gain_low"] is not None
-            and not (public["gain_low"] <= hidden <= public["gain_high"])
-        )
+
+        public_d = [stats.mean_gain({t: v}, base) for t, v in mine.items() if t not in held and base.get(t)]
+        held_d = [stats.mean_gain({t: v}, base) for t, v in mine.items() if t in held and base.get(t)]
+        lo, hi = stats.difference_interval(held_d, public_d, draws=draws, level=level)
         out.append({"repo": r["repo"], "public": public["gain"], "public_low": public["gain_low"],
-                    "public_high": public["gain_high"], "held_out": hidden, "diverges": diverges})  # fmt: skip
+                    "public_high": public["gain_high"], "held_out": hidden,
+                    "diverges": lo is not None and (lo > 0 or hi < 0)})  # fmt: skip
     return out
 
 
@@ -451,9 +463,10 @@ def _judge_notes(judge_model: str, judge_meta: dict, calls: list[dict], consiste
         lines += [
             "",
             f"Judge consistency: asked again on {c['answers']} answers, the judge gave the same call on"
-            f" {c['agreement']:.0%} of {c['criteria']} criteria (kappa {c['kappa']:.2f}); scores moved by"
-            f" {c['mean_score_gap']:.1f} points out of 10 on average, at most {c['max_score_gap']}. A gain smaller"
-            " than that noise is not a difference.",
+            f" {c['agreement']:.0%} of {c['criteria']} criteria (kappa"
+            f" {'—' if c.get('kappa') is None else format(c['kappa'], '.2f')}); one answer's score moved by"
+            f" {c['mean_score_gap']:.1f} points out of 10 on average, at most {c['max_score_gap']}. Each answer is"
+            " judged once, so this noise is already inside the run-to-run spread the intervals cover.",
         ]
     if provider(judge_model) == "claude":
         lines += [
@@ -581,7 +594,7 @@ def markdown(
             "",
             "## Public and held-out tasks",
             "",
-            "| Repo | Public gain [interval] | Held-out gain | Held-out outside the public interval |",
+            "| Repo | Public gain [interval] | Held-out gain | Held-out differs (difference interval excludes 0) |",
             "| --- | --- | --- | --- |",
         ]
         for r in split:
@@ -778,10 +791,14 @@ def summarize(
     runs = read_rows(out, "runs.csv")
     # Only verdicts on the kept runs as they are now (answer, brief and criteria), and a 0 for
     # every failed run: an old verdict never scores a new answer.
-    rubric, counts = valid_verdicts(read_rows(jdir, "rubric.csv"), runs, tasks)
+    jh = judge_hash(judge_model, config["judge"], JUDGE_DIR) if (JUDGE_DIR / "system.md").is_file() else None
+    rubric, counts = valid_verdicts(read_rows(jdir, "rubric.csv"), runs, tasks, jh)
     kept_runs = {(r["arm"], r["task"], str(r["run"])) for r in runs}
     ledger = jdir / "judge_ledger.jsonl"
     calls = read_ledger(ledger) or read_rows(jdir, "judge_calls.csv")
+    # The judge's test-retest passes are judge calls too: Table 4 counts them.
+    for folder in retest.folders(edition, judge_model, root=root):
+        calls += [{**c, "kind": f"retest-{c.get('kind')}"} for c in read_ledger(folder / "judge_ledger.jsonl")]
     meta_file = jdir / "judge.json"
     judge_meta = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
     # pairs.csv left by an earlier pass with pairwise on is not this pass's: read it only if it is
@@ -795,12 +812,22 @@ def summarize(
     split = public_vs_held_out(table1, rubric, held, config) if held else None
     warnings = []
     if counts["stale"]:
-        warnings.append(f"{counts['stale']} verdict(s) were given on another answer, brief or rubric and are left out:"
+        warnings.append(f"{counts['stale']} verdict(s) were given on another answer, brief, rubric or judge prompt"
+                        " and are left out:"
                         f" run `harness judge --model {judge_model}` again.")  # fmt: skip
     if counts["unscored"]:
         detail = ", ".join(f"{a} {n}" for a, n in sorted(counts["unscored"].items()))
         warnings.append(f"Kept runs with no usable score ({detail}) are left out of the means:"
                         f" run `harness judge --model {judge_model}` again.")  # fmt: skip
+    # A repo (or the baseline) without scored runs on some tasks would be compared on fewer tasks.
+    expected_tasks = {t.id for t in tasks} if tasks else {r["task"] for r in runs}
+    for arm in sorted({r["arm"] for r in runs if r["arm"] in listed or r["arm"] == BASELINE}):
+        have = set(scores_by_task(rubric, arm))
+        lacking = sorted(expected_tasks - have)
+        if lacking:
+            shown = ", ".join("held-out" if t in held else t for t in lacking)
+            warnings.append(f"{'Claude alone' if arm == BASELINE else arm} has no scored run on {shown}:"
+                            " its index and gain cover fewer tasks (finish harness run and judge).")  # fmt: skip
     for w in warnings:
         print(f"⚠ {w}", file=sys.stderr)
 
@@ -840,7 +867,7 @@ def summarize(
         calls=calls,
         appendix=appendix,
         warnings=warnings,
-        consistency=retest.latest(edition, judge_model, root=root),
+        consistency=retest.latest(edition, judge_model, root=root, recompute=True),
     )
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")

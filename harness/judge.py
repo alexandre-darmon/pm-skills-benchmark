@@ -33,7 +33,7 @@ from .data import BASELINE, ROOT, Task, machine_met, outputs_root, runs_root
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
-CLIENT_VERSION = "judge-2"  # bump when the way replies are read changes: old cache entries become misses
+CLIENT_VERSION = "judge-3"  # bump when the way replies are read changes: old cache entries become misses
 
 
 def provider(model: str) -> str:
@@ -64,6 +64,24 @@ def default_call(model: str, system: str, max_tokens: int, pinned: dict | None =
 
 def template(name: str, judge_dir: Path = JUDGE_DIR) -> str:
     return (judge_dir / name).read_text(encoding="utf-8")
+
+
+DATA_TAGS = re.compile(r"<(/?)(answer|answer_a|answer_b|request|criteria)\b", re.I)
+
+
+def defang(text: str) -> str:
+    """Untrusted text (a contestant's answer, a brief) cannot close the prompt's data tags."""
+    return DATA_TAGS.sub(lambda m: f"&lt;{m.group(1)}{m.group(2)}", text)
+
+
+def judge_hash(model: str, jcfg: dict, judge_dir: Path = JUDGE_DIR, retest: int | None = None) -> str:
+    """What decides a verdict besides the answer, the brief and the criteria: the judge model, its
+    prompts and settings. Stored on every rubric row; a verdict given under another is stale."""
+    texts = [template(n, judge_dir) for n in ("system.md", "rubric_prompt.md")]
+    judge_settings = settings(model, jcfg)
+    if retest:
+        judge_settings["retest"] = retest
+    return digest(json.dumps([model, texts, judge_settings], sort_keys=True))
 
 
 def numbered(criteria: list[str]) -> str:
@@ -99,16 +117,30 @@ def _squash(text: str) -> str:
     return re.sub(r"[\s*_`#>|]+", "", text)
 
 
+MIN_FRAGMENT = 6  # characters, spaces and markdown removed: "the" or "26%" alone proves nothing
+MIN_QUOTE = 10
+
+
 def quoted(quote: str, answer: str) -> bool:
     """The judge's quote is really in the answer (case, spaces and markdown ignored). An ellipsis
-    may join fragments: every one must be found, and together they must say something."""
+    may join fragments: each must say something, and they must appear in the answer in order."""
     target = _squash(answer)
     parts = [_squash(p).strip("\"'.,;:") for p in re.split(r"\.\.\.|…", quote)]
     parts = [p for p in parts if p]
-    return sum(len(p) for p in parts) >= 3 and all(p in target for p in parts)
+    if not parts or sum(len(p) for p in parts) < MIN_QUOTE or any(len(p) < MIN_FRAGMENT for p in parts):
+        return False
+    at = 0
+    for p in parts:
+        found = target.find(p, at)
+        if found < 0:
+            return False
+        at = found + len(p)
+    return True
 
 
-def met(data: dict, n: int, answer: str | None = None, *, strict: bool = False) -> list[bool]:
+def met(
+    data: dict, n: int, answer: str | None = None, *, strict: bool = False, absence: frozenset | set = frozenset()
+) -> list[bool]:
     """The criteria met.
 
     With an ``evidence`` list (the strict rubric prompt), a criterion marked met counts only if
@@ -128,11 +160,10 @@ def met(data: dict, n: int, answer: str | None = None, *, strict: bool = False) 
     if not isinstance(evidence, list) or len(evidence) != n:
         raise ValueError(f"'evidence' must be a list of {n} quotes")
     out = []
-    for v, e in zip(values, evidence, strict=True):
-        ok = v and isinstance(e, str) and bool(e.strip())
-        if ok and answer is not None:
-            ok = quoted(e, answer)
-        out.append(ok)
+    for i, (v, e) in enumerate(zip(values, evidence, strict=True)):
+        proof = isinstance(e, str) and bool(e.strip()) and (answer is None or quoted(e, answer))
+        # An absence criterion ("invents no fact") is met unless the violating passage is quoted.
+        out.append((v or not proof) if i in absence else (v and proof))
     return out
 
 
@@ -267,19 +298,22 @@ def jobs(
                     out.append({"kind": "rubric", "arm": arm, "task": task_id, "run": n, "n_criteria": n_crit,
                                 "decided": [False] * n_crit, "fingerprint": fingerprint(task, answer)})  # fmt: skip
                     continue
-                text = blind.blind(answer, names)
+                text = defang(blind.blind(answer, names))
                 out.append(
                     {
                         "kind": "rubric",
                         "arm": arm,
                         "task": task_id,
                         "run": n,
-                        "prompt": rubric_t.format(brief=task.prompt.strip(), rubric=rubric, answer=text, n=n_crit),
+                        "prompt": rubric_t.format(
+                            brief=defang(task.prompt.strip()), rubric=rubric, answer=text, n=n_crit
+                        ),
                         "item": {"brief": task.prompt.strip(), "criteria": task.rubric, "answer": text},
                         "answer": text,
                         "n_criteria": n_crit,
                         "fingerprint": fingerprint(task, answer),
-                        "machine": machine_met(task.checks, answer),  # overrides the judge on these
+                        "machine": machine_met(task.checks, text),  # on what the judge reads; overrides it
+                        "absence": sorted(i for i, (kind, _n) in task.checks.items() if kind == "absence"),
                     }
                 )
             if arm == BASELINE or not pairwise:
@@ -306,7 +340,7 @@ def _pair_jobs(arm, task_id, task, items, base_items, *, names, pair_t, rubric) 
             for order, value in zip(("first", "second"), pick[(failed(m), failed(bm))], strict=True):
                 out.append({**common, "order": order, "decided": value})
             continue
-        a, b = blind.blind(mine, names), blind.blind(theirs, names)
+        a, b = defang(blind.blind(mine, names)), defang(blind.blind(theirs, names))
         for order, (x, y) in (("first", (a, b)), ("second", (b, a))):
             out.append({
                 **common, "order": order,
@@ -348,7 +382,8 @@ def usable(job: dict, text: str):
     data = parse_json(text)
     if job["kind"] == "pairwise":
         return winner(data)
-    return met(data, job["n_criteria"], job.get("answer"), strict=job.get("strict", False))
+    return met(data, job["n_criteria"], job.get("answer"), strict=job.get("strict", False),
+               absence=frozenset(job.get("absence") or ()))  # fmt: skip
 
 
 def ledgers(ledger: Path) -> tuple[Path, Path]:
@@ -582,6 +617,10 @@ def judge_edition(
     judge_settings = settings(model, jcfg)
     if retest:
         judge_settings["retest"] = retest  # a key of its own: the judge is really asked again
+    jh = judge_hash(model, jcfg, judge_dir, retest)
+    for j in todo:
+        if "fingerprint" in j:
+            j["fingerprint"] = {**j["fingerprint"], "judge_hash": jh}
     out = judge_folder(edition, model, root, retest)
     todo_calls = [j for j in todo if "decided" not in j]
     cached = sum(

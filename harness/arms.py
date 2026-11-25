@@ -89,6 +89,19 @@ def build_host(dest: Path) -> Path:
     return dest
 
 
+def check_links(src: Path, repo_dir: Path) -> None:
+    """Refuse a symbolic link that leads outside the repo checkout: copying it would bring a file
+    of the machine running the benchmark (a credential, a config) into the plugin the agent reads."""
+    root = repo_dir.resolve()
+    for path in [src, *src.rglob("*")]:
+        if path.is_symlink():
+            target = path.resolve()
+            if target != root and root not in target.parents:
+                raise ValueError(f"{path.relative_to(repo_dir)} links outside the repo ({target}): refused")
+    if src.resolve() != root and root not in src.resolve().parents:
+        raise ValueError(f"{src} is outside the repo: refused")
+
+
 def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
     """Build the arm in ``dest``; return its description (plugins to load, provenance).
 
@@ -109,6 +122,7 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
             if not (src / "SKILL.md").is_file():
                 raise FileNotFoundError(f"{c.id}: {rel}/SKILL.md not found at {c.commit[:12]}")
             folder = _slug(rel) if names.count(name) > 1 else name
+            check_links(src, repo_dir)
             shutil.copytree(src, proxy / "skills" / folder, ignore=IGNORE, symlinks=False)
         _write_manifest(proxy, c.id, f"Proxy for {c.repo}@{c.commit[:12]}: skills copied unchanged.")
         info["plugins"].append(str(proxy))
@@ -118,6 +132,7 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
             src = repo_dir / rel
             if not (src / ".claude-plugin" / "plugin.json").is_file():
                 raise FileNotFoundError(f"{c.id}: {rel}/.claude-plugin/plugin.json not found at {c.commit[:12]}")
+            check_links(src, repo_dir)
             shutil.copytree(src, base / _slug(rel), ignore=IGNORE, symlinks=False)
             info["plugins"].append(str(base / _slug(rel)))
     info["commit"] = c.commit

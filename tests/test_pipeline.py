@@ -426,7 +426,7 @@ def scripted_eval(tmp_path, script):
     return call, calls
 
 
-OK = (None, {"answer": "fine"})
+OK = (None, {"answer": "A fine answer to the brief."})
 
 
 def test_task_failure_is_kept_as_a_loss_and_infra_is_rerun(workspace, tmp_path, monkeypatch):
@@ -695,30 +695,32 @@ def _row(arm, wr, lo, hi, *, beats="yes", flags=(), secs=60.0):
     }
 
 
+def _grow(arm, g, lo, hi, *, beats="yes", flags=(), secs=60.0):
+    return {"arm": arm, "repo": arm, "gain": g, "gain_low": lo, "gain_high": hi, "beats_baseline": beats,
+            "flags": list(flags), "median_seconds": secs}  # fmt: skip
+
+
 def test_ties_share_a_rank_and_picks_follow_the_prd():
-    rows = [_row("a", 0.80, 0.70, 0.90), _row("b", 0.75, 0.65, 0.85), _row("c", 0.55, 0.35, 0.66, beats="tie")]
-    rows.sort(key=lambda r: -r["win_rate"])
-    rank = 0
-    for i, r in enumerate(rows):  # same rule as repo_table
-        tied = i and stats_overlaps(rows[i - 1], r)
-        rank = rank if tied else i + 1
-        r["rank"] = rank
-    assert [r["rank"] for r in rows] == [1, 1, 1]  # a overlaps b, b overlaps c
+    rows = summarize.tie_ranks(
+        [_grow("a", 2.0, 1.0, 3.0), _grow("b", 1.5, 0.5, 2.5), _grow("c", 0.5, -0.5, 1.2, beats="tie")]
+    )
+    assert [(r["repo"], r["rank"]) for r in rows] == [("a", 1), ("b", 1), ("c", 1)]  # a overlaps b, b overlaps c
     assert summarize.picks(rows) == {"best_quality": "a = b"}
-    flagged = [_row("a", 0.8, 0.7, 0.9, flags=["cost"]), _row("b", 0.6, 0.55, 0.65)]
-    flagged[0]["rank"], flagged[1]["rank"] = 1, 2
+    # A cost flag: the best repo within the cost guardrail is named, and the fastest of the top group.
+    flagged = summarize.tie_ranks([_grow("a", 3.0, 2.5, 3.5, flags=["cost"]), _grow("b", 1.0, 0.5, 1.5)])
     assert summarize.picks(flagged) == {
         "best_quality": "a",
         "best_quality_for_cost": "b",
         "fastest_at_equal_quality": "a",
     }
-    assert summarize.picks([_row("a", 0.5, 0.3, 0.7, beats="tie") | {"rank": 1}]) == {"best_quality": "none"}
-
-
-def stats_overlaps(a, b):
-    from harness import stats
-
-    return stats.overlaps((a["ci_low"], a["ci_high"]), (b["ci_low"], b["ci_high"]))
+    # A latency flag only: still the best for the cost; never named fastest.
+    slow = summarize.tie_ranks([_grow("a", 3.0, 2.5, 3.5, flags=["latency"], secs=400), _grow("b", 1.0, 0.5, 1.5)])
+    assert summarize.picks(slow) == {
+        "best_quality": "a",
+        "best_quality_for_cost": "a",
+        "fastest_at_equal_quality": "none",
+    }
+    assert summarize.picks(summarize.tie_ranks([_grow("a", 0.5, -0.3, 1.3, beats="tie")])) == {"best_quality": "none"}
 
 
 def test_summary_keeps_failed_runs_and_counts_reruns(workspace, tmp_path, monkeypatch):
@@ -727,7 +729,7 @@ def test_summary_keeps_failed_runs_and_counts_reruns(workspace, tmp_path, monkey
     [task] = load_tasks(FIXTURE_TASKS, ids=["T01"])
     slow_fail = ("timed out after 600s", {"answer": "", "init_plugins": ["plug"], "duration_ms": 600000, "cost": 0.9})
     api = ("API error 503", {"answer": "", "init_plugins": ["plug"]})
-    ok_repo = (None, {"answer": "fine", "init_plugins": ["plug"]})
+    ok_repo = (None, {"answer": "A fine answer from the repo.", "init_plugins": ["plug"]})
     call, _ = scripted_eval(tmp_path, [[OK, OK], [slow_fail, api], [ok_repo]])
     run.run_arm(None, [task], "s1", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
     run.run_arm(c, [task], "s1", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
@@ -830,7 +832,9 @@ def test_calibration_skips_answers_no_judge_read(workspace, tmp_path, monkeypatc
     monkeypatch.setattr(run, "_remove_temp", lambda p: None)
     [task] = load_tasks(FIXTURE_TASKS, ids=["T01"])
     fail = ("max_turns reached", {"answer": "", "init_plugins": ["plug"]})
-    call, _ = scripted_eval(tmp_path, [[OK, OK], [fail, (None, {"answer": "x", "init_plugins": ["plug"]})]])
+    call, _ = scripted_eval(
+        tmp_path, [[OK, OK], [fail, (None, {"answer": "An answer from the repo.", "init_plugins": ["plug"]})]]
+    )
     run.run_arm(None, [task], "jk", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
     run.run_arm(c, [task], "jk", EXECUTOR, 2, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
     judge.judge_edition("jk", [task], CONFIG, root=root, judge_dir=root / "judge", call=rubric_judge())
@@ -1176,7 +1180,7 @@ def test_stale_verdicts_never_score_a_new_answer_or_rubric(workspace, tmp_path, 
     (root / "outputs" / "st" / "acme" / "T01" / "1.md").write_text("A different answer.\n")
     summarize.summarize("st", [c], CONFIG, root=root, tasks=tasks)
     md = (root / "results" / "st" / "summary.md").read_text()
-    assert "1 verdict(s) were given on another answer, brief or rubric" in md
+    assert "1 verdict(s) were given on another answer, brief, rubric or judge prompt" in md
     assert "Kept runs with no usable score (acme 1)" in md
     # A revised rubric: every verdict on that task is stale until the judge runs again.
     rubric = folder / "T01-prd-from-brief" / "rubric.md"
@@ -1232,8 +1236,9 @@ def test_length_limits_are_counted_not_judged():
     assert crit == ["Says no.", "Stays within 300 words."] and checks == {1: ("max_words", 5)}
     assert machine_met(checks, "One two three four five.") == {1: True}
     assert machine_met(checks, "One two three four five six.") == {1: False}
-    job = {"kind": "rubric", "task": "T01", "arm": "a", "run": 1, "n_criteria": 2, "answer": "Yes.", "strict": True,
-           "machine": {1: False}, "text": json.dumps({"met": [True, True], "evidence": ["Yes", "Yes"]})}  # fmt: skip
+    answer = "We say no to the launch on 3 March."
+    job = {"kind": "rubric", "task": "T01", "arm": "a", "run": 1, "n_criteria": 2, "answer": answer, "strict": True,
+           "machine": {1: False}, "text": json.dumps({"met": [True, True], "evidence": [answer, answer]})}  # fmt: skip
     _pairs, rows, _calls = judge.read_replies([job])
     assert rows[0]["criteria"] == "10" and rows[0]["score"] == 1  # the judge said met; the count says no
 
@@ -1294,3 +1299,54 @@ def test_judge_retest_measures_consistency(workspace, tmp_path, monkeypatch):
     summarize.summarize("rt", [c], CONFIG, root=root, tasks=tasks)
     md = (root / "results" / "rt" / "summary.md").read_text()
     assert "Judge consistency: asked again on 4 answers, the judge gave the same call on 95% of 40 criteria" in md
+
+
+def test_a_repo_missing_tasks_is_flagged_and_keeps_the_readme(workspace, tmp_path, monkeypatch, capsys):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01", "T12"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    run.run_arm(None, tasks, "mt", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    run.run_arm(c, tasks[:1], "mt", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition("mt", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    summarize.summarize("mt", [c], CONFIG, root=root, tasks=tasks, readme=True)
+    md = (root / "results" / "mt" / "summary.md").read_text()
+    assert "acme has no scored run on T12" in md and "README not updated" in capsys.readouterr().err
+
+
+def test_a_revised_judge_prompt_makes_old_verdicts_stale(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01"])
+    call, _ = fake_eval(tmp_path, answers_for)
+    for arm in (None, c):
+        run.run_arm(arm, tasks, "jp", EXECUTOR, 1, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call)
+    judge.judge_edition("jp", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    monkeypatch.setattr(summarize, "JUDGE_DIR", root / "judge")
+    summarize.summarize("jp", [c], CONFIG, root=root, tasks=tasks)
+    assert "verdict(s) were given" not in (root / "results" / "jp" / "summary.md").read_text()
+    prompt = root / "judge" / "rubric_prompt.md"
+    prompt.write_text(prompt.read_text().replace("Rules:", "Rules (revised):"))
+    summarize.summarize("jp", [c], CONFIG, root=root, tasks=tasks)
+    assert (
+        "2 verdict(s) were given on another answer, brief, rubric or judge prompt"
+        in (root / "results" / "jp" / "summary.md").read_text()
+    )
+
+
+def test_a_partial_eval_result_is_rerun_not_dropped(workspace, tmp_path, monkeypatch):
+    root, _ = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    [task] = load_tasks(FIXTURE_TASKS, ids=["T01"])
+    d = tmp_path / "tmp" / "claude-eval-partial" / "out"
+    d.mkdir(parents=True)
+    (d / "trace.jsonl").write_text(trace_lines(answer="An answer to the brief."))
+    one = {"tracePath": str(d / "trace.jsonl"), "error": None, "costUsd": 0.1, "durationSeconds": 30}
+    raw = {"claudeVersion": "2.1.331", "partial": True, "partialReason": "cost_ceiling",
+           "cases": [{"name": task.slug, "arms": {"with": [one]}}]}  # fmt: skip
+    key = {"task_hash": "h", "arm_fingerprint": "a", "executor_fingerprint": "e"}
+    counts = run.keep_runs(raw, "p", "baseline", task, key=key, model="m", expected_plugins=["bench-host"],
+                           root=root, asked=3)  # fmt: skip
+    assert counts == {"kept": 1, "failed": 0, "infra": 2, "limit": 0}
+    attempt = json.loads((root / "runs" / "p" / "baseline" / "T01" / "attempts.jsonl").read_text())
+    assert attempt["missing_runs"] == 2 and "cost_ceiling" in attempt["error"]

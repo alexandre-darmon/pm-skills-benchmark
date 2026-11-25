@@ -25,6 +25,9 @@ LIMIT_CODE = re.compile(r"(?<![\w.])(?:429|529)(?![\w.])")
 INFRA_CODE = re.compile(r"(?<![\w.])5\d\d(?![\w.])")
 # Claude Code's default sub-agent when a Task call names none.
 DEFAULT_AGENT = "general-purpose"
+# Claude Code's own agents. Which ones a session lists varies between sessions of the same build,
+# so the baseline's init lists are completed with these names.
+BUILTIN_AGENTS = frozenset({"general-purpose", "Explore", "Plan", "statusline-setup", "claude-code-guide", "claude"})
 
 
 def _events(path: Path):
@@ -194,12 +197,26 @@ def classify(error: str | None, parsed: dict, *, timeout_seconds: float | None =
     return "unknown"
 
 
-def own(parsed: dict, builtin_skills: set[str], builtin_agents: set[str]) -> dict:
+def own(parsed: dict, builtin_skills: set[str], builtin_agents: set[str], own_plugins: set[str] | None = None) -> dict:
     """The skills and sub-agents that belong to the arm, not to Claude Code itself.
 
     Claude Code ships skills and agents of its own (``general-purpose``, ``Explore``, ...) in
     every arm, baseline included: ``builtin_*`` are the names the baseline's init event lists.
+    With ``own_plugins`` (the plugins the arm installed), a call counts only when it is namespaced
+    with one of them ("pm-execution:create-prd"): every repo arm loads its skills as plugins, so
+    an unprefixed call, or one prefixed with another plugin, is never the repo's.
     """
+    if own_plugins is not None:
+
+        def mine(name):
+            return ":" in name and name.split(":", 1)[0] in own_plugins
+
+        agents = [a for a in parsed["agents"] if mine(a) or (":" not in a and a not in builtin_agents)]
+        return {
+            "skills": [s for s in parsed["skills"] if mine(s)],
+            "skill_reads": parsed["skill_reads"],
+            "agents": agents,
+        }
     # A prefixed call ("pm-ai-shipping:code-review") names a plugin's skill even when Claude Code
     # has a built-in skill of the same short name ("code-review"); built-ins are never prefixed.
     skills = [s for s in parsed["skills"] if ":" in s or s not in builtin_skills]

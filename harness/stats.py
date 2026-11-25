@@ -187,45 +187,74 @@ def mean_gain(arm_by_task: dict[str, list[float]], base_by_task: dict[str, list[
                for t in shared) / len(shared)  # fmt: skip
 
 
+def _stretched_mean(values: list[float], rng) -> float:
+    """One bootstrap mean of ``values`` with the Rao-Wu stretch sqrt(n / (n - 1)), so a handful
+    of values never looks more certain than the data allow."""
+    n = len(values)
+    m = sum(values) / n
+    stretch = math.sqrt(n / (n - 1)) if n > 1 else 0.0
+    return m + stretch * (sum(values[int(rng.random() * n)] for _ in range(n)) / n - m)
+
+
+def _interval(draws_out: list[float], level: float) -> tuple[float, float]:
+    draws_out.sort()
+    tail = (1 - level) / 2
+    n = len(draws_out)
+    return draws_out[int(n * tail)], draws_out[min(n - 1, int(n * (1 - tail)))]
+
+
+def task_interval(values: list[float], draws=10_000, level=0.95, seed=0) -> tuple[float | None, float | None]:
+    """Percentile interval of the mean of per-task values, resampling tasks only. Each task's
+    value (a mean over its runs) already carries its run-to-run noise: resampling the runs again
+    would count that noise twice and give intervals far wider than their stated level."""
+    if len(values) < 2:
+        return None, None
+    rng = random.Random(seed)
+    return _interval([_stretched_mean(values, rng) for _ in range(draws)], level)
+
+
+def difference_interval(a: list[float], b: list[float], draws=10_000, level=0.95, seed=0):
+    """Interval of mean(a) - mean(b), each side's per-task values resampled separately."""
+    if len(a) < 2 or len(b) < 2:
+        return None, None
+    rng = random.Random(seed)
+    return _interval([_stretched_mean(a, rng) - _stretched_mean(b, rng) for _ in range(draws)], level)
+
+
 def gain(
     arm_by_task: dict[str, list[float]], base_by_task: dict[str, list[float]], draws=10_000, level=0.95, seed=0
 ) -> dict:
-    """Rubric gain of a repo over the baseline, in points, with a two-stage bootstrap interval.
+    """Rubric gain of a repo over the baseline, in points, with a bootstrap interval.
 
-    The gain on a task is the repo's mean score minus the baseline's; the headline is the mean
-    over tasks, each task counting once. Runs are independent samples, so the repo's and the
-    baseline's runs are never paired: each draw resamples tasks with replacement, then, within
-    each drawn task, the repo's runs and the baseline's runs separately. The interval therefore
-    covers which tasks were written and the run-to-run noise of both arms.
+    The gain on a task is the repo's mean score minus the baseline's (runs are independent
+    samples, never paired run n with run n); the headline is the mean over tasks, each task
+    counting once. With ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks or more, the interval resamples the
+    per-task gains (tasks only, Rao-Wu stretch): it covers which tasks were written and, through
+    each task's mean, the run-to-run noise of both arms, once. With fewer tasks (a pilot) it
+    resamples each arm's runs within the tasks instead, and no verdict is given.
 
-    ``beats_baseline`` needs at least ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks: "yes" when the whole
-    interval is above 0, "no" when below, "tie" otherwise; with fewer tasks "n/a (pilot)".
+    ``beats_baseline``: "yes" when the whole interval is above 0, "no" when below, "tie"
+    otherwise; "n/a (pilot)" under ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks.
     """
     shared = sorted(t for t, v in arm_by_task.items() if v and base_by_task.get(t))
     point = mean_gain(arm_by_task, base_by_task)
     runs = sum(len(arm_by_task[t]) for t in shared)
+    per_task = [sum(arm_by_task[t]) / len(arm_by_task[t]) - sum(base_by_task[t]) / len(base_by_task[t]) for t in shared]
     lo = hi = None
-    if shared and runs + sum(len(base_by_task[t]) for t in shared) > 2:
+    if len(shared) >= MIN_TASKS_FOR_TASK_INTERVAL:
+        lo, hi = task_interval(per_task, draws=draws, level=level, seed=seed)
+    elif shared and runs + sum(len(base_by_task[t]) for t in shared) > 2:
         rng = random.Random(seed)
         groups = [(arm_by_task[t], base_by_task[t]) for t in shared]
         k = len(groups)
-
-        def resampled_mean(g):  # Rao-Wu stretch, as in bootstrap_ci: 3 runs must not look like certainty
-            n = len(g)
-            m = sum(g) / n
-            stretch = math.sqrt(n / (n - 1)) if n > 1 else 0.0
-            return m + stretch * (sum(g[int(rng.random() * n)] for _ in range(n)) / n - m)
-
         draws_out = []
         for _ in range(draws):
             total = 0.0
             for _t in range(k):
                 a, b = groups[int(rng.random() * k)]
-                total += resampled_mean(a) - resampled_mean(b)
+                total += _stretched_mean(a, rng) - _stretched_mean(b, rng)
             draws_out.append(total / k)
-        draws_out.sort()
-        tail = (1 - level) / 2
-        lo, hi = draws_out[int(draws * tail)], draws_out[min(draws - 1, int(draws * (1 - tail)))]
+        lo, hi = _interval(draws_out, level)
     enough = len(shared) >= MIN_TASKS_FOR_TASK_INTERVAL
     if lo is None:
         verdict = "n/a"

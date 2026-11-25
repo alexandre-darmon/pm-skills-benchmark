@@ -67,12 +67,20 @@ def main_task_public(rows: dict, task: str) -> bool:
     return not any(str(r.get("held_out")) == "True" for (_a, t, _n), r in rows.items() if t == task)
 
 
-def latest(edition: str, model: str, *, root: Path = ROOT) -> dict | None:
-    """The most recent retest.json of this judge, if any (for the summary)."""
-    folders = sorted(
-        judge_folder(edition, model, root).parent.glob(judge_folder(edition, model, root).name + "--retest*")
-    )
-    for folder in reversed(folders):
+def folders(edition: str, model: str, *, root: Path = ROOT) -> list[Path]:
+    """The retest folders of this judge, in the order of their number (2, 3, ..., 10)."""
+    main = judge_folder(edition, model, root)
+    found = [f for f in main.parent.glob(main.name + "--retest*") if f.name.rsplit("--retest", 1)[-1].isdigit()]
+    return sorted(found, key=lambda f: int(f.name.rsplit("--retest", 1)[-1]))
+
+
+def latest(edition: str, model: str, *, root: Path = ROOT, recompute: bool = False) -> dict | None:
+    """The most recent retest of this judge, if any (for the summary). With ``recompute``, the
+    comparison is made again, so only verdicts on the current answers, briefs and criteria count."""
+    for folder in reversed(folders(edition, model, root=root)):
+        k = int(folder.name.rsplit("--retest", 1)[-1])
+        if recompute and (folder / "rubric.csv").is_file():
+            return compare(edition, model, k, root=root)
         if (folder / "retest.json").is_file():
             return json.loads((folder / "retest.json").read_text())
     return None

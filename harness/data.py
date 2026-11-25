@@ -185,27 +185,44 @@ def _git_ignored(path: Path) -> bool:
 
 
 CHECK_RE = re.compile(r"\s*\[check:\s*words\s*<=\s*(\d+)\]\s*$")
+ABSENCE_RE = re.compile(r"\s*\[check:\s*absence\]\s*$")
+ABSENCE_MARK = " (absence: met unless violated)"  # how the judge sees an absence criterion
 
 
 def rubric_checks(criteria: list[str]) -> tuple[list[str], dict]:
-    """Criteria without their ``[check: words <= N]`` tag, and the checks the harness runs itself."""
+    """Criteria without their tags, and the checks they carry.
+
+    ``[check: words <= N]``: a length limit the harness counts itself (no quote proves a length).
+    ``[check: absence]``: a criterion about something the answer must not do (invent a fact):
+    met unless the judge quotes the passage that violates it; the judge sees it marked so.
+    """
     out, checks = [], {}
-    for i, c in enumerate(criteria):
-        m = CHECK_RE.search(c)
+    for i, raw in enumerate(criteria):
+        text = raw
+        m = CHECK_RE.search(text)
         if m:
             checks[i] = ("max_words", int(m.group(1)))
-        out.append(CHECK_RE.sub("", c))
+            text = CHECK_RE.sub("", text)
+        if ABSENCE_RE.search(text):
+            checks[i] = ("absence", None)
+            text = ABSENCE_RE.sub("", text) + ABSENCE_MARK
+        out.append(text)
     return out, checks
 
 
 def word_count(text: str) -> int:
-    """Words as a reader counts them: markdown marks and table pipes are not words, $228,000 is one."""
-    return len(re.findall(r"[\w$€£%][\w$€£%'’.,:/-]*", text))
+    """Words as a reader counts them: markdown marks, table pipes, list numbers and <br> are not
+    words; $228,000, 4-6, 4–6 and R&D are one."""
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.I)
+    text = re.sub(r"(?m)^\s*(?:#+\s*)?(?:\d+[.)]|[-*+])\s+", " ", text)  # list and heading numbers
+    return len(re.findall(r"[\w$€£%][\w$€£%'’.,:/&–-]*", text))
 
 
 def machine_met(checks: dict, answer: str) -> dict[int, bool]:
-    """{criterion index: met} for the checks the harness runs itself."""
-    return {i: word_count(answer) <= n for i, (kind, n) in checks.items() if kind == "max_words"}
+    """{criterion index: met} for the length limits the harness counts itself. A reply under a
+    third of the limit (a question back, an empty answer) is not an answer that kept to it."""
+    words = word_count(answer)
+    return {i: n // 3 <= words <= n for i, (kind, n) in checks.items() if kind == "max_words"}
 
 
 def parse_rubric(text: str) -> list[str]:
