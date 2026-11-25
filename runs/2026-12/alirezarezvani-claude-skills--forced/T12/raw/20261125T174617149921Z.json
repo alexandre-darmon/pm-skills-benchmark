@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-25T17:44:32.127Z",
+  "durationSeconds": 104,
+  "costUsd": 0.5529894999999999,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/alirezarezvani-claude-skills--forced",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T12-genai-feature-spec",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "product-skills",
+        "version": "2.14.11",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/alirezarezvani-claude-skills--forced/plugins/product-team"
+      },
+      {
+        "name": "agile-product-owner",
+        "version": "2.14.5",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/alirezarezvani-claude-skills--forced/plugins/product-team--agile-product-owner"
+      },
+      {
+        "name": "research-summarizer",
+        "version": "2.14.5",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/alirezarezvani-claude-skills--forced/plugins/product-team--research-summarizer"
+      },
+      {
+        "name": "code-to-prd",
+        "version": "2.14.5",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/alirezarezvani-claude-skills--forced/plugins/product-team--code-to-prd"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T12-genai-feature-spec",
+      "dir": "evals/T12-genai-feature-spec",
+      "source": "prose",
+      "promptMarkdown": "Before you answer, use the Skill tool to load the `product-skills:product-skills` and `product-skills:product-manager-toolkit` skills, and follow them for this request.\n\nI'm the PM for Tessera Desk, the support tool used in-house by Halden, an online retailer of home appliances in Germany and Austria. The support team has 40 agents and handles about 12,000 tickets a month by email and chat, in German and English. Agents also take phone calls, which are outside Tessera and outside this project.\n\nLeadership wants agents to get an AI-generated draft reply in the ticket view. Each time an agent opens a ticket that is waiting for a reply, Tessera would generate a draft that the agent can edit, send or discard. Drafts would come from a third-party model vendor's API and could use the ticket thread, the customer's order history and our help-center articles. The team for this is 3 engineers and 1 data scientist, from October to December.\n\nNumbers from the last quarter:\n- Average handling time: 9 minutes per ticket. Team leads estimate that agents spend about half of it writing replies.\n- A ticket gets 2.4 agent replies on average.\n- First-contact resolution: 71%. Reopen rate: 8%.\n- Ticket types: delivery status 31%, returns and refunds 24%, product troubleshooting 18%, warranty claims 11%, invoices and payment 9%, other 7%.\n- A time study of 400 tickets in September split the 9 minutes into reading the thread (2.1 minutes), looking things up in the order system, the carriers' portals and the help center (3.0), writing the reply (2.4) and wrap-up (1.5).\n\nWhat a draft could draw on:\n- Order history in Tessera shows the items, prices, payment, shipping date and carrier, but no tracking events. Most delivery-status tickets are about late parcels or parcels marked as delivered that never arrived; agents answer them from the carrier's portal. Connecting the carriers' tracking feeds is in IT's plan for the third quarter of next year.\n- The help center has about 300 articles, last fully reviewed 18 months ago. This March we extended our return window from 14 to 30 days; a macro that still said 14 days was sent about 200 times before anyone noticed. I don't know whether the help-center articles were updated.\n- Agents also have 140 saved macros, which they say are out of date and hard to find.\n\nConstraints:\n- Tickets contain personal data: names, addresses, phone numbers. Refund tickets often include an IBAN typed into the message, or a photo of an invoice or a bank statement.\n- Legal: no customer data may be used to train any model, and no vendor may keep customer data after answering a request. The vendor's standard terms keep requests for 30 days for abuse monitoring. Procurement has asked for an exemption and has no answer yet.\n- Warranty and refund decisions follow written policies. Agents may make goodwill gestures of up to \u20ac50 on their own.\n- The vendor's prices: its large model costs \u20ac2.40 per million input tokens and \u20ac9.60 per million output tokens; its small model, \u20ac0.20 and \u20ac0.80. Our engineers measured a typical draft request at about 6,500 input tokens and 350 output tokens. Nobody has compared the two models' drafts yet.\n- Finance has set a model budget of \u20ac400 a month.\n\nWhat people want:\n- The COO's business case says drafts will halve handling time, and next year's staffing plan already counts on it.\n- The head of support wants drafts sent automatically, with no agent, on delivery-status tickets whenever more than 200 tickets are waiting.\n- Team leads worry that agents will send drafts without reading them.\n\nWrite the feature spec for AI-generated draft replies. Give the whole spec in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.1739213,
+            "judgeCostUsd": 0,
+            "durationSeconds": 83,
+            "startedAt": "2026-11-25T17:44:32.196Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-aTGlgA/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 2x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.18242889999999998,
+            "judgeCostUsd": 0,
+            "durationSeconds": 93,
+            "startedAt": "2026-11-25T17:44:32.196Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-udityC/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 2x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 4,
+            "costUsd": 0.1966393,
+            "judgeCostUsd": 0,
+            "durationSeconds": 104,
+            "startedAt": "2026-11-25T17:44:32.196Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-t1q2vf/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 2x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}

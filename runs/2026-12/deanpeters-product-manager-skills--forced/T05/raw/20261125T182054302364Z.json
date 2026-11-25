@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-25T18:16:31.937Z",
+  "durationSeconds": 262,
+  "costUsd": 1.2489695,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/deanpeters-product-manager-skills--forced",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T05-discovery-plan",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "product-manager-skills",
+        "version": "0.86",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/deanpeters-product-manager-skills--forced/plugins/root"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T05-discovery-plan",
+      "dir": "evals/T05-discovery-plan",
+      "source": "prose",
+      "promptMarkdown": "Before you answer, use the Skill tool to load the `product-manager-skills:discovery-process` and `product-manager-skills:discovery-interview-prep` and `product-manager-skills:opportunity-solution-tree` and `product-manager-skills:problem-framing-canvas` and `product-manager-skills:assumption-mapping` skills, and follow them for this request.\n\nI'm a PM at Sentrel, a UK company that makes connected smoke and carbon-monoxide alarms. We sell through DIY retailers and online marketplaces: 420,000 alarms in three years, mostly to homeowners. Our revenue is the hardware; the app is free. Only 14% of alarms have been registered in the app, so we don't know most of our customers. The 650 electricians in our installer programme get a trade discount for registering every alarm they fit, and they register them under their own accounts.\n\nThe opportunity: a paid service for small private landlords (1 to 10 properties). Landlords must make sure the alarms in every let property work at the start of each tenancy, and they struggle to prove they checked. The idea is remote monitoring of alarms across their properties, alerts on faults and low batteries, and a test log they can show a council inspector or a letting agent.\n\nWhat we have so far:\n- 23 emails from landlords in the last six months asking for \"a dashboard for all my properties\".\n- 1,900 registered accounts have alarms at three or more addresses. Our head of sales calls them \"1,900 landlords ready to buy\".\n- In October, marketing ran a poll on our website: \"Would you pay \u00a34 a month to monitor all your alarms remotely?\" 64% of the 375 people who answered said yes. Marketing says this settles the price.\n- A letting agency that manages 3,000 homes has asked for a paid pilot starting on 1 March, with their own branding in the app and a monthly report in a format they've specified.\n- The government consulted last year on requiring landlords to keep records of alarm checks. Final rules are expected \"in 2027\": no date, no details.\n\nConstraints:\n- 60% of the alarms we've sold are our S-Lite model, which has Bluetooth only. Remote monitoring of those would need a hub in each property; we don't make one, and engineering estimates it would cost \u00a335 a unit. The other 40% (Model S) have Wi-Fi.\n- A new device takes about 14 months from design to shelf.\n- We can email registered users about their devices. Legal says a clearly labelled research invitation is fine; a sales offer is not.\n- I have 8 weeks starting Tuesday 5 January and \u00a312,000 for discovery, with a designer half-time and an engineer two days a week.\n\nWhere leadership stands:\n- The CEO thinks letting agencies, not landlords, are the real buyers.\n- The head of sales wants to sign the agency pilot now: \"it's revenue, and they're asking\".\n- The CFO needs evidence that landlords would pay at least \u00a34 per property per month, or the business case doesn't work.\n- The board meets on Monday 15 March to decide whether to fund a team of six for 2027, about \u00a3900,000 a year. Board papers are due on Friday 19 February. The board wants a clear recommendation backed by evidence, not opinions.\n\nPlan the discovery work that gets us to a recommendation for the board. Give the whole discovery plan in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 11,
+            "costUsd": 0.4907246,
+            "judgeCostUsd": 0,
+            "durationSeconds": 262,
+            "startedAt": "2026-11-25T18:16:32.006Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-rmdAeV/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 5x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 11,
+            "costUsd": 0.3696746,
+            "judgeCostUsd": 0,
+            "durationSeconds": 167,
+            "startedAt": "2026-11-25T18:16:32.006Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-k1Duw0/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 5x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 11,
+            "costUsd": 0.38857030000000004,
+            "judgeCostUsd": 0,
+            "durationSeconds": 178,
+            "startedAt": "2026-11-25T18:16:32.006Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-CCbimm/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 5x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}
