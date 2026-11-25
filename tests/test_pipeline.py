@@ -191,7 +191,7 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert out == {"repos": 1, "beats": 0}  # 2 tasks: no verdict before 3 tasks, even with a gain everywhere
     md = (root / "results" / "test" / "summary.md").read_text()
     assert "**0 of 1 repos beat Claude alone.**" in md and "PM Index of Claude alone: **40**/100" in md
-    assert "| 1 | `acme/pm` | 60 | +20 [+20, +20]† | n/a (pilot) | 2 / 0 of 2 | 100% | +20 | 0/4 |" in md
+    assert "| 1 | `acme/pm` | 60 | +20 [+20, +20]† | n/a (pilot) | 2 / 0 of 2 | 100% | +20 (4 runs) | 0/4 |" in md
     assert "| Claude alone | 40 | 40 |" in md and "| `acme/pm` | 60 (+20) | 60 (+20) |" in md
     assert "## Table 5: the criteria Claude alone misses" in md  # the baseline met criteria 5-10 in no run
     assert "1.5×" in md  # 30 s against 20 s

@@ -1,6 +1,6 @@
 # pm-skills-benchmark: Product Requirements Document
 
-**Version:** 1.2 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** methodology agreed, harness in development
+**Version:** 1.2 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** edition 2026-12 published (2026-11-25); human calibration pending
 
 ---
 
@@ -247,8 +247,8 @@ In a company, output quality is what matters most. A team will wait longer and p
 
 ### 5.7 Reading the results honestly
 
-- **No ranking on noise.** Uncertainty intervals come from resampling tasks, then runs. When two repos' intervals overlap, they are reported as tied.
-- **"Beats Claude alone"** means the lower bound of the gain interval is above 0, with at least 3 tasks. With fewer tasks (the pilot) there is no verdict.
+- **No ranking on noise.** Uncertainty intervals come from resampling the tasks; each task's gain is a mean over runs, so it already carries their noise. When two repos' intervals overlap, directly or through a chain of overlapping repos, they are reported as tied.
+- **"Beats Claude alone"** means the lower bound of the gain interval is above 0, with at least 3 tasks. With fewer tasks (the pilot) there is no verdict. Because every repo is compared with the same baseline, the summary also says whether each win holds when all repos are held together (Bonferroni: the level divided by the number of repos).
 - **No composite score.** The verdict per repo is its quality result, plus a guardrail flag if one applies (5.6). One named pick: best quality. It can be "none" if no repo beats the baseline. Two secondary picks, best quality for the cost and fastest at equal quality, are given only if at least one repo exceeds a guardrail.
 - **Trigger analysis:** the gain is also reported for triggered runs only, to separate "skills are weak" from "skills do not fire".
 

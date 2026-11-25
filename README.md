@@ -7,8 +7,57 @@ Does installing a popular product-management skills repo make Claude better at P
 ## 1. The result in one line
 
 <!-- results:start -->
-Edition 2026-12 is running: 11 setups × 12 tasks × 3 runs. When every answer is judged, the harness fills this section with the headline, Table 1 and the four figures.
+**1 of 10 repos beat Claude alone.** Best quality: **mohitagw15856/pm-claude-skills**. PM Index of Claude alone: **37**/100.
+
+Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.
+
+⚠ Human calibration: not done (the blind sheet is drawn but not yet labelled). The judge's calls are not yet checked against a person's.
+
+Judge consistency: asked again on 132 answers, the judge gave the same call on 95% of 1320 criteria (kappa 0.90); one answer's score moved by 0.4 points out of 10 on average, at most 3. Each answer is judged once, so this noise is already inside the run-to-run spread the intervals cover.
+
+⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. Read these scores next to a judge from another vendor.
+
+The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached; the calibration sheet measures how far its criterion calls are from a human's.
+
+<p align="center"><img src="results/2026-12/figures/1-pm-index.svg" alt="PM Index of Claude alone and with each repo, with the 95% interval of the gain" width="100%"></p>
+
+**Table 1: per repo**
+
+| Rank | Repo | PM Index (0-100) | Gain vs Claude alone [interval] | Beats Claude alone | Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) | Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1= | `mohitagw15856/pm-claude-skills` | 46 | +9 [+4, +15] | yes | 10 / 1 of 12 | 11% | +14 (4 runs) | 0/36 | $0.184 | 1.7× | 116 | 166 | 1.2× | 92% | none |
+| 1= | `product-on-purpose/pm-skills` | 42 | +5 [-2, +11] | tie | 7 / 3 of 12 | 6% | -13 (2 runs) | 0/36 | $0.203 | 1.9× | 121 | 150 | 1.2× | 83% | none |
+| 1= | `anthropics/knowledge-work-plugins` | 41 | +4 [-2, +10] | tie | 6 / 3 of 12 | 0% | — | 0/36 | $0.146 | 1.1× | 107 | 139 | 1.1× | 75% | none |
+| 1= | `deanpeters/Product-Manager-Skills` | 41 | +4 [-0.2, +9] | tie | 5 / 3 of 12 | 0% | — | 0/36 | $0.188 | 1.7× | 120 | 168 | 1.2× | 83% | none |
+| 1= | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 40 | +3 [-2, +8] | tie | 8 / 4 of 12 | 0% | — | 0/36 | $0.218 | 2.1× | 124 | 179 | 1.3× | 83% | none |
+| 1= | `Digidai/product-manager-skills` | 40 | +3 [-4, +9] | tie | 6 / 5 of 12 | 0% | — | 0/36 | $0.124 | 1.0× | 90 | 147 | 0.9× | 83% | none |
+| 1= | `phuryn/pm-skills` | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% | -27 (3 runs) | 0/36 | $0.190 | 1.7× | 114 | 152 | 1.2× | 83% | none |
+| 1= | `alirezarezvani/claude-skills` | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% | -1 (9 runs) | 0/36 | $0.155 | 1.2× | 114 | 137 | 1.2× | 83% | none |
+| 1= | `aakashg/pm-claude-skills` | 36 | -0.6 [-6, +5] | tie | 6 / 6 of 12 | 8% | -10 (3 runs) | 0/36 | $0.131 | 1.0× | 95 | 136 | 1.0× | 17% | none |
+| 1= | `refoundai/lenny-skills` | 36 | -1 [-6, +4] | tie | 2 / 6 of 12 | 0% | — | 0/36 | $0.172 | 1.5× | 110 | 161 | 1.1× | 92% | none |
+
+Costs and latencies are comparable (no repo above 3× the baseline); the difference is in quality.
+
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), 1 of 1 still beats Claude alone: `mohitagw15856/pm-claude-skills` [+2, +18].
+
+<p align="center"><img src="results/2026-12/figures/2-task-heatmap.svg" alt="Gain over Claude alone, task by task, from red (lower) to green (higher)" width="100%"></p>
+
+<p align="center"><img src="results/2026-12/figures/3-quality-vs-cost.svg" alt="Gain over Claude alone against fresh tokens per run" width="100%"></p>
+
+<p align="center"><img src="results/2026-12/figures/4-trigger-vs-gain.svg" alt="Gain over Claude alone against the share of runs where a skill of the repo ran" width="100%"></p>
+
+Full results, per task and per criterion: [`results/2026-12/summary.md`](results/2026-12/summary.md). Every answer is in [`outputs/2026-12/`](outputs/2026-12/), every verdict with its quotes in [`results/2026-12/judges/`](results/2026-12/judges/).
 <!-- results:end -->
+
+**Reading the results (edition 2026-12).**
+
+- **One repo clearly helps.** [`mohitagw15856/pm-claude-skills`](https://github.com/mohitagw15856/pm-claude-skills) raises the PM Index from 37 to 46, and is better than Claude alone on 10 of the 12 tasks. The win holds when the 10 repos are held together, and in an exact test on the 12 task gains (sign-flip, p = 0.002).
+- **The nine others cannot be told apart from Claude alone.** Their gains run from −1 to +5 points, with intervals that include zero.
+- **Skills rarely fire on their own.** A repo's skill or agent ran in 21 of the 360 repo runs (6%). Five repos never fired one.
+- **Gains appear even when no skill fires.** The five repos whose skills never ran still average +2.6 points (−1 to +4). `mohitagw15856/pm-claude-skills` scores +8.5 on the runs where none of its skills ran. Installing a repo puts the names and descriptions of its skills in Claude's context, and that alone may change the answers. The small gains may also be noise: this edition cannot tell the two apart.
+- **When a skill did fire, results were mixed**, on too few runs to conclude: +14 for `mohitagw15856/pm-claude-skills` (4 runs), −1 for `alirezarezvani/claude-skills` (9 runs), −27 for `phuryn/pm-skills` (3 runs, all its PRD skill on T01).
+- **Cost is not the issue.** No repo goes above 2.1× Claude alone's fresh tokens or 1.3× its time.
+- **Read with care.** The judge is a Claude model. The human calibration is still to be done. With 12 tasks, a gain of a few points is within the noise.
 
 ## 2. The question we ask
 
@@ -27,7 +76,7 @@ So this benchmark gives the same 12 PM tasks to Claude with each repo installed 
 1. **Eleven setups.** Claude alone (the baseline) and Claude with each of the 10 repos installed. Every setup uses the same model and the same Claude Code version, pinned per edition. Each also gets a clean environment: none of the machine's settings, skills or secrets, and Claude Code's own bundled skills switched off. The only difference between two setups is the repo.
 2. **Twelve tasks, three runs each.** Every setup answers the same 12 briefs, 3 times each, through Claude Code's official `claude plugin eval` runner: 11 × 12 × 3 = 396 answers. The agent can read files and call skills and sub-agents, and answers in its reply. No brief names a skill, a framework or a repo: the agent decides on its own whether a skill applies, as it would for a real user.
 3. **Blind, strict grading.** Each answer is graded alone, with repo and skill names removed, against the task's 10 criteria (section 6). A criterion is met only if the judge quotes the passage that proves it, and the harness then checks that the quote really is in the answer. When in doubt, it is not met.
-4. **PM Index and gain.** An answer's score is the number of criteria it meets, out of 10. A setup's **PM Index** is its mean score × 10, each task counting once. A repo's **gain** is its index minus Claude alone's, task by task, averaged over the tasks. Its 95% interval shows how much the gain could change with a different set of tasks: it comes from redrawing the 12 tasks at random, many times. A repo **beats Claude alone** only when the whole interval is above zero. Repos whose intervals overlap, directly or through a chain of overlapping repos, share a rank.
+4. **PM Index and gain.** An answer's score is the number of criteria it meets, out of 10. A setup's **PM Index** is its mean score × 10, each task counting once. A repo's **gain** is its index minus Claude alone's, task by task, averaged over the tasks. Its 95% interval shows how much the gain could change with a different set of tasks: it comes from redrawing the 12 tasks at random, many times. A repo **beats Claude alone** only when the whole interval is above zero. Because 10 repos are compared with the same baseline, the results also say whether each win still holds when all 10 are held together (Bonferroni: 99.5% intervals). Repos whose intervals overlap, directly or through a chain of overlapping repos, share a rank.
 
 The four checks at the bottom of the diagram are in section 6.
 
@@ -90,8 +139,8 @@ Each task's criteria are in its folder (`rubric.md`), next to the brief.
 
 - **Rubrics hardened on a separate edition.** The criteria were tightened on Claude alone's answers from a separate calibration edition (`2026-12-cal`), until a strong generic answer met about 4 to 6 of 10. That brought Claude alone from 6.9 to 4.3 out of 10. The published edition runs every setup afresh, Claude alone included, so no scored answer was used to tighten a criterion. The audit below let its reviewers read this edition's answers, as its document discloses.
 - **Independent audit before grading.** One auditor per task recomputed every figure in its rubric (314 in all) and looked for ambiguity or demands beyond the brief. Two skeptics then tried to refute each finding, with a third vote when they split. 16 of 34 findings were applied, each listed with its old and new text in [`docs/rubric-audit-2026-12.md`](docs/rubric-audit-2026-12.md).
-- **Judge consistency.** A sample of answers, one run per setup and task, was judged a second time. On the calibration edition, 98.6% of the 140 criterion verdicts (14 answers × 10 criteria) were identical (Cohen's kappa 0.97: agreement corrected for chance, where 1 is perfect) and no score moved. The test is repeated on the published edition and reported with the results.
-- **Human calibration.** A person labels 20 answers blind, criterion by criterion, drawn at random across the setups and tasks. The judge must agree on at least 80% of the calls. The results say whether this has been done for the edition.
+- **Judge consistency.** A sample of answers, one run per setup and task, was judged a second time. On the calibration edition, 98.6% of the 140 criterion verdicts (14 answers × 10 criteria) were identical (Cohen's kappa 0.97: agreement corrected for chance, where 1 is perfect) and no score moved. On the published edition, 132 answers (one run per setup and task) were judged a second time: 95% of 1,320 criterion verdicts were identical (kappa 0.90), and an answer's score moved by 0.4 points out of 10 on average.
+- **Human calibration.** A person labels 20 answers blind, criterion by criterion, drawn at random across the setups and tasks. The judge must agree on at least 80% of the calls. For edition 2026-12 the blind sheet is drawn ([`sheet.md`](results/2026-12/judges/claude-opus-5-5/calibration/sheet.md)) and waiting for its labels; the results say so until it is scored.
 
 **Why no head-to-head judging.** Asking a judge "which of these two answers is better" is more swayed by length, tone and position than checking criteria one by one, and it costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
 
@@ -153,7 +202,7 @@ Every task is also a valid `claude plugin eval` case, so a maintainer can rerun 
 
 | Edition | Setups | Status |
 | --- | --- | --- |
-| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs | Running |
+| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs: 396 answers | Published 2026-11-25. Human calibration pending |
 
 Maintainers are notified before publication, and their replies are linked here. A factual correction to a repo's install reruns that repo.
 
