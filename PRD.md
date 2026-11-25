@@ -165,7 +165,7 @@ Task set rules:
 - **Guardrails:** a wall-clock timeout and a turn cap per run, plus a spend cap (`--max-budget-usd`) if it is enforced under subscription login (to verify in the pilot). A run that fails, times out or hits the cap is recorded as a loss and flagged in the results.
 - **Pinned and recorded per edition:** commit SHA of each repo, Claude Code version, executor model ID, judge model ID, run date.
 
-**Isolation.** Every `claude` process (executor and Claude judge) starts from an allowlisted environment (system basics, proxy, Anthropic auth) and its own configuration folder: no secret of the machine reaches a contestant's hooks, no inherited setting changes how the model works, and the builtin plugins and bundled skills of the local Claude Code build are switched off, so "Claude alone" is the same on every machine. A run whose session lists a plugin the arm did not install, or that ran on another Claude Code version than the edition's, is refused and rerun.
+**Isolation.** Every `claude` process (executor and Claude judge) starts from an allowlisted environment (system basics, proxy, Anthropic auth) and its own configuration folder: no secret of the machine reaches a contestant's hooks, no inherited setting changes how the model works, and the bundled skills of the local Claude Code build are switched off. The builtin plugins of the build that runs an edition cannot be switched off inside `claude plugin eval`: they are listed in `config.yaml` (`environment_plugins`), identical in every arm, published with the results, and never counted as a repo's skills. A run whose session lists a plugin the arm did not install, or that ran on another Claude Code version than the edition's, is refused and rerun.
 
 ### 5.3 Logging
 

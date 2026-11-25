@@ -22,7 +22,7 @@ from pathlib import Path
 from . import arms, traces
 from .data import Contestant, Task
 from .env import child_env, isolated_config
-from .run import CONFIG_DIR
+from .run import CONFIG_DIR, builtin_ids
 
 
 def bare_command(executor: dict) -> list[str]:
@@ -43,7 +43,7 @@ def run_bare(c: Contestant, repo_dir: Path, task: Task, executor: dict, *, runs:
         raise SystemExit(f"{c.id} ships plugins, not bare skills: there is no proxy to check")
     out.mkdir(parents=True, exist_ok=True)
     parsed = []
-    env = child_env(executor.get("env"), config_dir=isolated_config(CONFIG_DIR, executor.get("disabled_plugins") or []))
+    env = child_env(executor.get("env"), config_dir=isolated_config(CONFIG_DIR, builtin_ids(executor)))
     for i in range(1, runs + 1):
         with tempfile.TemporaryDirectory() as cwd:
             skills = Path(cwd) / ".claude" / "skills"

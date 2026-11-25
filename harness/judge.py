@@ -642,7 +642,7 @@ def judge_edition(
     if dry_run:
         return {"calls": len(todo_calls), "cached": cached}
     call = call or default_call(
-        model, system, jcfg.get("max_tokens", 4000), jcfg.get("env"), config["executor"].get("disabled_plugins") or ()
+        model, system, jcfg.get("max_tokens", 4000), jcfg.get("env"), run.builtin_ids(config["executor"])
     )
     out.mkdir(parents=True, exist_ok=True)
     done = run_jobs(

@@ -35,7 +35,7 @@ from .data import BASELINE, ROOT, Contestant, Task, outputs_root, runs_root
 from .env import child_env, isolated_config
 
 MAX_INFRA_ATTEMPTS = 3
-EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools", "env", "disabled_plugins")
+EXECUTOR_KEYS = ("model", "max_turns", "timeout_seconds", "allowed_tools", "env", "environment_plugins")
 CONFIG_DIR = ROOT / ".cache" / "claude-config"  # the executor's own Claude configuration (git-ignored)
 
 
@@ -217,6 +217,7 @@ def keep_runs(
     root: Path = ROOT,
     asked: int | None = None,
     timeout_seconds: float | None = None,
+    environment_plugins: list[str] | tuple[str, ...] = (),
 ) -> dict:
     """Keep each run of a `claude plugin eval` result as ok or failed; log the others for a rerun.
 
@@ -245,13 +246,12 @@ def keep_runs(
                 parsed = traces.parse(r.get("tracePath") or "")
                 error = r.get("error") or parsed["error"]
                 missing = [p for p in expected_plugins if p not in parsed["init_plugins"]]
-                extra = [p for p in parsed["init_plugins"] if p not in expected_plugins and p != arms.HOST_NAME]
+                allowed = {*expected_plugins, arms.HOST_NAME, *environment_plugins}
+                extra = [p for p in parsed["init_plugins"] if p not in allowed]
                 if not error and missing:
                     error = f"plugins not loaded: {', '.join(missing)}"
                 if not error and extra:
-                    error = (
-                        f"unexpected plugins loaded: {', '.join(extra)} (switch them off in executor.disabled_plugins)"
-                    )
+                    error = f"unexpected plugins loaded: {', '.join(extra)} (not installed by this arm)"
                 if not error and pinned and raw.get("claudeVersion") and raw["claudeVersion"] != pinned:
                     error = f"Claude Code version changed: {raw['claudeVersion']} vs edition {pinned}"
                 kind = traces.classify(error, parsed, timeout_seconds=timeout_seconds)
@@ -305,6 +305,12 @@ def keep_runs(
                         "missing_runs": shortfall, "cost_usd": None})  # fmt: skip
         print(f"  ✗ {arm}/{task.id}: {shortfall} run(s) missing ({reason}), rerun later", file=sys.stderr)
     return counts
+
+
+def builtin_ids(executor: dict) -> list[str]:
+    """The settings ids of the environment's builtin plugins, switched off wherever a `claude`
+    process reads our configuration folder (the Claude judge, proxy-check)."""
+    return [f"{p}@builtin" for p in executor.get("environment_plugins") or []]
 
 
 def _pinned_version(edition: str, root: Path) -> str | None:
@@ -364,7 +370,7 @@ def run_arm(
         cmd = command(host, task.slug, missing, raw_path, executor)
         raw_path.unlink(missing_ok=True)  # never re-read a previous call's result
         print(f"$ {' '.join(cmd)}", file=sys.stderr, flush=True)
-        config_dir = isolated_config(root / CONFIG_DIR.relative_to(ROOT), executor.get("disabled_plugins") or [])
+        config_dir = isolated_config(root / CONFIG_DIR.relative_to(ROOT), builtin_ids(executor))
         call(cmd, cwd=root, env=child_env(executor.get("env"), config_dir=config_dir))
         if not raw_path.is_file():
             report[task.id] = {"kept": 0, "infra": missing, "error": "claude plugin eval wrote no result"}
@@ -385,6 +391,7 @@ def run_arm(
             root=root,
             asked=missing,
             timeout_seconds=executor.get("timeout_seconds"),
+            environment_plugins=executor.get("environment_plugins") or (),
         )
         report[task.id] = counts
         if counts.get("limit"):

@@ -10,8 +10,10 @@ pinned from config.yaml (``executor.env``) and recorded in each run's executor f
 
 Each child also gets its own Claude configuration folder (``isolated_config``): no user settings,
 skills or plugins of the machine running the benchmark, and the builtin plugins of the local
-Claude Code build switched off (``executor.disabled_plugins``), so "Claude alone" is the same on
-every machine. The runner refuses any run whose session lists a plugin the arm did not install.
+Claude Code build switched off where `claude` reads that folder (the Claude judge). `claude plugin
+eval` gives each executor run a configuration folder of its own, so there the builtin plugins
+listed in ``executor.environment_plugins`` are tolerated, identical in every arm; the runner
+refuses any run whose session lists another plugin the arm did not install.
 """
 
 from __future__ import annotations

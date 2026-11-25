@@ -23,14 +23,16 @@ executor:
   # everywhere.
   env:
     CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: "1"
-  # Builtin plugins of the Claude Code build that runs the benchmark, switched off in the
-  # executor's own configuration folder. A run whose session lists any plugin the arm did not
-  # install is refused and rerun, so a missing name here shows up at once.
-  disabled_plugins:
-    - cc-plugin-agents-md@builtin
-    - cc-plugin-telemetry@builtin
-    - cc-plugin-privacy@builtin
-    - cc-plugin-plugin-authoring@builtin
+  # Builtin plugins of the Claude Code build that runs the benchmark. `claude plugin eval` gives
+  # each run its own configuration folder, so they cannot be switched off for the executor: they
+  # are tolerated, identical in every arm (Claude alone included), listed with the results, and
+  # never counted as a repo's skills. Any other plugin the arm did not install makes the run
+  # refused and rerun. The Claude judge runs with them switched off.
+  environment_plugins:
+    - cc-plugin-agents-md
+    - cc-plugin-telemetry
+    - cc-plugin-privacy
+    - cc-plugin-plugin-authoring
 
 judge:
   # For now the judge runs on the author's Claude account (claude -p, no API key). Executor and
