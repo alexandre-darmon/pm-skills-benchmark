@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from . import calibrate, jev, plots, retest, stats, traces
-from .arms import HOST_NAME
+from .arms import FORCED, HOST_NAME
 from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
 from .judge import JUDGE_DIR, digest, judge_folder, judge_hash, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
@@ -69,6 +69,7 @@ def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task
                 "model": m.get("model"),
                 "claude_version": m.get("claude_version"),
                 "answer_hash": digest(answer),  # matched against the verdict's, in summarize
+                "forced_skills": ";".join(m.get("forced_skills") or []),  # skills-forced arms only
             }
         )
     return rows
@@ -488,6 +489,100 @@ def _human_note(human: dict | None) -> list[str]:
     ]
 
 
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+
+def forced_table(runs: list[dict], rubric: list[dict], contestants: list[Contestant], config: dict) -> list[dict]:
+    """The skills-forced arms (``<repo>--forced``), each against Claude alone and against the repo
+    as installed, on the tasks it was run on (the tasks contestants.yaml maps a skill to)."""
+    draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
+    level = config.get("stats", {}).get("level", 0.95)
+    base = scores_by_task(rubric, BASELINE)
+    base_tokens = stats.median([_num(r["tokens_fresh"]) for r in runs if r["arm"] == BASELINE])
+    by_id = {c.id: c for c in contestants}
+    arms_ = sorted({r["arm"] for r in runs if r["arm"].endswith(FORCED)})
+    joint = 1 - (1 - level) / max(1, len(arms_))
+    rows = []
+    for arm in arms_:
+        repo_id = arm[: -len(FORCED)]
+        mine = [r for r in runs if r["arm"] == arm]
+        forced = scores_by_task(rubric, arm)
+        tasks = sorted(t for t in forced if base.get(t))
+        forced = {t: forced[t] for t in tasks}
+        installed_all = scores_by_task(rubric, repo_id)
+        installed = {t: installed_all[t] for t in tasks if installed_all.get(t)}
+        gain = stats.gain(forced, base, draws=draws, level=level)
+        held_together = stats.gain(forced, base, draws=draws, level=joint)
+        as_installed = stats.gain(installed, base, draws=draws, level=level)
+        diffs = [_mean(forced[t]) - _mean(installed[t]) for t in tasks if t in installed]
+        enough = len(diffs) >= stats.MIN_TASKS_FOR_TASK_INTERVAL
+        d_lo, d_hi = stats.task_interval(diffs, draws=draws, level=level) if enough else (None, None)
+
+        def ran(r) -> bool:
+            wanted = [s for s in (r.get("forced_skills") or "").split(";") if s]
+            return bool(wanted) and any(s in (r.get("skills_invoked") or "").split(";") for s in wanted)
+
+        tokens = stats.median([_num(r["tokens_fresh"]) for r in mine])
+        c = by_id.get(repo_id)
+        rows.append(
+            {
+                "arm": arm,
+                "repo": c.repo if c else repo_id,
+                "tasks": len(tasks),
+                "runs": len(mine),
+                "forced_ran": sum(1 for r in mine if ran(r)) / len(mine) if mine else None,
+                "score": stats.macro_mean(list(forced.values())) if forced else None,
+                "baseline_score": stats.macro_mean([base[t] for t in tasks]) if tasks else None,
+                **gain,
+                "joint_level": joint,
+                "joint_low": held_together["gain_low"],
+                "joint_high": held_together["gain_high"],
+                "beats_jointly": held_together["beats_baseline"],
+                "installed_gain": as_installed["gain"],
+                "installed_low": as_installed["gain_low"],
+                "installed_high": as_installed["gain_high"],
+                "forced_minus_installed": _mean(diffs) if diffs else None,
+                "diff_low": d_lo,
+                "diff_high": d_hi,
+                "token_overhead": tokens / base_tokens if tokens and base_tokens else None,
+                "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
+            }
+        )
+    return sorted(rows, key=lambda r: -(r["gain"] if r["gain"] is not None else -1e9))
+
+
+def _forced_section(rows: list[dict], level_pct: int) -> list[str]:
+    """The skills-forced diagnostic, after Table 1: never ranked with the repos as installed."""
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## Skills forced: what the skills are worth when they run",
+        "",
+        "A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1. On every task that"
+        " `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before"
+        ' the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this'
+        ' request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone'
+        " on the same tasks; \"as installed\" is the repo's own gain on those tasks in Table 1's runs.",
+        "",
+        "| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone"
+        " | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in rows:
+        lines.append(
+            f"| `{r['repo']}` | {r['tasks']} | {_pct(r['forced_ran'])} | "
+            f"{_signed(r['gain'], r['gain_low'], r['gain_high'])} | {r['beats_baseline']} | "
+            f"{_signed(r['installed_gain'])} | "
+            f"{_signed(r['forced_minus_installed'], r['diff_low'], r['diff_high'])} | {_x(r['token_overhead'])} |"
+        )
+    lines += _joint_note(rows, level_pct)
+    if any(r["tasks"] < stats.MIN_TASKS_FOR_TASK_INTERVAL for r in rows):
+        lines += ["", f"A repo with fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} mapped tasks gets no verdict."]
+    return lines
+
+
 def _runs_note(n) -> str:
     """How many runs a 'gain when triggered' rests on: a few runs make it noisy."""
     return f" ({n} run{'s' if n != 1 else ''})" if n else ""
@@ -583,6 +678,7 @@ def markdown(
     warnings: list[str] | None = None,
     consistency: dict | None = None,
     human: dict | None = None,
+    forced: list[dict] | None = None,
 ) -> str:
     """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1).
     ``appendix``: rows of diagnostic arms, never ranked with the repos. ``warnings``: missing or
@@ -660,6 +756,7 @@ def markdown(
             f"{config.get('guardrails', {}).get('cost_multiplier', 3)}× the baseline); the difference is in quality.",
         ]
     lines += _joint_note(table1, level)
+    lines += _forced_section(forced or [], level)
     if split:
         lines += [
             "",
@@ -878,7 +975,8 @@ def summarize(
              and (BASELINE, p["task"], str(p["baseline_run"])) in kept_runs]  # fmt: skip
     listed = {c.id for c in contestants}
     table1 = repo_table(runs, rubric, contestants, config, pairs=pairs, arms=listed)
-    others = {r["arm"] for r in runs} - listed - {BASELINE}  # diagnostic arms (skills-only) and dropped repos
+    forced = forced_table(runs, rubric, contestants, config)
+    others = {r["arm"] for r in runs} - listed - {BASELINE} - {r["arm"] for r in forced}  # skills-only, dropped repos
     appendix = repo_table(runs, rubric, contestants, config, arms=others) if others else []
     split = public_vs_held_out(table1, rubric, held, config) if held else None
     warnings = []
@@ -921,7 +1019,10 @@ def summarize(
         guardrail=config.get("guardrails", {}).get("cost_multiplier", 3),
         meta={"edition": edition, "executor": config["executor"].get("model"),
               "runs": config["executor"].get("runs_per_task")},
+        forced=forced,
     )  # fmt: skip
+    if forced:
+        write_csv(jdir / "forced.csv", forced)
     md = markdown(
         edition,
         table1,
@@ -940,6 +1041,7 @@ def summarize(
         warnings=warnings,
         consistency=retest.latest(edition, judge_model, root=root, recompute=True),
         human=calibrate.status(edition, judge_model, tasks or [], root=root),
+        forced=forced,
     )
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")
@@ -965,7 +1067,9 @@ FIGURE_ALT = {
     "2-task-heatmap.svg": "Gain over Claude alone, task by task, from red (lower) to green (higher)",
     "3-quality-vs-cost.svg": "Gain over Claude alone against fresh tokens per run",
     "4-trigger-vs-gain.svg": "Gain over Claude alone against the share of runs where a skill of the repo ran",
+    "5-skills-forced.svg": "Gain over Claude alone with each repo's mapped skills forced, next to the repo installed",
 }
+FORCED_HEADING = "## Skills forced: what the skills are worth when they run"
 
 
 def readme_block(md: str, edition: str | None = None) -> str:
@@ -983,11 +1087,16 @@ def readme_block(md: str, edition: str | None = None) -> str:
     def img(name: str) -> str:
         return f'<p align="center"><img src="{fig}/{name}" alt="{FIGURE_ALT[name]}" width="100%"></p>'
 
+    body, _f, forced = body.partition(FORCED_HEADING)
     head, _sep, table = body.partition("**Table 1: per repo**")
     parts = [head.strip(), "", img("1-pm-index.svg"), ""]
     if _sep:
-        parts += ["**Table 1: per repo**" + table, ""]
-    parts += [img("2-task-heatmap.svg"), "", img("3-quality-vs-cost.svg"), "", img("4-trigger-vs-gain.svg"), "",
+        parts += ["**Table 1: per repo**" + table.rstrip(), ""]
+    parts += [img("2-task-heatmap.svg"), "", img("3-quality-vs-cost.svg"), "", img("4-trigger-vs-gain.svg"), ""]
+    if _f:
+        parts += ["**Skills forced: what the skills are worth when they run**" + forced.rstrip(), "",
+                  img("5-skills-forced.svg"), ""]  # fmt: skip
+    parts += [
               f"Full results, per task and per criterion: [`results/{edition}/summary.md`]"
               f"(results/{edition}/summary.md)."
               f" Every answer is in [`outputs/{edition}/`](outputs/{edition}/), every verdict with its quotes in"

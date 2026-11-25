@@ -405,7 +405,13 @@ def trigger_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str:
 
 
 def write_all(
-    out: Path, repos: list[dict], per_task: list[dict], *, guardrail: float = 3.0, meta: dict | None = None
+    out: Path,
+    repos: list[dict],
+    per_task: list[dict],
+    *,
+    guardrail: float = 3.0,
+    meta: dict | None = None,
+    forced: list[dict] | None = None,
 ) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     for old in OLD_FIGURES:
@@ -417,11 +423,89 @@ def write_all(
         "3-quality-vs-cost.svg": quality_vs_cost(repos, guardrail, meta, f),
         "4-trigger-vs-gain.svg": trigger_vs_gain(repos, meta, f),
     }
+    if forced:
+        figures["5-skills-forced.svg"] = skills_forced(forced, meta, f)
+    else:
+        (out / "5-skills-forced.svg").unlink(missing_ok=True)
     paths = []
     for name, svg in figures.items():
         (out / name).write_text(svg, encoding="utf-8")
         paths.append(out / name)
     return paths
+
+
+# ── 5. skills forced ──────────────────────────────────────────────────────────
+
+
+def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
+    """Per repo, on the tasks it maps a skill to: the gain as installed (hollow) and with the
+    mapped skills forced (violet, with its interval), in PM Index points."""
+    f = f or fonts()
+    rows = [r for r in rows if _num(r.get("gain")) is not None]
+    row_h, top, label_w = 34, 150, 330
+    cols = [W - MARGIN - 410, W - MARGIN - 330, W - MARGIN - 120]  # skill ran, forced gain [interval], installed
+    x0, x1 = MARGIN + label_w, cols[0] - 40
+    values = [10 * _num(r.get(k)) for r in rows for k in ("gain_low", "gain_high", "installed_gain", "gain")
+              if _num(r.get(k)) is not None]  # fmt: skip
+    lo = min(-10.0, 10 * (min(values, default=0) // 10))
+    hi = max(20.0, 10 * (-(-max(values, default=0) // 10)))
+    h = top + max(1, len(rows)) * row_h + 190
+
+    def sx(v):
+        return x0 + (x1 - x0) * (max(lo, min(hi, v)) - lo) / (hi - lo)
+
+    out = _head(f, _eyebrow(meta), "Skills forced: gain over Claude alone")
+    step = 10
+    v = lo
+    while v <= hi:
+        dash = ' stroke-dasharray="4 4"' if v == 0 else ""
+        color = FAINT if v == 0 else BORDER
+        out.append(f'<path d="M{sx(v):.1f} {top - 18}V{top + len(rows) * row_h - 10}" stroke="{color}"'
+                   f' stroke-width="1"{dash}/>')  # fmt: skip
+        out.append(f["mono"](_pts(v, 0), sx(v), top - 26, 12, FAINT, "middle"))
+        v += step
+    for x, t in zip(cols, ("skill ran", "forced  [95% interval]", "as installed"), strict=True):
+        out.append(f["mono"](t, x, top - 26, 12, FAINT))
+    for i, r in enumerate(rows):
+        y = top + i * row_h + 8
+        gain, glo, ghi = 10 * _num(r["gain"]), _num(r.get("gain_low")), _num(r.get("gain_high"))
+        inst = _num(r.get("installed_gain"))
+        out.append(f["mono"](_short(r["repo"]), MARGIN, y + 5, 13.5, INK))
+        if glo is not None and ghi is not None:
+            a, b = sx(10 * glo), sx(10 * ghi)
+            out.append(f'<rect x="{min(a, b):.1f}" y="{y - 6}" width="{max(2.0, abs(b - a)):.1f}" height="12"'
+                       f' rx="6" fill="{VIOLET}" fill-opacity="0.14"><title>95% interval, skills forced</title>'
+                       "</rect>")  # fmt: skip
+        if inst is not None:
+            out.append(f'<path d="M{sx(10 * inst):.1f} {y}H{sx(gain):.1f}" stroke="{VIOLET}" stroke-opacity="0.35"'
+                       ' stroke-width="3"/>')  # fmt: skip
+            tip = f"as installed: {_pts(10 * inst, None)}"
+            out.append(f'<circle cx="{sx(10 * inst):.1f}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}"'
+                       f' stroke-width="1.6"><title>{tip}</title></circle>')  # fmt: skip
+        out.append(f'<circle cx="{sx(gain):.1f}" cy="{y}" r="7" fill="{VIOLET}" stroke="{WHITE}" stroke-width="2">'
+                   f"<title>{_esc(r['repo'])}, skills forced: {_pts(gain, None)}</title></circle>")  # fmt: skip
+        ran = _num(r.get("forced_ran"))
+        out.append(f["mono"]("—" if ran is None else f"{100 * ran:.0f}%", cols[0], y + 5, 13, INK))
+        interval = "" if glo is None or ghi is None else f"  [{_pts(10 * glo, None)}, {_pts(10 * ghi, None)}]"
+        verdict = str(r.get("beats_baseline") or "")
+        out.append(f["mono"](f"{_pts(gain, None)}{interval}", cols[1], y + 5, 13, VIOLET if verdict == "yes" else INK))
+        out.append(f["mono"]("—" if inst is None else _pts(10 * inst, None), cols[2], y + 5, 13, FAINT))
+    y = top + len(rows) * row_h + 30
+    out += [
+        f'<circle cx="{MARGIN + 6}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}" stroke-width="1.6"/>',
+        f["sans"]("repo as installed", MARGIN + 20, y + 5, 14, MUTED),
+        f'<circle cx="{MARGIN + 180}" cy="{y}" r="7" fill="{VIOLET}"/>',
+        f["sans"]("mapped skills forced", MARGIN + 194, y + 5, 14, MUTED),
+        f'<rect x="{MARGIN + 360}" y="{y - 6}" width="34" height="12" rx="6" fill="{VIOLET}" fill-opacity="0.14"/>',
+        f["sans"]("95% interval, skills forced", MARGIN + 402, y + 5, 14, MUTED),
+    ]
+    out += _notes(f, [
+        "Gain over Claude alone in PM Index points, on the tasks each repo maps a skill to (fixed before any run).",
+        "Skills forced: one sentence before the brief asks Claude to load the mapped skill; the judge never sees it.",
+        "Skill ran: share of the forced runs in which at least one of the mapped skills was loaded.",
+        "Diagnostic only: Table 1 ranks the repos as installed, where Claude decides on its own.",
+    ], y + 40)  # fmt: skip
+    return _card(h, "Gain over Claude alone with each repo's mapped skills forced", out)
 
 
 def banner(path: Path, f=None) -> Path:

@@ -351,17 +351,22 @@ def run_arm(
     claude_version: str | None = None,
     reuse_from: str | None = None,
     skills_only: bool = False,
+    forced: bool = False,
 ) -> dict:
     """All tasks for one arm. Returns per-task counts; stops early on a usage limit.
 
     ``reuse_from``: for the baseline, copy the runs of another edition that match this one's
     brief, settings and Claude Code version instead of running them again (PRD §5.2).
     ``skills_only``: run the repo's skills-only variant (diagnostic arm).
+    ``forced``: run the repo with its mapped skills forced, on the tasks it maps a skill to
+    (diagnostic arm); each run records the forced skills, which are part of its key.
     """
     pin_version(edition, claude_version, root)
     repo_dir = arms.fetch(contestant, cache) if contestant else None
     if contestant and skills_only:
         contestant = arms.skills_only_variant(contestant, repo_dir)
+    if contestant and forced:
+        contestant = arms.forced_variant(contestant)
     arm = contestant.id if contestant else BASELINE
     info = arms.build_arm(contestant, repo_dir, build / edition / arm)
     host = Path(info["host"])
@@ -375,6 +380,15 @@ def run_arm(
     report = {}
     for task in tasks:
         key = run_key(task, arm_fp, exec_fp)
+        sent = task  # what the executor reads
+        if forced:
+            names = (contestant.coverage or {}).get(task.id) or []
+            if not names:
+                report[task.id] = {"kept": 0, "skipped": "no mapped skill"}
+                continue
+            skills = arms.resolve_skills(info, names)
+            sent = suites.forced_task(task, skills)
+            key = {**key, "forced_skills": skills}
         set_aside_stale(edition, arm, task, key, root)
         if reuse_from and contestant is None:
             reused = reuse_runs(reuse_from, edition, task, key, runs, claude_version=claude_version, root=root)
@@ -384,7 +398,7 @@ def run_arm(
         if missing <= 0:
             report[task.id] = {"kept": 0, "skipped": True}
             continue
-        suites.write_case(host, task, info["plugins"], executor, missing)
+        suites.write_case(host, sent, info["plugins"], executor, missing)
         raw_path = build / edition / f"{arm}.{task.id}.raw.json"
         cmd = command(host, task.slug, missing, raw_path, executor)
         raw_path.unlink(missing_ok=True)  # never re-read a previous call's result

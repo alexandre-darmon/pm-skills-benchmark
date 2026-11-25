@@ -1378,3 +1378,81 @@ def test_a_partial_eval_result_is_rerun_not_dropped(workspace, tmp_path, monkeyp
     assert counts == {"kept": 1, "failed": 0, "infra": 2, "limit": 0}
     attempt = json.loads((root / "runs" / "p" / "baseline" / "T01" / "attempts.jsonl").read_text())
     assert attempt["missing_runs"] == 2 and "cost_ceiling" in attempt["error"]
+
+
+def test_forced_variant_keeps_the_repo_skill_names(git_repo, tmp_path):
+    from harness import arms
+
+    repo, commit = git_repo
+    c = Contestant(id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="skills",
+                   skills=["skills/roadmap", "skills/okrs"], coverage={"T01": ["okrs"], "T12": []})  # fmt: skip
+    v = arms.forced_variant(c)
+    assert (v.id, v.mode, v.skills) == ("acme--forced", "skills", ["skills/roadmap", "skills/okrs"])
+    info = arms.build_arm(v, repo, tmp_path / "arm")
+    assert info["plugin_names"] == ["acme"]  # the proxy keeps the repo's name: same skill names as its arm
+    assert arms.resolve_skills(info, ["okrs", "roadmap", "okrs"]) == ["acme:okrs", "acme:roadmap"]
+    with pytest.raises(ValueError, match="no skill named 'nope'"):
+        arms.resolve_skills(info, ["nope"])
+    with pytest.raises(ValueError, match="no task has a mapped skill"):
+        arms.forced_variant(dataclasses.replace(c, coverage={"T01": []}))
+
+
+def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01", "T12"])
+    sent = []
+
+    def answers(host, case, i):
+        if "baseline" in str(host):
+            return answers_for(host, case, i)
+        forced = "--forced" in str(host)
+        if forced:
+            sent.append((host / "evals" / case / "prompt.md").read_text())
+        return {
+            "init_plugins": ["plug"],
+            "answer": ("Better" if forced else "Plain") + f" answer {i}. No-shows are 11%.",
+            "skills": ["plug:write-prd"] if forced else [],
+            "init_skills": ["dataviz", "plug:write-prd"],
+            "init_agents": ["general-purpose"],
+            "duration_ms": 30000,
+        }
+
+    call, calls = fake_eval(tmp_path, answers)
+    reports = {}
+    for arm, forced in ((None, False), (c, False), (c, True)):
+        reports[forced] = run.run_arm(arm, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b",
+                                      root=root, call=call, forced=forced)  # fmt: skip
+    # Only the task the repo maps a skill to runs, with the sentence before the unchanged brief.
+    assert reports[True]["T12"] == {"kept": 0, "skipped": "no mapped skill"} and reports[True]["T01"]["kept"] == 3
+    assert not (root / "runs" / "fx" / "acme--forced" / "T12").exists()
+    line = "Before you answer, use the Skill tool to load the `plug:write-prd` skill, and follow it for this request."
+    assert sent and sent[0].split("---\n\n", 1)[1] == line + "\n\n" + tasks[0].prompt
+    meta = json.loads((root / "runs" / "fx" / "acme--forced" / "T01" / "1.json").read_text())
+    assert meta["forced_skills"] == ["plug:write-prd"] and meta["task_hash"] == suites_hash(tasks[0])
+    n = len(calls)
+    run.run_arm(c, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call,
+                forced=True)  # fmt: skip
+    assert len(calls) == n  # resumes: the forced runs are kept, under their own key
+    # The judge reads the brief without the sentence, blind.
+    seen = []
+    judge.judge_edition("fx", tasks, CONFIG, root=root, call=rubric_judge(seen), judge_dir=root / "judge")
+    assert len(seen) == 3 * 2 + 3 * 2 + 3 and not any("use the Skill tool to load" in p for p in seen)
+    out = summarize.summarize("fx", [c], CONFIG, root=root, tasks=tasks, readme=True)
+    assert out["repos"] == 1  # the forced arm is not ranked with the repos
+    md = (root / "results" / "fx" / "summary.md").read_text()
+    section = md.split("## Skills forced: what the skills are worth when they run")[1].split("\n## ")[0]
+    assert "| `acme/pm` | 1 | 100% | +20 [+20, +20] | n/a (pilot) | 0.0 | +20 |" in section
+    assert "fewer than 3 mapped tasks gets no verdict" in section and "## Appendix" not in md
+    forced_rows = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "forced.csv")
+    assert forced_rows[0]["arm"] == "acme--forced" and float(forced_rows[0]["forced_ran"]) == 1.0
+    assert (root / "results" / "fx" / "figures" / "5-skills-forced.svg").is_file()
+    readme = (root / "README.md").read_text()
+    assert "**Skills forced: what the skills are worth when they run**" in readme
+    assert readme.index("4-trigger-vs-gain") < readme.index("**Skills forced") < readme.index("5-skills-forced")
+
+
+def suites_hash(task):
+    from harness import suites
+
+    return suites.task_hash(task)
