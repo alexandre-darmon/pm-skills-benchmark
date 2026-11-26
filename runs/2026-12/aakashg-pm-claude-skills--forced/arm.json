@@ -10,7 +10,7 @@
   "proxy": true,
   "commit": "64deebf681e1438c489609f1fa7000dfb331eabe",
   "files": {
-    "aakashg-pm-claude-skills/.claude-plugin/plugin.json": "f085baa9c7b40b6b95a302d75c51a8cb69ecf4957383c289941df3aaa456f4cc",
+    "aakashg-pm-claude-skills/.claude-plugin/plugin.json": "720e9f502e0504b034ea6e1c779ebd4f3ef1478f4b128904a8a5e3ad7981db0a",
     "aakashg-pm-claude-skills/skills/idea-validator/SKILL.md": "bb421b063bbbae712ad58a22faabbaa3eb0783204c6ed1d04dcaad8e23d34c36",
     "aakashg-pm-claude-skills/skills/idea-validator/references/scoring-rubric.md": "b74bb9ab69c96a25ab52b739333247faa24aac2dd1e09212c50970b79f7d03f7",
     "aakashg-pm-claude-skills/skills/linkedin-post-writer/SKILL.md": "310eff42a2b70cb7eee1e5894ce5d36749b8835b6242c2eed5bd9d0ebad0e91b",
@@ -23,5 +23,5 @@
     "aakashg-pm-claude-skills/skills/status-update-writer/SKILL.md": "aa03ce1cd989f520ffed83f6f04d76e73a602f2080a6752291af56867f78c3e3",
     "aakashg-pm-claude-skills/skills/status-update-writer/references/cadences.md": "d5358c1c2a5c2d1edcd354bc150dc281501b173d25e6ef368bd3294f2b115388"
   },
-  "fingerprint": "1e26cceb1a567f0262bd078d1822a77ba316bad31ae84c37a187ebaaee2813dc"
+  "fingerprint": "9a7cd40d6118084b645b9e865f32c764ae4c513a028ba20e20ac1569c88a4930"
 }
