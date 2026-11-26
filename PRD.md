@@ -1,6 +1,6 @@
 # pm-skills-benchmark: Product Requirements Document
 
-**Version:** 1.2 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** edition 2026-12 published (2026-11-25); human calibration pending
+**Version:** 1.2 · **Date:** 2026-11-24 · **Owner:** Alex Darmon · **Status:** edition 2026-12 published (2026-11-25), skills-forced diagnostic added (2026-11-26); human calibration pending
 
 ---
 
@@ -101,6 +101,7 @@ Rules:
 - **Proxy plugin.** The harness runs on `claude plugin eval`, which needs a plugin. A repo that ships bare skills is wrapped in a generated plugin: only a `plugin.json` manifest is added, every file stays byte-identical to the pinned commit. The script and the generated manifests are published. The pilot checks that triggering is the same installed bare and through the proxy.
 - **What cannot be tested the same way.** Slash commands only run when a user types them, and no brief names one: they are not tested, and this is stated in the limits and in the coverage column. MCP servers are off by default (they may need network or keys); the decision is recorded per repo in `contestants.yaml`.
 - **Optional diagnostic arm, appendix only:** for repos that ship more than skills (hooks, sub-agents, MCP), a "skills only" arm shows whether the gain comes from the skills or from the rest.
+- **Skills-forced diagnostic arm** (`run --forced`, agreed 2026-11-25): each repo installed as in its arm (the same files, same fingerprint), with one sentence before the brief asking Claude to load the skills `contestants.yaml` maps to the task (map fixed before any run), on those tasks only. The judge reads the unchanged brief. Reported beside Table 1, never ranked with it: gain over Claude alone, gain as installed on the same tasks, their difference, and how often the forced skill actually ran. It separates "the skills do not trigger" from "the skills do not help" (§2).
 - The list is re-ranked at each rerun. A repo that leaves the top 10 stays in the archive of past editions.
 
 ---
@@ -220,7 +221,7 @@ One measure: a strict rubric score out of 10, compared with Claude alone.
 
 | Axis | Metrics reported per repo |
 | --- | --- |
-| **Quality** | Rubric gain vs baseline (points out of 10) with uncertainty interval · mean rubric score · tasks better and worse than the baseline (of 12) |
+| **Quality** | Rubric gain vs baseline (PM Index points, 0-100) with uncertainty interval · PM Index (mean score × 10) · tasks better and worse than the baseline (of 12) |
 | **Cost** | Median input tokens, output tokens and API-equivalent USD per run · token overhead vs baseline (×) |
 | **Latency** | Median and 90th-percentile seconds per run · overhead vs baseline (×) |
 
@@ -266,7 +267,7 @@ In a company, output quality is what matters most. A team will wait longer and p
 
 The benchmark tracks what it costs to run, per task and in total, everything included.
 
-For each task, across all 11 arms and all runs:
+For each task, across the 11 arms of Table 1 and all their runs (the diagnostic arms, such as skills forced, are added up in a row apart, then in a total for all arms):
 
 | Component | Measure | Nature |
 | --- | --- | --- |
@@ -287,39 +288,45 @@ Also reported: total for the edition, cost of the calibration step, and cost per
 - `results/<edition>/runs.csv`: one row per run (arm, task, run, skills invoked, tokens in, tokens out, USD, seconds, turns, failed).
 - `results/<edition>/judges/<judge>/rubric.csv`: one row per answer (arm, task, run, score out of 10, criteria met, judged or failed run). `criteria.csv`: share of runs meeting each criterion, per arm and task. `task_gains.csv`: score and gain per repo and task.
 - `results/<edition>/judges/<judge>/judge_calls.csv` and `judge_ledger.jsonl`: one row per judge call (task, arm, type, tokens in, tokens out, USD).
-- `results/<edition>/eval_cost.csv`: one row per task (executor tokens and API-equivalent USD, judge tokens and billed USD, reruns, total).
+- `results/<edition>/judges/<judge>/eval_cost.csv`: one row per task, then TOTAL (the task rows and TOTAL cover Table 1's arms, the repos and Claude alone, test-retest judge calls included), "Diagnostic arms" (the arms never ranked) and "TOTAL, all arms". Columns: executor runs, fresh tokens and API-equivalent USD, reruns and their USD, judge calls, judge tokens and judge USD (billed for OpenRouter, API-equivalent for the Claude account).
 - `results/<edition>/summary.md`: generated Markdown.
-  - **Table 1, per repo, sorted by rubric gain:** score out of 10 · gain ± interval · beats baseline (yes / no / tie) · tasks better and worse · trigger rate · gain when triggered · failed runs · median USD · token overhead · median seconds · latency overhead · coverage · guardrail flag (none / cost / latency).
-  - **Table 2, per task:** one row per repo (and one for Claude alone), one column per task, cell = mean score out of 10 and gain over Claude alone.
+  - **Table 1, per repo, sorted by rubric gain:** PM Index (0-100: mean score × 10, each task counting once) · gain in index points ± interval · beats baseline (yes / no / tie) · tasks better and worse · trigger rate · gain when triggered · failed runs · median USD · token overhead · median seconds · latency overhead · coverage · guardrail flag (none / cost / latency).
+  - **Table 2, per task:** one row per repo (and one for Claude alone), one column per task, cell = PM Index (0-100) and gain over Claude alone.
   - **Table 3, skills invoked:** per repo and task, the skills called and how often.
   - **Table 4, cost of the evaluation:** per task and total, executor and judge, as defined in 5.9.
   - **Table 5, the criteria Claude alone misses:** criteria the baseline meets in under half its runs, and the repos that meet them most often.
-- Table 1 is copied into the README by the build script.
+  - **Table 6, criteria that do not separate:** met in 90% of the runs of every arm of Table 1, or by none.
+  - **Skills forced (diagnostic, after Table 1, never ranked with it):** per repo, tasks mapped · share of forced runs that loaded a mapped skill · gain with the skills forced ± interval · beats Claude alone · gain as installed on the same tasks · forced minus installed ± interval · fresh-token overhead · failed runs, each verdict also held together (Bonferroni). Also written to `judges/<judge>/forced.csv`.
+- The headline, Table 1, the skills-forced section and the figures are copied into the README by the build script.
 
 ### 6.2 Phase 2: visuals
 
-Generated from the CSVs by `scripts/plots.py`, saved as SVG and PNG, in the author's design system.
+Generated from the CSVs by `harness/plots.py` (called by `harness summarize`), saved as self-contained SVG in `results/<edition>/figures/`, in the author's design system. Each figure has a table twin in summary.md.
 
-1. **Gain bars with uncertainty intervals (the signature image).** Sorted, Claude alone as the zero line. Repos whose interval sits right of the line beat Claude alone. A repo that exceeds a guardrail carries its flag on the bar.
-2. **Quality vs cost scatter.** Y = rubric gain, X = median tokens per run, point size = median latency, a vertical line at 3× baseline. Main body if any repo exceeds a guardrail, appendix otherwise.
-3. **Task heatmap:** repos × tasks, cell = gain on that task, blue above Claude alone, red below, gray near zero, value written in every cell.
-4. **Trigger rate vs gain**, to show whether firing skills pays off.
+1. **PM Index (the signature image), `1-pm-index.svg`.** One row per repo, sorted as in Table 1: Claude alone (white circle) and Claude with the repo (violet dot) on the 0-100 scale, the 95% interval of the gain as a band, and columns for the index, gain [interval] and verdict. A repo beats Claude alone when its whole interval is above 0, with 3 tasks or more. A repo that exceeds a guardrail carries its flag next to its verdict.
+2. **Task heatmap, `2-task-heatmap.svg`:** repos × tasks, cell = gain on that task in PM Index points, green above Claude alone, red below, gray within 2.5 points, value written in every cell.
+3. **Quality vs cost, `3-quality-vs-cost.svg`.** Y = gain in PM Index points, X = median fresh tokens per run as a multiple of Claude alone, one dot per repo (all the same size), a dashed vertical line at the 3× guardrail. In the README's main body if any repo exceeds a guardrail, linked as an appendix otherwise (§5.6).
+4. **Trigger rate vs gain, `4-trigger-vs-gain.svg`**, to show whether firing skills pays off.
+5. **Skills forced, `5-skills-forced.svg`:** per repo, on the tasks it maps a skill to, the gain with its mapped skills forced (with its interval) next to its gain as installed, the change between the two, and how often the forced skill ran. A repo with fewer than 3 mapped tasks has a dashed interval and gets no verdict. Drawn only when forced runs exist.
+
+Figures 1, 2, 4 and 5 are copied into README section 1.
 
 ### 6.3 README
 
 Plain-language structure, fixed headings:
 
-1. **The result in one line** ("X of 10 repos beat Claude alone") and Table 1
+1. **The result in one line** ("X of 10 repos beat Claude alone"), Table 1, the figures and the skills-forced results, copied from the summary by the build script, each with a short hand-written "Reading ..." list
 2. **The question we ask**
-3. **What we tested** (10 repos with commit, the baseline)
-4. **Models used** (Claude executor and third-party judge, exact IDs, date, and how each is paid for)
+3. **How a repo is evaluated** (the method diagram: the eleven setups, 12 tasks × 3 runs, blind strict grading, PM Index and gain with its interval), and the skills-forced test (diagnostic, reported beside the ranking, never in it)
+4. **What we tested** (10 repos with commit, the baseline)
 5. **The 12 tasks** (one line each, link to the brief)
-6. **How outputs are graded** (blind strict rubric with quoted evidence, gain over Claude alone, human calibration), with one worked example
-7. **Quality first:** why quality leads, how cost and latency are measured, and the 3× guardrail rule
-8. **What this does not measure**
-9. **Reproduce it** (one command)
-10. **Editions** (history of reruns) and **right of reply** (maintainer responses)
-11. Disclosure: the author maintains a PM skills repo that is not tested here
+6. **How outputs are graded** (blind strict rubric with quoted evidence, gain over Claude alone, checks on the method, human calibration), with one worked example
+7. **Models used** (Claude executor and judge, exact IDs, date, and how each is paid for; judges from other vendors optional, side by side)
+8. **Quality first:** why quality leads, how cost and latency are measured, and the 3× guardrail rule
+9. **What this does not measure**
+10. **Reproduce it** (one command)
+11. **Editions** (history of reruns) and **right of reply** (maintainer responses)
+12. **Disclosure:** the author maintains a PM skills repo that is not tested here
 
 No jargon without a one-line definition. No hype words.
 
@@ -354,7 +361,7 @@ pm-skills-benchmark/
 │   └── plots.py               # CSVs → visuals
 ├── runs/<edition>/<arm>/<task>/<n>.jsonl      # raw logs, published
 ├── outputs/<edition>/<arm>/<task>/<n>.md      # final answer of each run
-└── results/<edition>/{runs.csv,summary.md,figures/,judges/<judge>/{rubric.csv,criteria.csv,repos.csv,eval_cost.csv,summary.md,calibration/}}
+└── results/<edition>/{runs.csv,summary.md,figures/,judges/<judge>/{rubric.csv,criteria.csv,repos.csv,forced.csv,eval_cost.csv,summary.md,calibration/}}
 ```
 
 The harness is derived from the evaluation scripts of the author's `ai-pm-skills` repo (which is not tested here), made generic. It lives in `harness/` and could become its own repo if other projects use it; until then it stays here.
@@ -372,7 +379,7 @@ Entry point: `make bench EDITION=2026-12` runs setup, runs, parsing, judging, su
 | **2. Calibration** | 20 answers labelled by hand, criterion by criterion; judge agreement measured | ≥ 80% agreement, or rubric revised and re-measured |
 | **3. Full run** | 396 runs + grading | `runs.csv`, `rubric.csv`, `summary.md` generated; invalid runs rerun |
 | **4. Tables** | README with Table 1 to 3 and methodology | Results sent to maintainers; one-week reply window |
-| **5. Visuals and launch** | Four figures, LinkedIn post, article | Published with raw logs |
+| **5. Visuals and launch** | Four figures (five with the skills-forced diagnostic), LinkedIn post, article | Published with raw logs |
 | **6. Rerun** | New edition on each major model release or quarterly | New `results/<edition>/`, past editions kept |
 
 Budget: unknown until the pilot. Two separate constraints:

@@ -1,4 +1,5 @@
-"""The four figures of PRD §6.2, as self-contained SVG files in the author's visual identity.
+"""The figures of PRD §6.2 as self-contained SVG files in the author's visual identity (the
+fifth only when a skills-forced arm exists).
 
 1. PM Index: per repo, Claude alone (white circle) and Claude with the repo (violet dot) on the
    0-100 scale, the 95 % interval of the gain as a band, and the numbers in columns (the
@@ -6,7 +7,8 @@
 2. task heatmap: repos × tasks, cell = gain on that task in points out of 10, from red (below
    Claude alone) through a light gray (no difference) to green (above), value in every cell;
 3. quality vs cost: gain against fresh-token overhead, the 3× guardrail dashed;
-4. trigger rate vs gain.
+4. trigger rate vs gain;
+5. skills forced: per repo, the gain with its mapped skills forced next to its gain as installed.
 
 The style is the one of the author's other repos (ai-pm-skills): a light card with a lavender
 glow, Geist for text, Geist Mono for labels, ink #0A0A0A and violet #8C52EE. With fontTools and
@@ -57,7 +59,7 @@ def _pts(v: float, digits: int | None = 1) -> str:
     """A gain in points, signed; zero (and anything that rounds to it) without a sign. ``digits=None``:
     one decimal under 1 point, none above, as in the summary tables (so -0.2 never prints as 0)."""
     if digits is None:
-        digits = 1 if abs(v) < 1 else 0
+        digits = 1 if abs(round(v, 1)) < 1 else 0  # float noise just under 1 is a whole point
     text = f"{v:+.{digits}f}"
     return text[1:] if float(text) == 0 else text
 
@@ -336,35 +338,65 @@ def _scatter(points, *, f, meta, xkey, xlabel, xmax, xticks, xfmt, title, notes,
             f"<title>{_esc(tip)}</title></circle>"
         )
 
-    def clash(box, mine) -> bool:
-        """Over another label, over another repo's dot, or out of the plot."""
-        if box[0] < left - 40 or box[2] > right + 4 or box[1] < top - 6 or box[3] > top + plot_h + 6:
-            return True
-        if any(b[0] < box[2] and box[0] < b[2] and b[1] < box[3] and box[1] < b[3] for b in placed):
-            return True
-        return any(
-            k != mine and cx - 10 < box[2] and box[0] < cx + 10 and cy - 10 < box[3] and box[1] < cy + 10
-            for k, (_p, _x, _y, cx, cy) in enumerate(dots)
-        )
+    def through(seg, box) -> bool:
+        """Whether a leader line runs through a box (sampled along the line)."""
+        (x1, y1), (x2, y2) = seg
+        return any(box[0] < x1 + (x2 - x1) * i / 24 < box[2] and box[1] < y1 + (y2 - y1) * i / 24 < box[3]
+                   for i in range(25))  # fmt: skip
 
+    def clash(box, mine, leader) -> float:
+        """How far the box sits over other labels and other repos' dots, plus a penalty when its leader
+        crosses one or an earlier leader crosses it: 0 is free, inf is out of the plot."""
+        if box[0] < left - 40 or box[2] > right + 4 or box[1] < top - 6 or box[3] > top + plot_h + 6:
+            return math.inf
+        others = placed + [(d[3] - 10, d[4] - 10, d[3] + 10, d[4] + 10) for k, d in enumerate(dots) if k not in mine]
+        area = sum(max(0, min(box[2], b[2]) - max(box[0], b[0])) * max(0, min(box[3], b[3]) - max(box[1], b[1]))
+                   for b in others)  # fmt: skip
+        crossed = (leader is not None and any(through(leader, b) for b in others)) or any(
+            through(seg, box) for seg in leaders
+        )
+        return area + (1000.0 if crossed else 0.0)
+
+    # Dots at one x that overlap (centres under 16 px apart) form a stack: their labels go in one block, listed
+    # top to bottom like the dots, so no label sits beside another repo's dot.
+    stacks: list[list[int]] = []
+    for k in sorted(range(len(dots)), key=lambda k: (round(dots[k][3], 1), dots[k][4])):
+        last = stacks[-1][-1] if stacks else None
+        if last is not None and abs(dots[last][3] - dots[k][3]) < 1 and dots[k][4] - dots[last][4] < 16:
+            stacks[-1].append(k)
+        else:
+            stacks.append([k])
     placed: list[tuple] = []
-    for k, (p, _xv, _yv, cx, cy) in enumerate(dots):
-        label = _short(p["repo"], 36)
-        lw = f["mono"].width(label, 12.5)
+    leaders: list[tuple] = []
+    for stack in sorted(stacks, key=min):
+        labels = [_short(dots[k][0]["repo"], 36) for k in stack]
+        lw = max(f["mono"].width(label, 12.5) for label in labels)
+        cx, cy = dots[stack[0]][3], (dots[stack[0]][4] + dots[stack[-1]][4]) / 2
+        first = cy + 4 - 7.5 * (len(stack) - 1)  # baseline of the first line, 15 px apart, centred on the stack
         prefer_left = cx > left + (right - left) * 0.6  # near the right edge, the left side first
         sides = ("left", "right") if prefer_left else ("right", "left")
-        options = [(side, shift) for side in sides for shift in (0, 15, -15, 30, -30, 45, -45)]
-        chosen = None
-        for side, shift in options:  # the first free slot: no label over another label or another dot
+        best = None
+        near = [(side, shift) for side in sides for shift in (0, 15, -15, 30, -30, 45, -45)]
+        far = [(side, shift) for side in sides for shift in (60, -60, 75, -75, 90, -90)]
+        for side, shift in near + far:
             x_lo = cx - 14 - lw if side == "left" else cx + 14
-            box = (x_lo, cy + 4 + shift - 11, x_lo + lw, cy + 4 + shift + 3)
-            if not clash(box, k):
-                chosen = (side, shift, box)
-                break
-        side, shift, box = chosen or (sides[0], 0, (cx + 14, cy - 7, cx + 14 + lw, cy + 7))
+            box = (x_lo, first + shift - 11, x_lo + lw, first + shift + 15 * (len(stack) - 1) + 3)
+            # Away from its dot, or a block: a leader line says whose label it is.
+            ex = x_lo + lw - 3 if side == "left" else x_lo + 3
+            leader = ((cx, cy), (ex, (box[1] + box[3]) / 2)) if abs(shift) > 15 or len(stack) > 1 else None
+            # Overlap, crossings and distance from the dot all count: a slight graze beats a long leader.
+            cost = clash(box, set(stack), leader) + 3 * abs(shift)
+            if best is None or cost < best[0]:  # ties keep the earlier slot: the preferred side, nearer first
+                best = (cost, side, shift, box, leader)
+        _cost, side, shift, box, leader = best
         placed.append(box)
         lx, anchor = (cx - 14, "end") if side == "left" else (cx + 14, "start")
-        out.append(f["mono"](label, lx, cy + 4 + shift, 12.5, INK, anchor))
+        if leader:
+            leaders.append(leader)
+            (x1, y1), (x2, y2) = leader
+            out.append(f'<path d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="{FAINT}" stroke-width="1"/>')
+        for i, label in enumerate(labels):
+            out.append(f["mono"](label, lx, first + shift + 15 * i, 12.5, INK, anchor))
     out += _notes(f, notes, top + plot_h + 80)
     return _card(h, title, out)
 
@@ -405,7 +437,13 @@ def trigger_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str:
 
 
 def write_all(
-    out: Path, repos: list[dict], per_task: list[dict], *, guardrail: float = 3.0, meta: dict | None = None
+    out: Path,
+    repos: list[dict],
+    per_task: list[dict],
+    *,
+    guardrail: float = 3.0,
+    meta: dict | None = None,
+    forced: list[dict] | None = None,
 ) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     for old in OLD_FIGURES:
@@ -417,11 +455,107 @@ def write_all(
         "3-quality-vs-cost.svg": quality_vs_cost(repos, guardrail, meta, f),
         "4-trigger-vs-gain.svg": trigger_vs_gain(repos, meta, f),
     }
+    if forced:
+        figures["5-skills-forced.svg"] = skills_forced(forced, meta, f)
+    else:
+        (out / "5-skills-forced.svg").unlink(missing_ok=True)
     paths = []
     for name, svg in figures.items():
         (out / name).write_text(svg, encoding="utf-8")
         paths.append(out / name)
     return paths
+
+
+# ── 5. skills forced ──────────────────────────────────────────────────────────
+
+
+def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
+    """Per repo, on the tasks it maps a skill to: the gain as installed (hollow) and with the
+    mapped skills forced (violet, with its interval), in PM Index points, and the change between
+    the two, paired task by task. A repo with under 3 mapped tasks (a run-level interval, no
+    verdict) is dashed and never sets the axis."""
+    f = f or fonts()
+    rows = [r for r in rows if _num(r.get("gain")) is not None]
+    row_h, top, label_w = 34, 150, 330
+    # skill ran, forced gain [interval], as installed, change [interval]
+    cols = [W - MARGIN - 460, W - MARGIN - 375, W - MARGIN - 235, W - MARGIN - 130]
+    x0, x1 = MARGIN + label_w, cols[0] - 40
+    pilot = [r.get("interval_unit") == "runs" for r in rows]
+    values = [10 * _num(r.get(k)) for r, p in zip(rows, pilot, strict=True)
+              for k in (("installed_gain", "gain") if p else ("gain_low", "gain_high", "installed_gain", "gain"))
+              if _num(r.get(k)) is not None]  # fmt: skip
+    lo = min(-10.0, 10 * (min(values, default=0) // 10))
+    hi = max(20.0, 10 * (-(-max(values, default=0) // 10)))
+    notes = [
+        "Gain over Claude alone in PM Index points, on the tasks each repo maps a skill to (fixed before any run).",
+        "Skills forced: one sentence before the brief asks Claude to load the mapped skills; the judge never sees it.",
+        "Skill ran: share of forced runs that loaded a mapped skill. Change: forced minus installed, paired by task.",
+        "Diagnostic only: Table 1 ranks the repos as installed, where Claude decides on its own.",
+    ]
+    if any(pilot):
+        notes.append("† Fewer than 3 mapped tasks, no verdict: the dashed interval redraws these few tasks and"
+                     " their runs, and never sets the axis.")  # fmt: skip
+    h = top + max(1, len(rows)) * row_h + 94 + 24 * len(notes)
+
+    def sx(v):
+        return x0 + (x1 - x0) * (max(lo, min(hi, v)) - lo) / (hi - lo)
+
+    def iv(a, b):
+        return "" if a is None or b is None else f"  [{_pts(10 * a, None)}, {_pts(10 * b, None)}]"
+
+    out = _head(f, _eyebrow(meta), "Skills forced: gain over Claude alone")
+    step = 10
+    v = lo
+    while v <= hi:
+        dash = ' stroke-dasharray="4 4"' if v == 0 else ""
+        color = FAINT if v == 0 else BORDER
+        out.append(f'<path d="M{sx(v):.1f} {top - 18}V{top + len(rows) * row_h - 10}" stroke="{color}"'
+                   f' stroke-width="1"{dash}/>')  # fmt: skip
+        out.append(f["mono"](_pts(v, 0), sx(v), top - 26, 12, FAINT, "middle"))
+        v += step
+    for x, t in zip(cols, ("skill ran", "forced [95%]", "as installed", "change [95%]"), strict=True):
+        out.append(f["mono"](t, x, top - 26, 12, FAINT))
+    for i, r in enumerate(rows):
+        y = top + i * row_h + 8
+        gain, glo, ghi = 10 * _num(r["gain"]), _num(r.get("gain_low")), _num(r.get("gain_high"))
+        inst = _num(r.get("installed_gain"))
+        out.append(f["mono"](_short(r["repo"]), MARGIN, y + 5, 13.5, INK))
+        if glo is not None and ghi is not None:
+            a, b = sx(10 * glo), sx(10 * ghi)
+            if pilot[i]:
+                tip = f"95% interval over the runs of {r.get('tasks')} tasks only: no verdict"
+                style = f' fill-opacity="0.06" stroke="{VIOLET}" stroke-opacity="0.5" stroke-dasharray="3 3"'
+            else:
+                tip, style = "95% interval, skills forced", ' fill-opacity="0.14"'
+            out.append(f'<rect x="{min(a, b):.1f}" y="{y - 6}" width="{max(2.0, abs(b - a)):.1f}" height="12"'
+                       f' rx="6" fill="{VIOLET}"{style}><title>{tip}</title></rect>')  # fmt: skip
+        if inst is not None:
+            out.append(f'<path d="M{sx(10 * inst):.1f} {y}H{sx(gain):.1f}" stroke="{VIOLET}" stroke-opacity="0.35"'
+                       ' stroke-width="3"/>')  # fmt: skip
+            tip = f"as installed: {_pts(10 * inst, None)}"
+            out.append(f'<circle cx="{sx(10 * inst):.1f}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}"'
+                       f' stroke-width="1.6"><title>{tip}</title></circle>')  # fmt: skip
+        out.append(f'<circle cx="{sx(gain):.1f}" cy="{y}" r="7" fill="{VIOLET}" stroke="{WHITE}" stroke-width="2">'
+                   f"<title>{_esc(r['repo'])}, skills forced: {_pts(gain, None)}</title></circle>")  # fmt: skip
+        ran = _num(r.get("forced_ran"))
+        out.append(f["mono"]("—" if ran is None else f"{100 * ran:.0f}%", cols[0], y + 5, 13, INK))
+        mark = "†" if pilot[i] else ""
+        out.append(f["mono"](f"{_pts(gain, None)}{iv(glo, ghi)}{mark}", cols[1], y + 5, 13, INK))
+        out.append(f["mono"]("—" if inst is None else _pts(10 * inst, None), cols[2], y + 5, 13, FAINT))
+        diff = _num(r.get("forced_minus_installed"))
+        change = "—" if diff is None else _pts(10 * diff, None) + iv(_num(r.get("diff_low")), _num(r.get("diff_high")))
+        out.append(f["mono"](change, cols[3], y + 5, 13, INK))
+    y = top + len(rows) * row_h + 30
+    out += [
+        f'<circle cx="{MARGIN + 6}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}" stroke-width="1.6"/>',
+        f["sans"]("repo as installed", MARGIN + 20, y + 5, 14, MUTED),
+        f'<circle cx="{MARGIN + 180}" cy="{y}" r="7" fill="{VIOLET}"/>',
+        f["sans"]("mapped skills forced", MARGIN + 194, y + 5, 14, MUTED),
+        f'<rect x="{MARGIN + 360}" y="{y - 6}" width="34" height="12" rx="6" fill="{VIOLET}" fill-opacity="0.14"/>',
+        f["sans"]("95% interval, skills forced", MARGIN + 402, y + 5, 14, MUTED),
+    ]
+    out += _notes(f, notes, y + 40)
+    return _card(h, "Gain over Claude alone with each repo's mapped skills forced", out)
 
 
 def banner(path: Path, f=None) -> Path:

@@ -231,7 +231,8 @@ def gain(
     counting once. With ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks or more, the interval resamples the
     per-task gains (tasks only, Rao-Wu stretch): it covers which tasks were written and, through
     each task's mean, the run-to-run noise of both arms, once. With fewer tasks (a pilot) it
-    resamples each arm's runs within the tasks instead, and no verdict is given.
+    redraws the tasks with replacement, then each arm's runs within each drawn task (two stages),
+    and no verdict is given.
 
     ``beats_baseline``: "yes" when the whole interval is above 0, "no" when below, "tie"
     otherwise; "n/a (pilot)" under ``MIN_TASKS_FOR_TASK_INTERVAL`` tasks.

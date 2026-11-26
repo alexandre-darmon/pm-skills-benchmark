@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -113,10 +114,13 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
         return info
     base = host / "plugins"
     if c.mode == "skills":
-        proxy = base / c.id
+        # A variant that installs the repo as it is (skills forced) keeps the repo's own proxy name,
+        # so its skills carry the same names as in the repo's arm.
+        pname = c.raw.get("proxy_name") or c.id
+        proxy = base / pname
         # A skill at the repo root (".") is named after the contestant; two skills with the same
         # folder name (from different plugins, in a skills-only variant) keep their full path.
-        names = [Path(rel).name or c.id for rel in c.skills]
+        names = [Path(rel).name or pname for rel in c.skills]
         for rel, name in zip(c.skills, names, strict=True):
             src = repo_dir / rel
             if not (src / "SKILL.md").is_file():
@@ -124,7 +128,7 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
             folder = _slug(rel) if names.count(name) > 1 else name
             check_links(src, repo_dir)
             shutil.copytree(src, proxy / "skills" / folder, ignore=IGNORE, symlinks=False)
-        _write_manifest(proxy, c.id, f"Proxy for {c.repo}@{c.commit[:12]}: skills copied unchanged.")
+        _write_manifest(proxy, pname, f"Proxy for {c.repo}@{c.commit[:12]}: skills copied unchanged.")
         info["plugins"].append(str(proxy))
         info["proxy"] = True
     else:
@@ -168,6 +172,62 @@ def skills_only_variant(c: Contestant, repo_dir: Path) -> Contestant:
         coverage=c.coverage,
         raw={**c.raw, "variant_of": c.id},
     )
+
+
+FORCED = "--forced"
+
+
+def forced_variant(c: Contestant) -> Contestant:
+    """The repo installed exactly as in its own arm (same files, same fingerprint), run with its
+    mapped skills forced: each brief is preceded by one sentence asking for those skills
+    (diagnostic arm). It measures what the skills are worth when they run, apart from whether
+    they fire on their own."""
+    if not any(c.coverage.values()):
+        raise ValueError(f"{c.id}: no task has a mapped skill in contestants.yaml (coverage)")
+    return Contestant(
+        id=c.id + FORCED,
+        repo=c.repo,  # also names the proxy manifest: byte-identical to the repo's own arm
+        url=c.url,
+        commit=c.commit,
+        mode=c.mode,
+        plugins=list(c.plugins),
+        skills=list(c.skills),
+        stars=c.stars,
+        mcp=c.mcp,
+        coverage=c.coverage,
+        raw={**c.raw, "variant_of": c.id, "proxy_name": c.raw.get("proxy_name") or c.id},
+    )
+
+
+def skill_index(info: dict) -> dict[str, str]:
+    """How the agent names each skill of a built arm: ``{folder or frontmatter name: "plugin:folder"}``."""
+    out: dict[str, str] = {}
+    folders = []
+    for plugin in info["plugins"]:
+        name = json.loads((Path(plugin) / ".claude-plugin" / "plugin.json").read_text()).get("name")
+        for skill_md in sorted(Path(plugin).glob("skills/*/SKILL.md")):
+            qualified = f"{name}:{skill_md.parent.name}"
+            folders.append(qualified)
+            out.setdefault(skill_md.parent.name, qualified)
+            front = re.match(r"^---\n(.*?)\n---", skill_md.read_text(encoding="utf-8", errors="replace"), re.S)
+            declared = re.search(r"^name:\s*['\"]?([^'\"\n]+?)['\"]?\s*$", front.group(1), re.M) if front else None
+            if declared:
+                out.setdefault(declared.group(1).strip(), qualified)
+    out["*"] = folders[0] if len(folders) == 1 else ""  # a repo with a single skill
+    return out
+
+
+def resolve_skills(info: dict, names: list[str]) -> list[str]:
+    """The agent's names for the skills ``contestants.yaml`` maps to a task, in their order."""
+    index = skill_index(info)
+    out = []
+    for n in names:
+        qualified = index.get(n) or index["*"]
+        if not qualified:
+            raise ValueError(f"{info.get('arm')}: no skill named {n!r} in the built arm")
+        if qualified not in out:
+            out.append(qualified)
+    return out
 
 
 def fingerprint(info: dict) -> str:

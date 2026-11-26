@@ -31,6 +31,27 @@ Costs and latencies are comparable (no repo above 3× the baseline); the differe
 
 With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), 1 of 1 still beats Claude alone: `mohitagw15856/pm-claude-skills` [+2, +18].
 
+## Skills forced: what the skills are worth when they run
+
+A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1, the same files byte for byte. On every task that `contestants.yaml` maps at least one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." A task mapped to several skills gets them all in the same sentence ("load the `…` and `…` skills, and follow them"). The judge reads the brief without that sentence, and the answer blinded as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each run was asked to load are in runs.csv (`forced_skills`), the skills it loaded in `skills_invoked`.
+
+| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-3, +19] | tie | +3 | +5 [-4, +15] | 2.3× | 0/30 |
+| `Digidai/product-manager-skills` | 10 | 100% | +5 [-1, +12] | tie | +5 | +0.7 [-6, +8] | 1.8× | 0/30 |
+| `mohitagw15856/pm-claude-skills` | 11 | 100% | +5 [+0.7, +10] | yes | +10 | -5 [-12, +2] | 2.1× | 0/33 |
+| `aakashg/pm-claude-skills` | 2 | 100% | +5 [-8, +18]† | n/a (2 tasks) | -3 | +8 | 1.8× | 0/6 |
+| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1 | +4 [-3, +11] | 1.6× | 0/30 |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 10 | 100% | +3 [-5, +12] | tie | +2 | +1 [-8, +11] | 2.3× | 0/30 |
+| `refoundai/lenny-skills` | 11 | 100% | +3 [-2, +8] | tie | -2 | +5 [-0.9, +12] | 1.7× | 0/33 |
+| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-4, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
+| `anthropics/knowledge-work-plugins` | 9 | 100% | +0.7 [-5, +7] | tie | +2 | -1 [-10, +6] | 1.6× | 0/27 |
+| `phuryn/pm-skills` | 10 | 100% | -0.7 [-6, +4] | tie | +3 | -3 [-10, +3] | 1.7× | 0/30 |
+
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `mohitagw15856/pm-claude-skills`.
+
+† Fewer than 3 mapped tasks: no verdict. The interval redraws these few tasks and the runs within them, so it does not compare with the other rows; read it as a pilot signal.
+
 ## Table 2: PM Index per task (gain vs Claude alone)
 
 | Repo | T01 | T02 | T03 | T04 | T05 | T06 | T07 | T08 | T09 | T10 | T11 | T12 |
@@ -272,7 +293,7 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 
 ## Table 4: cost of the evaluation
 
-Executor cost is Claude Code's API-equivalent estimate (runs are covered by a subscription). The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed. Reruns are executor attempts that gave no result (infrastructure errors, stale runs).
+Executor cost is Claude Code's API-equivalent estimate (runs are covered by a subscription). The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed. Reruns are executor attempts that gave no result (infrastructure errors, stale runs). The task rows and TOTAL cover Table 1's arms (the repos and Claude alone, test-retest calls included): what reproducing the ranking costs. "Diagnostic arms" adds up the arms never ranked (skills forced); "TOTAL, all arms" counts everything.
 
 | Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | Judge USD (API-equiv.) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -289,3 +310,5 @@ Executor cost is Claude Code's API-equivalent estimate (runs are covered by a su
 | T11 | 33 | 600,359 | $4.07 | 0 | $0.00 | 44 | 410,719 | $3.94 |
 | T12 | 33 | 713,834 | $5.31 | 0 | $0.00 | 44 | 512,610 | $4.88 |
 | TOTAL | 396 | 8,677,563 | $64.32 | 6 | $0.00 | 528 | 4,832,100 | $47.33 |
+| Diagnostic arms | 279 | 8,408,627 | $56.87 | 75 | $12.27 | 413 | 3,816,364 | $38.09 |
+| TOTAL, all arms | 675 | 17,086,190 | $121.19 | 81 | $12.27 | 941 | 8,648,464 | $85.42 |

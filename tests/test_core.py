@@ -394,6 +394,25 @@ def test_blind_cleans_precisely(text, expected):
         "Use skills-based routing via skills-based queues.",
         "Budget: €240 /month per clinic, 45/60 minutes a day.",
         "Agents can edit the draft in the reply editor.",
+        "It doesn't need payments skills, so squad B can take it.",
+        "The payments-skills gap is a real delivery risk.",
+        "It's a low-skill-dependency migration.",
+        "None of the frameworks measure timing, team skills or dependencies.",
+        "They write them from a mix of memory, stale macros and unverified articles.",
+        "Either his memory is off or the tracking is.",
+        "**Status:** At Risk",
+        "Call GET `/v1/orders` first.",
+        "Squad A has a gap in the payments skill set until April.",
+        "Neither squad has depth in the payments skill, so item 6 waits for the hire.",
+        "If the payments skills aren't on squad B, item 4 slips to Q2.",
+        "I recommend we run a skills inventory before committing Q2.",
+        "The core skills fit the role well.",
+        "Macros hold your team's knowledge, but your institutional memory lives in the agents' heads.",
+        "Monitor your GPU memory usage.",
+        "Add the decision to your team memory doc.",
+        "I didn't have the per-segment churn tracker, so I used the blended 4% rate.",
+        "I couldn't find a customer profile for Austria, so I assumed the German mix applies.",
+        "Auto-send is not available in this environment until the vendor's EU region is live.",
     ],
 )
 def test_blind_keeps_ordinary_content(line):
@@ -473,6 +492,36 @@ def test_figures_are_well_formed_svg(tmp_path, monkeypatch):
     assert "beta/pm &lt;x&gt;" in index
 
 
+def test_scatter_labels_dots_stacked_at_one_x_as_one_block(tmp_path, monkeypatch):
+    import itertools
+    import re
+
+    from harness import plots
+
+    monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))  # plain <text>: positions readable
+    # Four repos at 0% whose dots overlap, as in edition 2026-12, among others that spread the scale.
+    gains, rates = (0.42, 0.39, 0.33, 0.28, 2.7, -2.7, 1.0, 0.5), (0, 0, 0, 0, 0.1, 0, 0.05, 0.08)
+    repos = [{"arm": f"r{i}", "repo": f"team-{i}/skills", "gain": str(g), "trigger_rate": str(t), "flags": ""}
+             for i, (g, t) in enumerate(zip(gains, rates, strict=True))]  # fmt: skip
+    svg = plots.trigger_vs_gain(repos, {"edition": "2026-12"})
+    ys = {m[1]: float(m[0]) for m in re.findall(r'<text[^>]* y="([\d.]+)"[^>]*>(team-\d/skills)</text>', svg)}
+    stack = [ys[f"team-{i}/skills"] for i in range(4)]
+    assert stack == sorted(stack)  # listed top to bottom, like the dots
+    assert all(b - a >= 14 for a, b in itertools.pairwise(stack))  # no label drawn over another
+    assert "<path" in svg  # a leader line names the stack
+
+
+def test_readme_puts_the_cost_figure_in_the_body_only_on_a_guardrail():
+    from harness import summarize
+
+    md = "# Summary\n\nheadline\n\n## Table 1: per repo\n\n| a |\n\n## Table 2\n"
+    on = summarize.readme_block(md, "2026-12", cost_figure=True)
+    off = summarize.readme_block(md, "2026-12", cost_figure=False)
+    assert '<img src="results/2026-12/figures/3-quality-vs-cost.svg"' in on and "Appendix" not in on
+    assert "<img src" not in off.split("3-quality-vs-cost")[0][-80:]
+    assert "Appendix: quality against cost" in off and "](results/2026-12/figures/3-quality-vs-cost.svg)" in off
+
+
 def test_heatmap_scale_runs_red_gray_green():
     from harness import plots
 
@@ -543,10 +592,39 @@ def test_blind_keeps_third_person_content(line):
         "Drafted with phuryn-pm-skills in mind.",
         "See prd-template.md for the full version.",
         "I haven't saved this; I can write it to a file if you want.",
+        # What forced skills make the agent say (edition 2026-12)
+        "I loaded both skills and followed them.",
+        "I loaded and applied all six skills.",
+        "You asked for the whole plan in one reply, so I ran the five skills in best-guess mode.",
+        "I used the PoL probe skills as a check on rigor.",
+        "The skills I loaded were a router and a PRD toolkit.",
+        "I didn't read the skills' reference files.",
+        "The skills' main framework needs survey data.",
+        "The structure follows the two skills' output templates.",
+        "I've kept the probe skill's habits of writing criteria first.",
+        "The research steps from the teardown skill weren't run.",
+        "This follows the 13 sections of the launch-checklist skill.",
+        "The PoL skills fit this only loosely.",
+        "The skill wants at least 8 weeks of lead time.",
+        "I didn't pull memory files or tracker state.",
+        "I wrote it from your brief and did not read any template or memory files.",
+        "I can save the open assumptions to your PM Copilot memory.",
+        "Their paths weren't available in this environment.",
+        "- **Briefings skill:** I used it only as a consistency check.",
+        "Next step: `/prd-writer` to spec the concierge test.",
+        "**STATUS: DONE_WITH_CONCERNS.**",
+        "**[Sprint: Phase 5/6, Validate]**",
     ],
 )
 def test_blind_catches_more_tells(line):
     assert blind.blind(line + "\nKeep.\n", ["phuryn-pm-skills", "pre-mortem"]) == "Keep.\n"
+
+
+def test_blind_drops_status_markers_but_keeps_the_concern():
+    assert blind.blind("STATUS: DONE_WITH_CONCERNS. The concern is the vendor timeline.\n") == (
+        "The concern is the vendor timeline.\n"
+    )
+    assert blind.blind("`STATUS: DONE_WITH_CONCERNS` (small sample)\n") == "(small sample)\n"
 
 
 def test_blind_table_rows_keep_their_columns():
@@ -642,6 +720,14 @@ def test_blinding_keeps_pm_content_and_drops_tells(text, kept):
     assert (out == text) if kept else (out == "")
 
 
+def test_gain_points_round_float_noise_to_whole_points():
+    from harness import plots, summarize
+
+    assert summarize._gain_pts(0.09999999999999991) == "+1" == summarize._gain_pts(0.10000000000000009)
+    assert summarize._gain_pts(0.04) == "+0.4" and summarize._gain_pts(-0.004) == "0.0"
+    assert plots._pts(0.9999999999999991, None) == "+1" and plots._pts(0.94, None) == "+0.9"
+
+
 def test_flat_criteria_are_flagged():
     from harness import summarize
 
@@ -650,6 +736,10 @@ def test_flat_criteria_are_flagged():
              for t, c, base, other in cells for arm, r in (("baseline", base), ("a", other))]  # fmt: skip
     flat = summarize.flat_criteria(rates, held={"T09"})
     assert [(f["criterion"], f["kind"]) for f in flat] == [(1, "always met"), (2, "never met")]
+    # A diagnostic arm meeting criterion 2 does not make it separate the repos.
+    rates.append({"arm": "a--forced", "task": "T01", "criterion": 2, "rate": 1.0})
+    flat = summarize.flat_criteria(rates, held={"T09"}, arms={"baseline", "a"})
+    assert [(f["criterion"], f["kind"], f["arms"]) for f in flat] == [(1, "always met", 2), (2, "never met", 2)]
 
 
 def test_absence_criteria_are_met_unless_the_violation_is_quoted():

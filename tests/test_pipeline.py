@@ -212,8 +212,12 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert "old" not in readme and "acme/pm" in readme
     # The figures and the full summary are linked from the README, Table 1 between figures 1 and 2.
     for name in ("1-pm-index", "2-task-heatmap", "3-quality-vs-cost", "4-trigger-vs-gain"):
-        assert f'src="results/test/figures/{name}.svg"' in readme
         assert (root / "results" / "test" / "figures" / f"{name}.svg").is_file()
+    for name in ("1-pm-index", "2-task-heatmap", "4-trigger-vs-gain"):
+        assert f'src="results/test/figures/{name}.svg"' in readme
+    # No repo exceeds a guardrail: quality vs cost is an appendix link, not a main-body figure (PRD §5.6).
+    assert 'src="results/test/figures/3-quality-vs-cost.svg"' not in readme
+    assert "Appendix: quality against cost" in readme and "](results/test/figures/3-quality-vs-cost.svg)" in readme
     assert readme.index("1-pm-index") < readme.index("**Table 1: per repo**") < readme.index("2-task-heatmap")
     assert "](results/test/summary.md)" in readme
 
@@ -1378,3 +1382,108 @@ def test_a_partial_eval_result_is_rerun_not_dropped(workspace, tmp_path, monkeyp
     assert counts == {"kept": 1, "failed": 0, "infra": 2, "limit": 0}
     attempt = json.loads((root / "runs" / "p" / "baseline" / "T01" / "attempts.jsonl").read_text())
     assert attempt["missing_runs"] == 2 and "cost_ceiling" in attempt["error"]
+
+
+def test_forced_variant_keeps_the_repo_skill_names(git_repo, tmp_path):
+    from harness import arms
+
+    repo, commit = git_repo
+    c = Contestant(id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="skills",
+                   skills=["skills/roadmap", "skills/okrs"], coverage={"T01": ["okrs"], "T12": []})  # fmt: skip
+    v = arms.forced_variant(c)
+    assert (v.id, v.mode, v.skills) == ("acme--forced", "skills", ["skills/roadmap", "skills/okrs"])
+    info = arms.build_arm(v, repo, tmp_path / "arm")
+    assert info["plugin_names"] == ["acme"]  # the proxy keeps the repo's name: same skill names as its arm
+    # Installed exactly as in the repo's own arm: the same files, byte for byte, manifest included.
+    assert arms.fingerprint(info) == arms.fingerprint(arms.build_arm(c, repo, tmp_path / "base"))
+    assert arms.resolve_skills(info, ["okrs", "roadmap", "okrs"]) == ["acme:okrs", "acme:roadmap"]
+    with pytest.raises(ValueError, match="no skill named 'nope'"):
+        arms.resolve_skills(info, ["nope"])
+    with pytest.raises(ValueError, match="no task has a mapped skill"):
+        arms.forced_variant(dataclasses.replace(c, coverage={"T01": []}))
+
+
+def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
+    root, c = workspace
+    monkeypatch.setattr(run, "_remove_temp", lambda p: None)
+    tasks = load_tasks(FIXTURE_TASKS, ids=["T01", "T12"])
+    sent = []
+
+    def answers(host, case, i):
+        if "baseline" in str(host):
+            return answers_for(host, case, i)
+        forced = "--forced" in str(host)
+        if forced:
+            sent.append((host / "evals" / case / "prompt.md").read_text())
+        return {
+            "init_plugins": ["plug"],
+            "answer": ("Better" if forced else "Plain") + f" answer {i}. No-shows are 11%.",
+            "skills": ["plug:write-prd"] if forced else [],
+            "init_skills": ["dataviz", "plug:write-prd"],
+            "init_agents": ["general-purpose"],
+            "duration_ms": 30000,
+        }
+
+    call, calls = fake_eval(tmp_path, answers)
+    reports = {}
+    for arm, forced in ((None, False), (c, False), (c, True)):
+        reports[forced] = run.run_arm(arm, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b",
+                                      root=root, call=call, forced=forced)  # fmt: skip
+    # Only the task the repo maps a skill to runs, with the sentence before the unchanged brief.
+    assert reports[True]["T12"] == {"kept": 0, "skipped": "no mapped skill"} and reports[True]["T01"]["kept"] == 3
+    assert not (root / "runs" / "fx" / "acme--forced" / "T12").exists()
+    line = "Before you answer, use the Skill tool to load the `plug:write-prd` skill, and follow it for this request."
+    assert sent and sent[0].split("---\n\n", 1)[1] == line + "\n\n" + tasks[0].prompt
+    meta = json.loads((root / "runs" / "fx" / "acme--forced" / "T01" / "1.json").read_text())
+    assert meta["forced_skills"] == ["plug:write-prd"] and meta["task_hash"] == suites_hash(tasks[0])
+    n = len(calls)
+    run.run_arm(c, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root, call=call,
+                forced=True)  # fmt: skip
+    assert len(calls) == n  # resumes: the forced runs are kept, under their own key
+    # The judge reads the brief without the sentence, blind.
+    seen = []
+    judge.judge_edition("fx", tasks, CONFIG, root=root, call=rubric_judge(seen), judge_dir=root / "judge")
+    assert len(seen) == 3 * 2 + 3 * 2 + 3 and not any("use the Skill tool to load" in p for p in seen)
+    out = summarize.summarize("fx", [c], CONFIG, root=root, tasks=tasks, readme=True)
+    assert out["repos"] == 1  # the forced arm is not ranked with the repos
+    md = (root / "results" / "fx" / "summary.md").read_text()
+    section = md.split("## Skills forced: what the skills are worth when they run")[1].split("\n## ")[0]
+    assert "| `acme/pm` | 1 | 100% | +20 [+20, +20]† | n/a (1 task) | 0.0 | +20 |" in section
+    assert "† Fewer than 3 mapped tasks: no verdict" in section and "## Appendix" not in md
+    forced_rows = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "forced.csv")
+    assert forced_rows[0]["arm"] == "acme--forced" and float(forced_rows[0]["forced_ran"]) == 1.0
+    assert (root / "results" / "fx" / "figures" / "5-skills-forced.svg").is_file()
+    readme = (root / "README.md").read_text()
+    assert "**Skills forced: what the skills are worth when they run**" in readme
+    assert readme.index("4-trigger-vs-gain") < readme.index("**Skills forced") < readme.index("5-skills-forced")
+    assert "| 0/3 |" in section  # failed forced runs are shown
+    assert "| `acme--forced` |" not in md  # Table 3 lists the arms as installed only
+    cost = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "eval_cost.csv")
+    by_label = {r["task"]: r for r in cost}
+    assert [r["task"] for r in cost][-3:] == ["TOTAL", "Diagnostic arms", "TOTAL, all arms"]
+    assert int(by_label["Diagnostic arms"]["executor_runs"]) == 3  # the forced runs of T01
+    assert int(by_label["TOTAL, all arms"]["executor_runs"]) == int(by_label["TOTAL"]["executor_runs"]) + 3
+    assert '"Diagnostic arms" adds up the arms never ranked' in md
+
+    # A task the map now covers but the forced arm never ran: the README waits.
+    wider = dataclasses.replace(c, coverage={"T01": ["write-prd"], "T12": ["write-prd"]})
+    (root / "README.md").write_text("# x\n<!-- results:start -->\nold\n<!-- results:end -->\n")
+    summarize.summarize("fx", [wider], CONFIG, root=root, tasks=tasks, readme=True)
+    assert "acme--forced has no scored run on T12" in (root / "results" / "fx" / "summary.md").read_text()
+    assert "old" in (root / "README.md").read_text()
+    # A task the map no longer covers: its forced runs are set aside and stop counting.
+    narrower = dataclasses.replace(c, coverage={"T01": [], "T12": ["write-prd"]})
+    run.run_arm(narrower, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root,
+                call=call, forced=True)  # fmt: skip
+    assert not list((root / "runs" / "fx" / "acme--forced" / "T01").glob("*.json"))
+    assert list((root / "runs" / "fx" / "acme--forced" / "T01" / "stale").glob("*/1.json"))
+    judge.judge_edition("fx", tasks, CONFIG, root=root, call=rubric_judge(), judge_dir=root / "judge")
+    summarize.summarize("fx", [narrower], CONFIG, root=root, tasks=tasks)
+    rows = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "forced.csv")
+    assert rows[0]["tasks"] == "1" and rows[0]["runs"] == "3"  # T12 only
+
+
+def suites_hash(task):
+    from harness import suites
+
+    return suites.task_hash(task)

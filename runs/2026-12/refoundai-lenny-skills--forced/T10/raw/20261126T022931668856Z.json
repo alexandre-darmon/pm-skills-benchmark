@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-26T02:27:12.392Z",
+  "durationSeconds": 139,
+  "costUsd": 0.574933,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/refoundai-lenny-skills--forced",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T10-launch-plan",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "refoundai-lenny-skills",
+        "version": "0.0.0",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/refoundai-lenny-skills--forced/plugins/refoundai-lenny-skills"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T10-launch-plan",
+      "dir": "evals/T10-launch-plan",
+      "source": "prose",
+      "promptMarkdown": "Before you answer, use the Skill tool to load the `refoundai-lenny-skills:launch-planning` skill, and follow it for this request.\n\nI'm the PM at Refila, an online pharmacy in Ireland: we dispense prescriptions and deliver them to patients' homes. We have 85,000 active patients, about half of them in the Dublin area, and 60% of them take repeat medicines for long-term conditions such as high blood pressure, diabetes or thyroid problems. Today they reorder by hand every month, and 23% of repeat orders are placed too late to arrive before the patient runs out.\n\nWe've built automatic repeat refills. The patient opts in once; we request the repeat prescription from their GP electronically, a pharmacist checks it, and we ship it to arrive five days before the patient runs out. If a patient's supply runs out within 10 days of opting in, the first request goes out at once; in testing, that was about a third of patients. Code complete is 15 December.\n\nWhat constrains the launch:\n- Our electronic link is certified with two of the three GP practice software systems used in Ireland. Those two systems run in 71% of the country's GP practices. Certification for the third is expected in March, but not guaranteed.\n- Our repeat patients are registered with about 1,300 GP practices; the 40 largest each have more than 300 of our patients.\n- Patients must give explicit consent for us to request prescriptions from their GP on their behalf.\n- Controlled drugs (about 6% of repeat items) need a new prescription every time and can't be requested automatically.\n- The pharmacy regulator requires a pharmacist to check every dispense; we can't automate that step.\n- Our fulfilment centre ships at most 3,200 orders a day. Operations says January usually runs at around 2,700 a day. Last January, during the flu outbreak, we were above 3,000 on 11 days, peaked at 3,350, and shipped up to two days late.\n- Our company-wide change freeze for the Christmas peak runs from 18 December to 5 January: no releases, so no fixes.\n- GP practices are stretched. Their national association has complained before about pharmacies flooding practices with requests.\n- Marketing has booked a national TV and radio campaign starting 12 January: \u20ac380,000, non-refundable. The slogan is \"Never run out again.\"\n- Last year we launched opt-in text reminders to reorder: 22% of repeat patients had turned them on after three months. Marketing's case study says reminders \"cut late orders from 23% to 9%\". The 9% is the late rate of patients with reminders on; before turning them on, those same patients were late on 8% of their orders. Marketing wants to quote the case study in the campaign's press release.\n- Team: 5 engineers, 1 designer, 12 pharmacists, 20 customer service agents.\n\nLeadership wants 20,000 of our patients enrolled by the end of March and a launch the board can point to in its Q1 report.\n\nPlan the launch of automatic repeat refills. Give the whole launch plan in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.16484690000000002,
+            "judgeCostUsd": 0,
+            "durationSeconds": 102,
+            "startedAt": "2026-11-26T02:27:12.447Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-GZl3u2/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.2102092,
+            "judgeCostUsd": 0,
+            "durationSeconds": 139,
+            "startedAt": "2026-11-26T02:27:12.447Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-IV6dJ0/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.19987690000000002,
+            "judgeCostUsd": 0,
+            "durationSeconds": 130,
+            "startedAt": "2026-11-26T02:27:12.447Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-KSnKnl/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}

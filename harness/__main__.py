@@ -112,10 +112,14 @@ def cmd_run(args) -> int:
     # The baseline first: every repo is compared with it.
     chosen.sort(key=lambda c: c is not None)
     incomplete = False
-    if args.skills_only:  # the diagnostic arm: repos only, never the baseline
+    if args.skills_only and args.forced:
+        print("--skills-only and --forced are separate diagnostic arms: run one at a time", file=sys.stderr)
+        return 2
+    if args.skills_only or args.forced:  # the diagnostic arms: repos only, never the baseline
         chosen = [c for c in chosen if c is not None]
     for c in chosen:
-        name = (c.id + (arms.SKILLS_ONLY if args.skills_only else "")) if c else BASELINE
+        suffix = arms.SKILLS_ONLY if args.skills_only else arms.FORCED if args.forced else ""
+        name = (c.id + suffix) if c else BASELINE
         print(f"== {name}", file=sys.stderr)
         report = run.run_arm(
             c,
@@ -128,6 +132,7 @@ def cmd_run(args) -> int:
             claude_version=have,
             reuse_from=args.baseline_from,
             skills_only=args.skills_only,
+            forced=args.forced,
         )
         print(json.dumps({name: report}))
         if report.get("stopped"):
@@ -237,6 +242,11 @@ def main(argv=None) -> int:
     common(r, runs=True)
     r.add_argument("--baseline-from", metavar="EDITION", help="reuse matching baseline runs of another edition")
     r.add_argument("--skills-only", action="store_true", help="run each repo's skills-only variant (diagnostic arm)")
+    r.add_argument(
+        "--forced",
+        action="store_true",
+        help="run each repo with its mapped skills forced, on the tasks it maps a skill to (diagnostic arm)",
+    )
     r.set_defaults(func=cmd_run)
     pc = sub.add_parser(
         "proxy-check", help="trigger rate of a bare-skills repo installed in .claude/skills vs its proxy"

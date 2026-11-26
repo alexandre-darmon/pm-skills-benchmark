@@ -7,6 +7,7 @@ records whether a skill fired; quality is judged later, blind, outside the harne
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 from pathlib import Path
 
@@ -21,6 +22,18 @@ tool: Skill
 
 A skill was invoked (any skill: the harness keeps only the arm's own when it reads the trace).
 """
+
+
+def forcing_line(skills: list[str]) -> str:
+    """The one sentence put before the brief in a skills-forced arm."""
+    names = " and ".join(f"`{s}`" for s in skills)
+    noun, them = ("skill", "it") if len(skills) == 1 else ("skills", "them")
+    return f"Before you answer, use the Skill tool to load the {names} {noun}, and follow {them} for this request."
+
+
+def forced_task(task: Task, skills: list[str]) -> Task:
+    """The task as the executor of a skills-forced arm sees it; the judge still reads ``task``."""
+    return dataclasses.replace(task, prompt=forcing_line(skills) + "\n\n" + task.prompt)
 
 
 def task_hash(task: Task) -> str:

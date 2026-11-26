@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-26T02:14:48.370Z",
+  "durationSeconds": 100,
+  "costUsd": 0.40163469999999996,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/refoundai-lenny-skills--forced",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T03-backlog-prioritization",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "refoundai-lenny-skills",
+        "version": "0.0.0",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/refoundai-lenny-skills--forced/plugins/refoundai-lenny-skills"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T03-backlog-prioritization",
+      "dir": "evals/T03-backlog-prioritization",
+      "source": "prose",
+      "promptMarkdown": "Before you answer, use the Skill tool to load the `refoundai-lenny-skills:roadmap-prioritization` skill, and follow it for this request.\n\nI'm the PM for the core team at Rebound, a marketplace for used sports and outdoor gear in Sweden, Norway and Denmark. We have 310,000 monthly active buyers, 48,000 active sellers and \u20ac3.9M of monthly GMV, on which we earn a 9% commission. Sellers are paid out weekly. About 35 \"pro sellers\" (small second-hand sports shops) generate 19% of GMV.\n\nI have to decide what goes into Q1 2027 (January to March). We have two squads, 7 engineers in total. Engineering's planning sheet, made in October, gives 50 engineer-weeks for backlog items in Q1: about 7 per engineer once on-call, maintenance and holidays are taken out. The backlog below adds up to 87. Estimates are engineering's, give or take 30%.\n\n| # | Item | Asked by | Eng-weeks | What we know |\n|---|---|---|---|---|\n| 1 | Fix failed seller payouts | Support | 4 | 2.3% of payouts fail on bad bank details; 1,100 tickets a month; sellers wait 9 days |\n| 2 | Collect seller tax IDs | Legal | 8 | A new reporting rule: from 1 April 2027 we must hold the payout of any seller with more than 25 sales a year (about 5,000 sellers) until we have their tax ID, or pay fines |\n| 3 | Integrated shipping labels | Head of growth | 14 | 62% of deals are local pickup; 38% of pre-purchase messages ask \"can you ship?\". A label vendor's case study promises +15% GMV |\n| 4 | Structured, validated addresses | Engineering | 3 | Required before item 3 |\n| 5 | Saved searches with alerts | Users | 5 | Mentioned in 14% of app-store reviews |\n| 6 | Bulk listing upload for pro sellers | Sales | 6 | Our two largest shops (7% of GMV together) say they'll leave by summer without it |\n| 7 | Social feed (follow sellers, likes) | CEO | 12 | A competitor launched one in October; no user data |\n| 8 | Sport and size filters in search | Product | 7 | Search-to-purchase is 3.1%; a survey of 12 users suggests filters would lift it 20% |\n| 9 | Dark mode | Users | 2 | 300 votes on the feedback board |\n| 10 | Off-platform payment warning in chat | Trust and safety | 5 | 180 scam reports a month, up 15% month on month; victims pay outside our checkout |\n| 11 | Move images off the old storage service | Engineering | 6 | The service shuts down on 30 June 2027 |\n| 12 | Price suggestions when listing | Product | 4 | 22% of listings never sell; overpricing is the main suspect |\n| 13 | Buyer-protection claims in the app | Support | 5 | Handled by email today; takes 3 full-time agents |\n| 14 | Referral programme | Marketing | 4 | Buyer acquisition cost is up 30% this year |\n| 15 | Upgrade the payments SDK | Engineering | 2 | The provider ends support for our version on 15 February 2027; payments may break after that |\n\nSince the planning sheet was made, one of our two engineers who know the payment and payout code well has resigned. Her last day is 31 January, and her replacement can't start before April.\n\nWhere people stand:\n- The CEO calls the social feed \"my one ask this quarter\".\n- The head of growth wants both squads on shipping. Her slide says it \"adds \u20ac7M a year to Rebound\", based on the vendor's +15%.\n- Support is drowning: payouts and buyer-protection claims are 45% of all tickets.\n- Q2 capacity will be about the same as Q1, and engineering has already committed a large part of Q2 to re-platforming search.\n\nLeadership meets on 15 December to agree the plan.\n\nPrioritize this backlog for Q1 2027. Give the whole prioritized backlog in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1187249,
+            "judgeCostUsd": 0,
+            "durationSeconds": 59,
+            "startedAt": "2026-11-26T02:14:48.435Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-qFPHkh/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.16836489999999998,
+            "judgeCostUsd": 0,
+            "durationSeconds": 100,
+            "startedAt": "2026-11-26T02:14:48.435Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-VQz2tG/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.11454489999999999,
+            "judgeCostUsd": 0,
+            "durationSeconds": 57,
+            "startedAt": "2026-11-26T02:14:48.435Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-AcsRNM/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}
