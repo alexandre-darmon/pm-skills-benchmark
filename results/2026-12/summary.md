@@ -50,7 +50,7 @@ A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1, the
 
 With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `mohitagw15856/pm-claude-skills`.
 
-† Fewer than 3 mapped tasks: no verdict. The interval resamples the runs of these few tasks, not the tasks, so it does not compare with the other rows; read it as a pilot signal.
+† Fewer than 3 mapped tasks: no verdict. The interval redraws these few tasks and the runs within them, so it does not compare with the other rows; read it as a pilot signal.
 
 ## Table 2: PM Index per task (gain vs Claude alone)
 
@@ -293,7 +293,7 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 
 ## Table 4: cost of the evaluation
 
-Executor cost is Claude Code's API-equivalent estimate (runs are covered by a subscription). The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed. Reruns are executor attempts that gave no result (infrastructure errors, stale runs). The task rows and TOTAL cover Table 1's arms (the repos and Claude alone, test-retest calls included): what reproducing the ranking costs. "Diagnostic arms" adds up the arms never ranked (skills forced, skills only); "TOTAL, all arms" counts everything.
+Executor cost is Claude Code's API-equivalent estimate (runs are covered by a subscription). The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed. Reruns are executor attempts that gave no result (infrastructure errors, stale runs). The task rows and TOTAL cover Table 1's arms (the repos and Claude alone, test-retest calls included): what reproducing the ranking costs. "Diagnostic arms" adds up the arms never ranked (skills forced); "TOTAL, all arms" counts everything.
 
 | Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | Judge USD (API-equiv.) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -212,8 +212,12 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert "old" not in readme and "acme/pm" in readme
     # The figures and the full summary are linked from the README, Table 1 between figures 1 and 2.
     for name in ("1-pm-index", "2-task-heatmap", "3-quality-vs-cost", "4-trigger-vs-gain"):
-        assert f'src="results/test/figures/{name}.svg"' in readme
         assert (root / "results" / "test" / "figures" / f"{name}.svg").is_file()
+    for name in ("1-pm-index", "2-task-heatmap", "4-trigger-vs-gain"):
+        assert f'src="results/test/figures/{name}.svg"' in readme
+    # No repo exceeds a guardrail: quality vs cost is an appendix link, not a main-body figure (PRD §5.6).
+    assert 'src="results/test/figures/3-quality-vs-cost.svg"' not in readme
+    assert "Appendix: quality against cost" in readme and "](results/test/figures/3-quality-vs-cost.svg)" in readme
     assert readme.index("1-pm-index") < readme.index("**Table 1: per repo**") < readme.index("2-task-heatmap")
     assert "](results/test/summary.md)" in readme
 

@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from . import calibrate, jev, plots, retest, stats, traces
-from .arms import FORCED, HOST_NAME
+from .arms import FORCED, HOST_NAME, SKILLS_ONLY
 from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
 from .judge import JUDGE_DIR, digest, judge_folder, judge_hash, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
@@ -598,9 +598,9 @@ def _forced_section(rows: list[dict], level_pct: int) -> list[str]:
     if any(r.get("interval_unit") == "runs" for r in rows):
         lines += [
             "",
-            f"† Fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} mapped tasks: no verdict. The interval resamples the"
-            " runs of these few tasks, not the tasks, so it does not compare with the other rows; read it as a"
-            " pilot signal.",
+            f"† Fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} mapped tasks: no verdict. The interval redraws these"
+            " few tasks and the runs within them, so it does not compare with the other rows; read it as a pilot"
+            " signal.",
         ]
     elif any(r["tasks"] < stats.MIN_TASKS_FOR_TASK_INTERVAL for r in rows):
         lines += ["", f"A repo with fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} mapped tasks gets no verdict."]
@@ -910,6 +910,12 @@ def markdown(
                 f"| `{r['arm']}` | {_index(r['score'])} | {_signed(r['gain'], r['gain_low'], r['gain_high'])} | "
                 f"{_pct(r['trigger_rate'])} | {r['failed_runs']}/{r['runs']} |"
             )
+    diagnostic_kinds = (
+        (["skills forced"] if forced else [])
+        + (["skills only"] if any(r["arm"].endswith(SKILLS_ONLY) for r in appendix or []) else [])
+        + (["repos no longer in contestants.yaml"]
+           if any(not r["arm"].endswith(SKILLS_ONLY) for r in appendix or []) else [])
+    )  # fmt: skip
     lines += [
         "",
         "## Table 4: cost of the evaluation",
@@ -924,7 +930,8 @@ def markdown(
         + (
             " The task rows and TOTAL cover Table 1's arms (the repos and Claude alone, test-retest calls"
             ' included): what reproducing the ranking costs. "Diagnostic arms" adds up the arms never ranked'
-            ' (skills forced, skills only); "TOTAL, all arms" counts everything.'
+            + (f" ({', '.join(diagnostic_kinds)})" if diagnostic_kinds else "")
+            + '; "TOTAL, all arms" counts everything.'
             if any(c["task"] == "Diagnostic arms" for c in cost)
             else ""
         ),
@@ -1142,7 +1149,8 @@ def summarize(
         if warnings:
             print("⚠ README not updated while verdicts are missing or stale", file=sys.stderr)
         else:
-            inject_readme(root / "README.md", readme_block(md, edition))
+            cost_figure = any(r.get("flags") for r in table1)
+            inject_readme(root / "README.md", readme_block(md, edition, cost_figure=cost_figure))
     return {"repos": len(table1), "beats": sum(1 for r in table1 if r["beats_baseline"] == "yes")}
 
 
@@ -1157,10 +1165,11 @@ FIGURE_ALT = {
 FORCED_HEADING = "## Skills forced: what the skills are worth when they run"
 
 
-def readme_block(md: str, edition: str | None = None) -> str:
+def readme_block(md: str, edition: str | None = None, cost_figure: bool = True) -> str:
     """The README's results: the headline, the method line, the judge's caveats, Table 1 and its
     notes (PRD §6.3), down to the next section of the summary; with ``edition``, the figures and a
-    link to the full summary too."""
+    link to the full summary too. ``cost_figure``: the quality-vs-cost figure in the main body only
+    when a repo exceeds a guardrail (PRD §5.6), else as an appendix link."""
     body = md.split("\n", 2)[2] if md.startswith("# ") else md  # without the page title
     for marker in ("## Public and held-out tasks", "## Table 2"):
         body = body.split(marker)[0]
@@ -1177,7 +1186,10 @@ def readme_block(md: str, edition: str | None = None) -> str:
     parts = [head.strip(), "", img("1-pm-index.svg"), ""]
     if _sep:
         parts += ["**Table 1: per repo**" + table.rstrip(), ""]
-    parts += [img("2-task-heatmap.svg"), "", img("3-quality-vs-cost.svg"), "", img("4-trigger-vs-gain.svg"), ""]
+    parts += [img("2-task-heatmap.svg"), ""]
+    if cost_figure:  # PRD §5.6 / §6.2: main body only when a repo exceeds a guardrail
+        parts += [img("3-quality-vs-cost.svg"), ""]
+    parts += [img("4-trigger-vs-gain.svg"), ""]
     if _f:
         parts += ["**Skills forced: what the skills are worth when they run**" + forced.rstrip(), "",
                   img("5-skills-forced.svg"), ""]  # fmt: skip
@@ -1185,5 +1197,7 @@ def readme_block(md: str, edition: str | None = None) -> str:
               f"Full results, per task and per criterion: [`results/{edition}/summary.md`]"
               f"(results/{edition}/summary.md)."
               f" Every answer is in [`outputs/{edition}/`](outputs/{edition}/), every verdict with its quotes in"
-              f" [`results/{edition}/judges/`](results/{edition}/judges/)."]  # fmt: skip
+              f" [`results/{edition}/judges/`](results/{edition}/judges/)."
+              + ("" if cost_figure else " Appendix: quality against cost, with no repo above a guardrail:"
+                 f" [`3-quality-vs-cost.svg`]({fig}/3-quality-vs-cost.svg).")]  # fmt: skip
     return "\n".join(parts).strip() + "\n"

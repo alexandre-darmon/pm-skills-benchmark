@@ -32,14 +32,15 @@ _CI = [  # case-insensitive
     r"\b(?:the|this|that)\s+(?:skill|plugin)(?:'s\b|s'(?!\w)|\s+(?:asks|asked|says|notes|recommends|suggests"
     r"|requires|template|guidance|format|structure|instructions|workflow)\b)",
     # The agent saying which skills it ran: "I loaded both skills", "I ran the five skills", "the skills I loaded"
-    _I + r"(?:\w+\s+){0,3}?(?:load|loaded|ran|run|used|applied|followed|invoked)\b[^.\n]{0,40}?\bskills?\b(?![\w-])",
+    _I + r"(?:\w+\s+){0,3}?(?:load|loaded|ran|run|used|applied|followed|invoked)\b[^.\n]{0,40}?(?<!\ba\s)\bskills?\b"
+    r"(?![\w-]|\s+(?:gaps?|audits?|inventory|matrix|assessments?|mapping)\b)",  # not "a skills gap", "skills inventory"
     r"\bskills?\s+I\s+(?:used|loaded|ran|followed|applied|invoked)\b",
     # A skill as a source or an actor: "the probe skill's habits", "the two skills' templates",
     # "from the teardown skill", "of the launch-checklist skill", "the PoL skills fit", "the skill wants"
-    r"\bskill(?:'s|s')(?=\s)",
-    r"\b(?:from|of|in|per|by)\s+the\s+[\w-]+\s+skill\b(?![\w-])",
-    r"\b(?:the|this|that)\s+(?:[\w-]+\s+){0,2}?skills?\s+(?:wants|wanted|calls|expects|treats|fits?|aren't|isn't"
-    r"|weren't|wasn't)\b",
+    r"\b(?:the|this|that|both|two|three|four|five|six|[\w-]+-[\w-]+|`[^`\n]+`)\s+(?:[\w-]+\s+)?skill(?:'s|s')(?=\s)",
+    r"\b(?:from|of|in|per|by)\s+the\s+[\w-]+\s+skill\b(?![\w-]|\s+(?:sets?|mix|gaps?|levels?|matrix|base)\b|,)",
+    r"\b(?:the|this|that)\s+(?:[\w-]+\s+){0,2}?skills?\s+(?:wants|wanted|calls|expects|treats|fits?\s+(?:this|here)"
+    r"|(?:aren't|isn't|weren't|wasn't)\s+(?:needed|run|loaded|used))\b",
     r"\b(?:per|following|using|from|via)\s+the\s+(?:skill|plugin)s?\b",
     r"\b(?:skill|plugin)s?\s+(?:file|tool|loaded|instructions?|template|guidance|says|recommends|suggests)\b",
     r"\bSKILL\.md\b",
@@ -58,11 +59,13 @@ _CI = [  # case-insensitive
     r"\bpaste (?:it|this) into (?:a|your) file\b",
     # A PM tool's saved memory or context: "I didn't pull memory files", "your PM Copilot memory"
     _I + r"(?:did(?:n't| not)|have(?:n't| not)|had(?:n't| not)|could(?:n't| not))\s+(?:\w+\s+)?(?:load|read|pull"
-    r"|open|access|have|find|use)\b[^.\n]{0,40}?\b(?:memory|profile|tracker|context\s+files?)\b",
-    r"\b(?:your|my)\s+(?:[\w-]+\s+){0,2}?memory\b",
+    r"|open|access|have|find|use)\b[^.\n]{0,40}?\b(?:memory|saved\s+(?:[\w-]+\s+)?profile"
+    r"|(?:profile|tracker|context)(?:\s+or\s+[\w-]+)?\s+(?:files?|state))\b",
+    r"\b(?:your|my)\s+(?:PM\s+Copilot\s+)?memory\s+(?:profile|files?)\b|\b(?:your|my)\s+PM\s+Copilot\s+memory\b",
     r"\b(?:did(?:n't| not)|have(?:n't| not))\s+(?:\w+\s+)?(?:load|read|pull|open|use)\b[^.\n]{0,40}?"
     r"\b(?:template|memory|reference|context|profile)\s+files?\b",  # "did not read any template or memory files"
-    r"\b(?:weren't|wasn't|aren't|isn't|not)\s+available\s+in\s+this\s+(?:environment|session|sandbox)\b",
+    r"\b(?:paths?|files?|tools?|scripts?|they|it)\s+(?:weren't|wasn't|aren't|isn't|(?:is|are|was|were)\s+not)"
+    r"\s+available\s+in\s+this\s+(?:environment|session|sandbox)\b",
     r"\*\*[A-Z][\w-]*\s+skill:\*\*",  # "**Briefings skill:** I used it only as a check"
     r"`/[\w-]*(?:prd|skill)[\w-]*`",  # a PRD or skill command in backticks (`/refund-requests` is an API path)
     r"`[\w./-]+\.md`",  # a Markdown file in backticks (a template or skill file)

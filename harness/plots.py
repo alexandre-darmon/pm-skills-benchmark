@@ -338,35 +338,65 @@ def _scatter(points, *, f, meta, xkey, xlabel, xmax, xticks, xfmt, title, notes,
             f"<title>{_esc(tip)}</title></circle>"
         )
 
-    def clash(box, mine) -> bool:
-        """Over another label, over another repo's dot, or out of the plot."""
-        if box[0] < left - 40 or box[2] > right + 4 or box[1] < top - 6 or box[3] > top + plot_h + 6:
-            return True
-        if any(b[0] < box[2] and box[0] < b[2] and b[1] < box[3] and box[1] < b[3] for b in placed):
-            return True
-        return any(
-            k != mine and cx - 10 < box[2] and box[0] < cx + 10 and cy - 10 < box[3] and box[1] < cy + 10
-            for k, (_p, _x, _y, cx, cy) in enumerate(dots)
-        )
+    def through(seg, box) -> bool:
+        """Whether a leader line runs through a box (sampled along the line)."""
+        (x1, y1), (x2, y2) = seg
+        return any(box[0] < x1 + (x2 - x1) * i / 24 < box[2] and box[1] < y1 + (y2 - y1) * i / 24 < box[3]
+                   for i in range(25))  # fmt: skip
 
+    def clash(box, mine, leader) -> float:
+        """How far the box sits over other labels and other repos' dots, plus a penalty when its leader
+        crosses one or an earlier leader crosses it: 0 is free, inf is out of the plot."""
+        if box[0] < left - 40 or box[2] > right + 4 or box[1] < top - 6 or box[3] > top + plot_h + 6:
+            return math.inf
+        others = placed + [(d[3] - 10, d[4] - 10, d[3] + 10, d[4] + 10) for k, d in enumerate(dots) if k not in mine]
+        area = sum(max(0, min(box[2], b[2]) - max(box[0], b[0])) * max(0, min(box[3], b[3]) - max(box[1], b[1]))
+                   for b in others)  # fmt: skip
+        crossed = (leader is not None and any(through(leader, b) for b in others)) or any(
+            through(seg, box) for seg in leaders
+        )
+        return area + (1000.0 if crossed else 0.0)
+
+    # Dots at one x that overlap (centres under 16 px apart) form a stack: their labels go in one block, listed
+    # top to bottom like the dots, so no label sits beside another repo's dot.
+    stacks: list[list[int]] = []
+    for k in sorted(range(len(dots)), key=lambda k: (round(dots[k][3], 1), dots[k][4])):
+        last = stacks[-1][-1] if stacks else None
+        if last is not None and abs(dots[last][3] - dots[k][3]) < 1 and dots[k][4] - dots[last][4] < 16:
+            stacks[-1].append(k)
+        else:
+            stacks.append([k])
     placed: list[tuple] = []
-    for k, (p, _xv, _yv, cx, cy) in enumerate(dots):
-        label = _short(p["repo"], 36)
-        lw = f["mono"].width(label, 12.5)
+    leaders: list[tuple] = []
+    for stack in sorted(stacks, key=min):
+        labels = [_short(dots[k][0]["repo"], 36) for k in stack]
+        lw = max(f["mono"].width(label, 12.5) for label in labels)
+        cx, cy = dots[stack[0]][3], (dots[stack[0]][4] + dots[stack[-1]][4]) / 2
+        first = cy + 4 - 7.5 * (len(stack) - 1)  # baseline of the first line, 15 px apart, centred on the stack
         prefer_left = cx > left + (right - left) * 0.6  # near the right edge, the left side first
         sides = ("left", "right") if prefer_left else ("right", "left")
-        options = [(side, shift) for side in sides for shift in (0, 15, -15, 30, -30, 45, -45)]
-        chosen = None
-        for side, shift in options:  # the first free slot: no label over another label or another dot
+        best = None
+        near = [(side, shift) for side in sides for shift in (0, 15, -15, 30, -30, 45, -45)]
+        far = [(side, shift) for side in sides for shift in (60, -60, 75, -75, 90, -90)]
+        for side, shift in near + far:
             x_lo = cx - 14 - lw if side == "left" else cx + 14
-            box = (x_lo, cy + 4 + shift - 11, x_lo + lw, cy + 4 + shift + 3)
-            if not clash(box, k):
-                chosen = (side, shift, box)
-                break
-        side, shift, box = chosen or (sides[0], 0, (cx + 14, cy - 7, cx + 14 + lw, cy + 7))
+            box = (x_lo, first + shift - 11, x_lo + lw, first + shift + 15 * (len(stack) - 1) + 3)
+            # Away from its dot, or a block: a leader line says whose label it is.
+            ex = x_lo + lw - 3 if side == "left" else x_lo + 3
+            leader = ((cx, cy), (ex, (box[1] + box[3]) / 2)) if abs(shift) > 15 or len(stack) > 1 else None
+            # Overlap, crossings and distance from the dot all count: a slight graze beats a long leader.
+            cost = clash(box, set(stack), leader) + 3 * abs(shift)
+            if best is None or cost < best[0]:  # ties keep the earlier slot: the preferred side, nearer first
+                best = (cost, side, shift, box, leader)
+        _cost, side, shift, box, leader = best
         placed.append(box)
         lx, anchor = (cx - 14, "end") if side == "left" else (cx + 14, "start")
-        out.append(f["mono"](label, lx, cy + 4 + shift, 12.5, INK, anchor))
+        if leader:
+            leaders.append(leader)
+            (x1, y1), (x2, y2) = leader
+            out.append(f'<path d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="{FAINT}" stroke-width="1"/>')
+        for i, label in enumerate(labels):
+            out.append(f["mono"](label, lx, first + shift + 15 * i, 12.5, INK, anchor))
     out += _notes(f, notes, top + plot_h + 80)
     return _card(h, title, out)
 
@@ -463,8 +493,8 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
         "Diagnostic only: Table 1 ranks the repos as installed, where Claude decides on its own.",
     ]
     if any(pilot):
-        notes.append("† Fewer than 3 mapped tasks, no verdict: the dashed interval resamples runs, not tasks,"
-                     " and never sets the axis.")  # fmt: skip
+        notes.append("† Fewer than 3 mapped tasks, no verdict: the dashed interval redraws these few tasks and"
+                     " their runs, and never sets the axis.")  # fmt: skip
     h = top + max(1, len(rows)) * row_h + 94 + 24 * len(notes)
 
     def sx(v):

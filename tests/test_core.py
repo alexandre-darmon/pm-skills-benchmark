@@ -402,6 +402,17 @@ def test_blind_cleans_precisely(text, expected):
         "Either his memory is off or the tracking is.",
         "**Status:** At Risk",
         "Call GET `/v1/orders` first.",
+        "Squad A has a gap in the payments skill set until April.",
+        "Neither squad has depth in the payments skill, so item 6 waits for the hire.",
+        "If the payments skills aren't on squad B, item 4 slips to Q2.",
+        "I recommend we run a skills inventory before committing Q2.",
+        "The core skills fit the role well.",
+        "Macros hold your team's knowledge, but your institutional memory lives in the agents' heads.",
+        "Monitor your GPU memory usage.",
+        "Add the decision to your team memory doc.",
+        "I didn't have the per-segment churn tracker, so I used the blended 4% rate.",
+        "I couldn't find a customer profile for Austria, so I assumed the German mix applies.",
+        "Auto-send is not available in this environment until the vendor's EU region is live.",
     ],
 )
 def test_blind_keeps_ordinary_content(line):
@@ -479,6 +490,36 @@ def test_figures_are_well_formed_svg(tmp_path, monkeypatch):
     index = (tmp_path / "1-pm-index.svg").read_text()
     assert ">64<" in index and "+14  [+6, +23]" in index and "cost flag" in index and "edition 2026-12" in index
     assert "beta/pm &lt;x&gt;" in index
+
+
+def test_scatter_labels_dots_stacked_at_one_x_as_one_block(tmp_path, monkeypatch):
+    import itertools
+    import re
+
+    from harness import plots
+
+    monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))  # plain <text>: positions readable
+    # Four repos at 0% whose dots overlap, as in edition 2026-12, among others that spread the scale.
+    gains, rates = (0.42, 0.39, 0.33, 0.28, 2.7, -2.7, 1.0, 0.5), (0, 0, 0, 0, 0.1, 0, 0.05, 0.08)
+    repos = [{"arm": f"r{i}", "repo": f"team-{i}/skills", "gain": str(g), "trigger_rate": str(t), "flags": ""}
+             for i, (g, t) in enumerate(zip(gains, rates, strict=True))]  # fmt: skip
+    svg = plots.trigger_vs_gain(repos, {"edition": "2026-12"})
+    ys = {m[1]: float(m[0]) for m in re.findall(r'<text[^>]* y="([\d.]+)"[^>]*>(team-\d/skills)</text>', svg)}
+    stack = [ys[f"team-{i}/skills"] for i in range(4)]
+    assert stack == sorted(stack)  # listed top to bottom, like the dots
+    assert all(b - a >= 14 for a, b in itertools.pairwise(stack))  # no label drawn over another
+    assert "<path" in svg  # a leader line names the stack
+
+
+def test_readme_puts_the_cost_figure_in_the_body_only_on_a_guardrail():
+    from harness import summarize
+
+    md = "# Summary\n\nheadline\n\n## Table 1: per repo\n\n| a |\n\n## Table 2\n"
+    on = summarize.readme_block(md, "2026-12", cost_figure=True)
+    off = summarize.readme_block(md, "2026-12", cost_figure=False)
+    assert '<img src="results/2026-12/figures/3-quality-vs-cost.svg"' in on and "Appendix" not in on
+    assert "<img src" not in off.split("3-quality-vs-cost")[0][-80:]
+    assert "Appendix: quality against cost" in off and "](results/2026-12/figures/3-quality-vs-cost.svg)" in off
 
 
 def test_heatmap_scale_runs_red_gray_green():
