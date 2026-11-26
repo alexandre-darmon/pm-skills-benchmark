@@ -1390,6 +1390,8 @@ def test_forced_variant_keeps_the_repo_skill_names(git_repo, tmp_path):
     assert (v.id, v.mode, v.skills) == ("acme--forced", "skills", ["skills/roadmap", "skills/okrs"])
     info = arms.build_arm(v, repo, tmp_path / "arm")
     assert info["plugin_names"] == ["acme"]  # the proxy keeps the repo's name: same skill names as its arm
+    # Installed exactly as in the repo's own arm: the same files, byte for byte, manifest included.
+    assert arms.fingerprint(info) == arms.fingerprint(arms.build_arm(c, repo, tmp_path / "base"))
     assert arms.resolve_skills(info, ["okrs", "roadmap", "okrs"]) == ["acme:okrs", "acme:roadmap"]
     with pytest.raises(ValueError, match="no skill named 'nope'"):
         arms.resolve_skills(info, ["nope"])

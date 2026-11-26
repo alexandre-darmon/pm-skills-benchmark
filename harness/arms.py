@@ -178,14 +178,15 @@ FORCED = "--forced"
 
 
 def forced_variant(c: Contestant) -> Contestant:
-    """The repo installed exactly as in its own arm, run with its mapped skills forced: each brief
-    is preceded by one sentence asking for those skills (diagnostic arm). It measures what the
-    skills are worth when they run, apart from whether they fire on their own."""
+    """The repo installed exactly as in its own arm (same files, same fingerprint), run with its
+    mapped skills forced: each brief is preceded by one sentence asking for those skills
+    (diagnostic arm). It measures what the skills are worth when they run, apart from whether
+    they fire on their own."""
     if not any(c.coverage.values()):
         raise ValueError(f"{c.id}: no task has a mapped skill in contestants.yaml (coverage)")
     return Contestant(
         id=c.id + FORCED,
-        repo=c.repo + " (skills forced)",
+        repo=c.repo,  # also names the proxy manifest: byte-identical to the repo's own arm
         url=c.url,
         commit=c.commit,
         mode=c.mode,
