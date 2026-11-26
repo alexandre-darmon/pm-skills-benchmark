@@ -23,6 +23,7 @@ from __future__ import annotations
 import html
 import math
 import os
+import re
 from pathlib import Path
 from typing import ClassVar
 
@@ -125,6 +126,25 @@ def fonts(folder: Path | None = None) -> dict:
 # ── the card ──────────────────────────────────────────────────────────────────
 
 
+LOGO_FILE = Path(__file__).resolve().parent.parent / "docs" / "assets" / "logo-light.svg"
+LOGO_H = 15  # px: small, so a figure shared on its own still says whose it is
+
+
+def _logo(h: int) -> str:
+    """The author's light-mode wordmark, bottom right of the card; nothing if the file is absent."""
+    try:
+        svg = LOGO_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    view = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg)
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", svg, re.S)
+    if not view or not inner:
+        return ""
+    scale = LOGO_H / float(view[2])
+    x, y = W - MARGIN + 16 - float(view[1]) * scale, h - 22 - LOGO_H
+    return f'<g transform="translate({x:.1f} {y:.1f}) scale({scale:.4f})" aria-label="alex darmon">{inner[1]}</g>'
+
+
 def _card(h: int, label: str, body: list[str]) -> str:
     return "".join(
         [
@@ -137,6 +157,7 @@ def _card(h: int, label: str, body: list[str]) -> str:
             f'<clipPath id="r"><rect width="{W}" height="{h}" rx="16"/></clipPath></defs>',
             f'<rect width="{W}" height="{h}" fill="url(#glow)" clip-path="url(#r)"/>',
             *body,
+            _logo(h),
             "</svg>\n",
         ]
     )
