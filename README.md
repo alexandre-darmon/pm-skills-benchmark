@@ -48,26 +48,26 @@ With 10 repos compared with the same Claude alone, 95% intervals leave a real ch
 
 **Skills forced: what the skills are worth when they run**
 
-A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1. On every task that `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each forced run loaded are in runs.csv (`skills_invoked`).
+A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1, the same files byte for byte. On every task that `contestants.yaml` maps at least one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." A task mapped to several skills gets them all in the same sentence ("load the `…` and `…` skills, and follow them"). The judge reads the brief without that sentence, and the answer blinded as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each run was asked to load are in runs.csv (`forced_skills`), the skills it loaded in `skills_invoked`.
 
 | Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-2, +19] | tie | +3 | +5 [-4, +16] | 2.3× | 0/30 |
-| `refoundai/lenny-skills` | 11 | 100% | +8 [+0.9, +15] | yes | -2 | +11 [+7, +15] | 1.6× | 0/33 |
+| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-3, +19] | tie | +3 | +5 [-4, +15] | 2.3× | 0/30 |
+| `Digidai/product-manager-skills` | 10 | 100% | +5 [-1, +12] | tie | +5 | +0.7 [-6, +8] | 1.8× | 0/30 |
 | `mohitagw15856/pm-claude-skills` | 11 | 100% | +5 [+0.7, +10] | yes | +10 | -5 [-12, +2] | 2.1× | 0/33 |
-| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1.0 | +4 [-3, +11] | 1.6× | 0/30 |
+| `aakashg/pm-claude-skills` | 2 | 100% | +5 [-8, +18]† | n/a (2 tasks) | -3 | +8 | 1.8× | 0/6 |
+| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1 | +4 [-3, +11] | 1.6× | 0/30 |
 | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 10 | 100% | +3 [-5, +12] | tie | +2 | +1 [-8, +11] | 2.3× | 0/30 |
-| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-5, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
+| `refoundai/lenny-skills` | 11 | 100% | +3 [-2, +8] | tie | -2 | +5 [-0.9, +12] | 1.7× | 0/33 |
+| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-4, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
 | `anthropics/knowledge-work-plugins` | 9 | 100% | +0.7 [-5, +7] | tie | +2 | -1 [-10, +6] | 1.6× | 0/27 |
 | `phuryn/pm-skills` | 10 | 100% | -0.7 [-6, +4] | tie | +3 | -3 [-10, +3] | 1.7× | 0/30 |
-| `Digidai/product-manager-skills` | 10 | 100% | -1 [-8, +7] | tie | +5 | -6 [-11, -0.4] | 1.7× | 0/30 |
-| `aakashg/pm-claude-skills` | 2 | 100% | -7 [-23, +14] | n/a (pilot) | -3 | -3 | 1.6× | 0/6 |
 
-With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `refoundai/lenny-skills`, `mohitagw15856/pm-claude-skills`.
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `mohitagw15856/pm-claude-skills`.
 
-A repo with fewer than 3 mapped tasks gets no verdict.
+† Fewer than 3 mapped tasks: no verdict. The interval resamples the runs of these few tasks, not the tasks, so it does not compare with the other rows; read it as a pilot signal.
 
-<p align="center"><img src="results/2026-12/figures/5-skills-forced.svg" alt="Gain over Claude alone with each repo's mapped skills forced, next to the repo installed" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/5-skills-forced.svg" alt="Per repo, on the tasks it maps a skill to: gain over Claude alone with its mapped skills forced, with its 95% interval, next to its gain as installed" width="100%"></p>
 
 Full results, per task and per criterion: [`results/2026-12/summary.md`](results/2026-12/summary.md). Every answer is in [`outputs/2026-12/`](outputs/2026-12/), every verdict with its quotes in [`results/2026-12/judges/`](results/2026-12/judges/).
 <!-- results:end -->
@@ -78,9 +78,18 @@ Full results, per task and per criterion: [`results/2026-12/summary.md`](results
 - **The nine others cannot be told apart from Claude alone.** Their gains run from −1 to +5 points, with intervals that include zero.
 - **Skills rarely fire on their own.** A repo's skill or agent ran in 21 of the 360 repo runs (6%). Five repos never fired one.
 - **Gains appear even when no skill fires.** The five repos whose skills never ran still average +2.6 points (−1 to +4). `mohitagw15856/pm-claude-skills` scores +8.5 on the runs where none of its skills ran. Installing a repo puts the names and descriptions of its skills in Claude's context, and that alone may change the answers. The small gains may also be noise: this edition cannot tell the two apart.
-- **When a skill did fire, results were mixed**, on too few runs to conclude: +14 for `mohitagw15856/pm-claude-skills` (4 runs), −1 for `alirezarezvani/claude-skills` (9 runs), −27 for `phuryn/pm-skills` (3 runs, all its PRD skill on T01).
+- **When a skill fired on its own, results were mixed**, on too few runs to conclude: +14 for `mohitagw15856/pm-claude-skills` (4 runs), −1 for `alirezarezvani/claude-skills` (9 runs), −27 for `phuryn/pm-skills` (3 runs, all its PRD skill on T01). The skills-forced test answers the same question on 27 to 33 runs per repo, 6 for `aakashg/pm-claude-skills` (below).
 - **Cost is not the issue.** As installed, no repo goes above 2.1× Claude alone's fresh tokens or 1.3× its time.
 - **Read with care.** The judge is a Claude model. The human calibration is still to be done. With 12 tasks, a gain of a few points is within the noise.
+
+**Reading the skills-forced test.**
+
+- **Asked by name, the skills load.** A mapped skill loaded in all 279 forced runs, against 21 of the 360 repo runs of the main test.
+- **Loaded on purpose, they add little.** Forced, the nine repos with at least 3 mapped tasks gain −0.7 to +8 points over Claude alone on those tasks. Only `mohitagw15856/pm-claude-skills` beats it (+5 [+0.7, +10]), and not once the 10 repos are held together. Against each repo as installed on the same tasks, forcing moves the gain by −5 to +5 points, +0.3 on average, and no change is clear of zero. Gains of a few points cannot be ruled out: the intervals are wide.
+- **Firing does not explain the one win.** `mohitagw15856/pm-claude-skills` gains +10 as installed on its 11 mapped tasks, where its skills rarely fired, and +5 with them forced (change −5 [−12, +2]).
+- **One set of runs moves by several points.** The forced runs of three repos were made twice: the first set was set aside because their generated plugin manifest differed by one line from their own arm's. `refoundai/lenny-skills` went from +8 to +3, `Digidai/product-manager-skills` from −1 to +5 and `aakashg/pm-claude-skills` from −7 to +5, each time within the intervals. Only the second set counts; the first is kept in the `stale/` folders under [`runs/2026-12/`](runs/2026-12/).
+- **Forcing costs more context.** 1.6× to 2.3× Claude alone's fresh tokens, against at most 2.1× as installed.
+- **So the flat results are not only a trigger problem.** On these tasks, the skills that do load do not raise the score beyond the noise. `aakashg/pm-claude-skills` maps only 2 tasks and gets no verdict.
 
 ## 2. The question we ask
 

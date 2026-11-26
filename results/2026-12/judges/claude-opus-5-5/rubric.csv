@@ -600,11 +600,11 @@ productfculty-aipm-pm-copilot-by-product-faculty--forced,T09,1,2,10,1000100000,T
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T09,2,4,10,1100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,5a1f8345f6b69203,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T09,3,4,10,1101000001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,60939b8d0dbe5da1,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,1,6,10,1000111011,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,db1dc3a5af991fb4,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,3237ee586e493eb4,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,2,5,10,0001110011,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,3237ee586e493eb4,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,3,6,10,1001011011,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,e1e0942de40cc17f,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,1,8,10,0111111011,True,False,,24febaa688f643f3,3b003d983a7d2c8a,c2790f2f7b705c12,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,2,6,10,0111010110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,4e53e00af8db27d3,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,33e187fc1aacf945,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,3,6,10,0011110110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,33e187fc1aacf945,8fc11711ad15a932
 refoundai-lenny-skills,T01,1,3,10,0100011000,True,False,,164d79d1f9aedf91,590e3715d66616dc,7c3bce756afb2223,8fc11711ad15a932
 refoundai-lenny-skills,T01,2,2,10,0000011000,True,False,,164d79d1f9aedf91,590e3715d66616dc,8769adb065512e7c,8fc11711ad15a932
 refoundai-lenny-skills,T01,3,4,10,0010011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,d6cc68134195f7b3,8fc11711ad15a932
@@ -641,36 +641,36 @@ refoundai-lenny-skills,T11,3,4,10,0101000011,True,False,,17d9c25a6165d045,b5a495
 refoundai-lenny-skills,T12,1,4,10,0010101010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,4bed703594140106,8fc11711ad15a932
 refoundai-lenny-skills,T12,2,3,10,0110100000,True,False,,24febaa688f643f3,3b003d983a7d2c8a,f659ec943a52bec3,8fc11711ad15a932
 refoundai-lenny-skills,T12,3,3,10,0010000110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,590a817014a8bd62,8fc11711ad15a932
-refoundai-lenny-skills--forced,T01,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),164d79d1f9aedf91,590e3715d66616dc,89f413c7519c5fc4,8fc11711ad15a932
-refoundai-lenny-skills--forced,T01,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),164d79d1f9aedf91,590e3715d66616dc,92128de9a1c74262,8fc11711ad15a932
-refoundai-lenny-skills--forced,T01,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),164d79d1f9aedf91,590e3715d66616dc,ddc4b15dc40207d9,8fc11711ad15a932
-refoundai-lenny-skills--forced,T02,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),404b41d680429d79,f2a7068af74142e2,37c21a72aa8af35f,8fc11711ad15a932
-refoundai-lenny-skills--forced,T02,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),404b41d680429d79,f2a7068af74142e2,9c8ef2332fccca0c,8fc11711ad15a932
-refoundai-lenny-skills--forced,T02,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),404b41d680429d79,f2a7068af74142e2,ccc7ebf4f40d1e80,8fc11711ad15a932
-refoundai-lenny-skills--forced,T03,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),94a4f424f95ed2d0,8c713885f948d22d,1ae6456f54fdadc6,8fc11711ad15a932
-refoundai-lenny-skills--forced,T03,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),94a4f424f95ed2d0,8c713885f948d22d,600db400a338a25c,8fc11711ad15a932
-refoundai-lenny-skills--forced,T03,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),94a4f424f95ed2d0,8c713885f948d22d,2216e3a9dad25978,8fc11711ad15a932
-refoundai-lenny-skills--forced,T05,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),1f7b74e09a59e10e,79d0ef1d9fdb86a6,b4a4e235215798a5,8fc11711ad15a932
-refoundai-lenny-skills--forced,T05,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),1f7b74e09a59e10e,79d0ef1d9fdb86a6,946482960e05fd2c,8fc11711ad15a932
-refoundai-lenny-skills--forced,T05,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),1f7b74e09a59e10e,79d0ef1d9fdb86a6,c445c5a8c06f1b44,8fc11711ad15a932
-refoundai-lenny-skills--forced,T06,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ffb8354487a84424,d2f39323545eb3a4,f7bb466d287b3d24,8fc11711ad15a932
-refoundai-lenny-skills--forced,T06,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ffb8354487a84424,d2f39323545eb3a4,f784646fc397f2c4,8fc11711ad15a932
-refoundai-lenny-skills--forced,T06,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ffb8354487a84424,d2f39323545eb3a4,c3e62ff0bf551740,8fc11711ad15a932
-refoundai-lenny-skills--forced,T07,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),f22dfd9c41b121d0,476c1dd31ded5158,dc6d974a6e933f8f,8fc11711ad15a932
-refoundai-lenny-skills--forced,T07,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),f22dfd9c41b121d0,476c1dd31ded5158,20ab459f4ed6c7a3,8fc11711ad15a932
-refoundai-lenny-skills--forced,T07,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),f22dfd9c41b121d0,476c1dd31ded5158,21ba8376d2734add,8fc11711ad15a932
-refoundai-lenny-skills--forced,T08,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),7a0544d002f974e4,7d0274ccc15cdbb5,57d85fac9a214def,8fc11711ad15a932
-refoundai-lenny-skills--forced,T08,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),7a0544d002f974e4,7d0274ccc15cdbb5,3cedfb408ab30d1b,8fc11711ad15a932
-refoundai-lenny-skills--forced,T08,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),7a0544d002f974e4,7d0274ccc15cdbb5,d7110a2f6ec4b594,8fc11711ad15a932
-refoundai-lenny-skills--forced,T09,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ab1fda6cf3315f32,f84083c3228c1de4,4ec189d158b32e7f,8fc11711ad15a932
-refoundai-lenny-skills--forced,T09,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ab1fda6cf3315f32,f84083c3228c1de4,f0737533683284d6,8fc11711ad15a932
-refoundai-lenny-skills--forced,T09,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ab1fda6cf3315f32,f84083c3228c1de4,b6a3929585c67aa1,8fc11711ad15a932
-refoundai-lenny-skills--forced,T10,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,bda126e786fa58f4,8fc11711ad15a932
-refoundai-lenny-skills--forced,T10,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,ae99902586249b11,8fc11711ad15a932
-refoundai-lenny-skills--forced,T10,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,c9aac8132d5f2d3a,8fc11711ad15a932
-refoundai-lenny-skills--forced,T11,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),17d9c25a6165d045,b5a495e687fb4187,6bfeda3e239822cd,8fc11711ad15a932
-refoundai-lenny-skills--forced,T11,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),17d9c25a6165d045,b5a495e687fb4187,5750c4a82c43194d,8fc11711ad15a932
-refoundai-lenny-skills--forced,T11,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),17d9c25a6165d045,b5a495e687fb4187,b08b4153e46df27c,8fc11711ad15a932
-refoundai-lenny-skills--forced,T12,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,3cd824daaed6d70e,8fc11711ad15a932
-refoundai-lenny-skills--forced,T12,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,0004bde509ffd6ae,8fc11711ad15a932
-refoundai-lenny-skills--forced,T12,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,7ab2c82fbd4f9ee4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T01,1,5,10,0111001001,True,False,,164d79d1f9aedf91,590e3715d66616dc,89f413c7519c5fc4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T01,2,3,10,0110001000,True,False,,164d79d1f9aedf91,590e3715d66616dc,92128de9a1c74262,8fc11711ad15a932
+refoundai-lenny-skills--forced,T01,3,5,10,0010011011,True,False,,164d79d1f9aedf91,590e3715d66616dc,ddc4b15dc40207d9,8fc11711ad15a932
+refoundai-lenny-skills--forced,T02,1,3,10,0000001011,True,False,,404b41d680429d79,f2a7068af74142e2,37c21a72aa8af35f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T02,2,5,10,1001100011,True,False,,404b41d680429d79,f2a7068af74142e2,9c8ef2332fccca0c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T02,3,2,10,0000000011,True,False,,404b41d680429d79,f2a7068af74142e2,ccc7ebf4f40d1e80,8fc11711ad15a932
+refoundai-lenny-skills--forced,T03,1,4,10,1000000111,True,False,,94a4f424f95ed2d0,8c713885f948d22d,1ae6456f54fdadc6,8fc11711ad15a932
+refoundai-lenny-skills--forced,T03,2,2,10,0000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,600db400a338a25c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T03,3,3,10,1000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,2216e3a9dad25978,8fc11711ad15a932
+refoundai-lenny-skills--forced,T05,1,5,10,0110100101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,b4a4e235215798a5,8fc11711ad15a932
+refoundai-lenny-skills--forced,T05,2,5,10,1100001101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,946482960e05fd2c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T05,3,6,10,1010101101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,c445c5a8c06f1b44,8fc11711ad15a932
+refoundai-lenny-skills--forced,T06,1,3,10,0110000001,True,False,,ffb8354487a84424,d2f39323545eb3a4,f7bb466d287b3d24,8fc11711ad15a932
+refoundai-lenny-skills--forced,T06,2,2,10,1010000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,f784646fc397f2c4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T06,3,2,10,0010010000,True,False,,ffb8354487a84424,d2f39323545eb3a4,c3e62ff0bf551740,8fc11711ad15a932
+refoundai-lenny-skills--forced,T07,1,5,10,1000110110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,dc6d974a6e933f8f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T07,2,5,10,1010010110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,20ab459f4ed6c7a3,8fc11711ad15a932
+refoundai-lenny-skills--forced,T07,3,5,10,1010011001,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,21ba8376d2734add,8fc11711ad15a932
+refoundai-lenny-skills--forced,T08,1,3,10,0010000101,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,57d85fac9a214def,8fc11711ad15a932
+refoundai-lenny-skills--forced,T08,2,2,10,0000001001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,3cedfb408ab30d1b,8fc11711ad15a932
+refoundai-lenny-skills--forced,T08,3,1,10,0000000001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,d7110a2f6ec4b594,8fc11711ad15a932
+refoundai-lenny-skills--forced,T09,1,4,10,1001100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,4ec189d158b32e7f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T09,2,4,10,1100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,f0737533683284d6,8fc11711ad15a932
+refoundai-lenny-skills--forced,T09,3,3,10,1001100000,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,b6a3929585c67aa1,8fc11711ad15a932
+refoundai-lenny-skills--forced,T10,1,5,10,1001111000,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,bda126e786fa58f4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T10,2,4,10,1000111000,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,ae99902586249b11,8fc11711ad15a932
+refoundai-lenny-skills--forced,T10,3,4,10,1000101001,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,c9aac8132d5f2d3a,8fc11711ad15a932
+refoundai-lenny-skills--forced,T11,1,2,10,0100000010,True,False,,17d9c25a6165d045,b5a495e687fb4187,6bfeda3e239822cd,8fc11711ad15a932
+refoundai-lenny-skills--forced,T11,2,5,10,0111010010,True,False,,17d9c25a6165d045,b5a495e687fb4187,5750c4a82c43194d,8fc11711ad15a932
+refoundai-lenny-skills--forced,T11,3,3,10,1101000000,True,False,,17d9c25a6165d045,b5a495e687fb4187,b08b4153e46df27c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T12,1,6,10,1111100100,True,False,,24febaa688f643f3,3b003d983a7d2c8a,3cd824daaed6d70e,8fc11711ad15a932
+refoundai-lenny-skills--forced,T12,2,4,10,0010001110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,0004bde509ffd6ae,8fc11711ad15a932
+refoundai-lenny-skills--forced,T12,3,8,10,1110101111,True,False,,24febaa688f643f3,3b003d983a7d2c8a,7ab2c82fbd4f9ee4,8fc11711ad15a932

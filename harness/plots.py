@@ -463,8 +463,8 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
         "Diagnostic only: Table 1 ranks the repos as installed, where Claude decides on its own.",
     ]
     if any(pilot):
-        notes.append("† Fewer than 3 mapped tasks, no verdict: the dashed interval resamples runs, not tasks"
-                     " (cut at the axis).")  # fmt: skip
+        notes.append("† Fewer than 3 mapped tasks, no verdict: the dashed interval resamples runs, not tasks,"
+                     " and never sets the axis.")  # fmt: skip
     h = top + max(1, len(rows)) * row_h + 94 + 24 * len(notes)
 
     def sx(v):

@@ -33,24 +33,24 @@ With 10 repos compared with the same Claude alone, 95% intervals leave a real ch
 
 ## Skills forced: what the skills are worth when they run
 
-A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1. On every task that `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each forced run loaded are in runs.csv (`skills_invoked`).
+A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1, the same files byte for byte. On every task that `contestants.yaml` maps at least one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." A task mapped to several skills gets them all in the same sentence ("load the `…` and `…` skills, and follow them"). The judge reads the brief without that sentence, and the answer blinded as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each run was asked to load are in runs.csv (`forced_skills`), the skills it loaded in `skills_invoked`.
 
 | Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-2, +19] | tie | +3 | +5 [-4, +16] | 2.3× | 0/30 |
-| `refoundai/lenny-skills` | 11 | 100% | +8 [+0.9, +15] | yes | -2 | +11 [+7, +15] | 1.6× | 0/33 |
+| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-3, +19] | tie | +3 | +5 [-4, +15] | 2.3× | 0/30 |
+| `Digidai/product-manager-skills` | 10 | 100% | +5 [-1, +12] | tie | +5 | +0.7 [-6, +8] | 1.8× | 0/30 |
 | `mohitagw15856/pm-claude-skills` | 11 | 100% | +5 [+0.7, +10] | yes | +10 | -5 [-12, +2] | 2.1× | 0/33 |
-| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1.0 | +4 [-3, +11] | 1.6× | 0/30 |
+| `aakashg/pm-claude-skills` | 2 | 100% | +5 [-8, +18]† | n/a (2 tasks) | -3 | +8 | 1.8× | 0/6 |
+| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1 | +4 [-3, +11] | 1.6× | 0/30 |
 | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 10 | 100% | +3 [-5, +12] | tie | +2 | +1 [-8, +11] | 2.3× | 0/30 |
-| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-5, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
+| `refoundai/lenny-skills` | 11 | 100% | +3 [-2, +8] | tie | -2 | +5 [-0.9, +12] | 1.7× | 0/33 |
+| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-4, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
 | `anthropics/knowledge-work-plugins` | 9 | 100% | +0.7 [-5, +7] | tie | +2 | -1 [-10, +6] | 1.6× | 0/27 |
 | `phuryn/pm-skills` | 10 | 100% | -0.7 [-6, +4] | tie | +3 | -3 [-10, +3] | 1.7× | 0/30 |
-| `Digidai/product-manager-skills` | 10 | 100% | -1 [-8, +7] | tie | +5 | -6 [-11, -0.4] | 1.7× | 0/30 |
-| `aakashg/pm-claude-skills` | 2 | 100% | -7 [-23, +14] | n/a (pilot) | -3 | -3 | 1.6× | 0/6 |
 
-With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `refoundai/lenny-skills`, `mohitagw15856/pm-claude-skills`.
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `mohitagw15856/pm-claude-skills`.
 
-A repo with fewer than 3 mapped tasks gets no verdict.
+† Fewer than 3 mapped tasks: no verdict. The interval resamples the runs of these few tasks, not the tasks, so it does not compare with the other rows; read it as a pilot signal.
 
 ## Table 2: PM Index per task (gain vs Claude alone)
 
@@ -293,20 +293,22 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 
 ## Table 4: cost of the evaluation
 
-Executor cost is Claude Code's API-equivalent estimate (runs are covered by a subscription). The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed. Reruns are executor attempts that gave no result (infrastructure errors, stale runs).
+Executor cost is Claude Code's API-equivalent estimate (runs are covered by a subscription). The judge also ran on the Claude subscription: its cost is the same kind of estimate, not money billed. Reruns are executor attempts that gave no result (infrastructure errors, stale runs). The task rows and TOTAL cover Table 1's arms (the repos and Claude alone, test-retest calls included): what reproducing the ranking costs. "Diagnostic arms" adds up the arms never ranked (skills forced, skills only); "TOTAL, all arms" counts everything.
 
 | Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | Judge USD (API-equiv.) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T01 | 60 | 1,758,747 | $13.10 | 3 | $0.00 | 71 | 837,963 | $7.98 |
-| T02 | 60 | 1,334,344 | $8.74 | 3 | $0.00 | 71 | 666,575 | $6.60 |
-| T03 | 60 | 1,283,704 | $8.29 | 0 | $0.00 | 71 | 539,257 | $5.09 |
-| T04 | 48 | 1,188,412 | $8.81 | 0 | $0.00 | 60 | 530,675 | $5.28 |
-| T05 | 63 | 1,849,098 | $13.23 | 3 | $0.00 | 74 | 744,049 | $7.21 |
-| T06 | 57 | 1,443,732 | $10.54 | 0 | $0.00 | 68 | 592,485 | $6.16 |
-| T07 | 60 | 1,641,803 | $12.07 | 0 | $0.00 | 71 | 743,842 | $7.46 |
-| T08 | 54 | 1,689,368 | $13.42 | 0 | $0.00 | 65 | 575,172 | $6.02 |
-| T09 | 54 | 783,186 | $4.14 | 0 | $0.00 | 65 | 402,152 | $4.27 |
-| T10 | 51 | 1,383,312 | $10.10 | 0 | $0.00 | 62 | 629,808 | $6.15 |
-| T11 | 48 | 1,061,867 | $7.06 | 0 | $0.00 | 59 | 562,627 | $5.46 |
-| T12 | 60 | 1,624,137 | $11.32 | 3 | $0.00 | 72 | 877,167 | $8.36 |
-| TOTAL | 675 | 17,041,710 | $120.83 | 12 | $0.00 | 809 | 7,701,772 | $76.06 |
+| T01 | 33 | 914,970 | $7.13 | 3 | $0.00 | 44 | 515,347 | $4.84 |
+| T02 | 33 | 614,501 | $4.10 | 0 | $0.00 | 44 | 392,872 | $3.86 |
+| T03 | 33 | 555,322 | $3.62 | 0 | $0.00 | 44 | 317,945 | $2.95 |
+| T04 | 33 | 755,617 | $5.76 | 0 | $0.00 | 44 | 381,531 | $3.81 |
+| T05 | 33 | 766,078 | $5.88 | 3 | $0.00 | 44 | 416,273 | $3.96 |
+| T06 | 33 | 780,608 | $6.04 | 0 | $0.00 | 44 | 374,774 | $3.85 |
+| T07 | 33 | 802,032 | $6.12 | 0 | $0.00 | 44 | 436,913 | $4.35 |
+| T08 | 33 | 994,892 | $8.15 | 0 | $0.00 | 44 | 376,684 | $3.91 |
+| T09 | 33 | 411,956 | $2.24 | 0 | $0.00 | 44 | 273,172 | $2.90 |
+| T10 | 33 | 767,394 | $5.89 | 0 | $0.00 | 44 | 423,260 | $4.10 |
+| T11 | 33 | 600,359 | $4.07 | 0 | $0.00 | 44 | 410,719 | $3.94 |
+| T12 | 33 | 713,834 | $5.31 | 0 | $0.00 | 44 | 512,610 | $4.88 |
+| TOTAL | 396 | 8,677,563 | $64.32 | 6 | $0.00 | 528 | 4,832,100 | $47.33 |
+| Diagnostic arms | 279 | 8,408,627 | $56.87 | 75 | $12.27 | 413 | 3,816,364 | $38.09 |
+| TOTAL, all arms | 675 | 17,086,190 | $121.19 | 81 | $12.27 | 941 | 8,648,464 | $85.42 |
