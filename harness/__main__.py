@@ -10,15 +10,15 @@ import sys
 from pathlib import Path
 
 from . import arms, calibrate, judge, proxycheck, retest, run, summarize
-from .data import BASELINE, ROOT, DataError, load_config, load_contestants, private_tasks_dir
+from .data import BASELINE, ROOT, RUBRIC_SETS, DataError, load_config, load_contestants, private_tasks_dir
 from .data import load_tasks as _load_tasks
 
 CACHE = ROOT / ".cache" / "repos"
 
 
-def load_tasks(ids=None):
+def load_tasks(ids=None, rubric_set="main"):
     """Public tasks plus the held-out ones, when their private folder is configured."""
-    return _load_tasks(ids=ids, private=private_tasks_dir(load_config()))
+    return _load_tasks(ids=ids, private=private_tasks_dir(load_config()), rubric_set=rubric_set)
 
 
 BUILD = ROOT / "build"
@@ -179,8 +179,8 @@ def cmd_judge(args) -> int:
     edition = args.edition or config["edition"]
     run.use_pinned_client(edition)  # the Claude judge runs on the edition's client too
     result = judge.judge_edition(
-        edition, load_tasks(), config, model=args.model, dry_run=args.dry_run, retest=args.retest,
-        first_runs=args.first_runs,
+        edition, load_tasks(rubric_set=args.rubric), config, model=args.model, dry_run=args.dry_run,
+        retest=args.retest, first_runs=args.first_runs, rubric_set=args.rubric,
     )  # fmt: skip
     print(json.dumps(result))
     return 1 if result.get("errors") else 0
@@ -198,7 +198,13 @@ def cmd_summarize(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
     result = summarize.summarize(
-        edition, load_contestants(), config, tasks=load_tasks(), judge_model=args.model, readme=args.readme
+        edition,
+        load_contestants(),
+        config,
+        tasks=load_tasks(rubric_set=args.rubric),
+        judge_model=args.model,
+        readme=args.readme,
+        rubric_set=args.rubric,
     )
     print(f"results/{edition}/summary.md: {result['beats']} of {result['repos']} repos beat Claude alone")
     return 0
@@ -265,6 +271,8 @@ def main(argv=None) -> int:
     )
     j.add_argument("--retest", type=int, metavar="K", help="ask the same judge again, into <model>--retestK/")
     j.add_argument("--first-runs", type=int, metavar="N", help="judge only runs 1..N of each arm and task")
+    j.add_argument("--rubric", choices=sorted(RUBRIC_SETS), default="main",
+                   help="main: the 10-criterion rubric; quality: the 3 PM-quality criteria (quality.md)")  # fmt: skip
     j.set_defaults(func=cmd_judge)
     rt = sub.add_parser("retest", help="judge consistency: compare a --retest pass with the main pass")
     rt.add_argument("--edition")
@@ -275,6 +283,7 @@ def main(argv=None) -> int:
     s.add_argument("--edition")
     s.add_argument("--readme", action="store_true", help="also refresh Table 1 in README.md")
     s.add_argument("--model", help="whose scores to summarize (default: config judge.model)")
+    s.add_argument("--rubric", choices=sorted(RUBRIC_SETS), default="main", help="main or quality")
     s.set_defaults(func=cmd_summarize)
 
     k = sub.add_parser(

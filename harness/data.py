@@ -14,6 +14,9 @@ BASELINE = "baseline"
 TASK_DIR_RE = re.compile(r"^(T\d{2})-[a-z0-9-]+$")
 INSTALL_MODES = ("marketplace", "plugin", "skills")
 RUBRIC_SIZE = 10  # criteria per task: the score is out of 10
+# Rubric sets: the main rubric (the ranking) and the PM-quality sub-score added on 2026-11-26,
+# three criteria per task written from the brief alone, judged and reported apart.
+RUBRIC_SETS = {"main": ("rubric.md", RUBRIC_SIZE), "quality": ("quality.md", 3)}
 
 
 class DataError(ValueError):
@@ -246,9 +249,13 @@ def parse_rubric(text: str) -> list[str]:
     return criteria
 
 
-def load_tasks(root: Path | None = None, ids: list[str] | None = None, private: Path | None = None) -> list[Task]:
+def load_tasks(
+    root: Path | None = None, ids: list[str] | None = None, private: Path | None = None, rubric_set: str = "main"
+) -> list[Task]:
     """Tasks from ``tasks/Txx-slug/`` (prompt.md + rubric.md), plus held-out tasks from ``private``,
-    sorted by id. A task id may appear only once across both folders."""
+    sorted by id. A task id may appear only once across both folders. ``rubric_set`` "quality"
+    reads each task's quality.md instead of rubric.md (RUBRIC_SETS)."""
+    rubric_file, size = RUBRIC_SETS[rubric_set]
     root = root or ROOT / "tasks"
     tasks = []
     seen: dict[str, str] = {}
@@ -273,13 +280,13 @@ def load_tasks(root: Path | None = None, ids: list[str] | None = None, private: 
             continue
         try:
             meta, prompt = split_frontmatter((d / "prompt.md").read_text(encoding="utf-8"))
-            rubric, checks = rubric_checks(parse_rubric((d / "rubric.md").read_text(encoding="utf-8")))
+            rubric, checks = rubric_checks(parse_rubric((d / rubric_file).read_text(encoding="utf-8")))
         except FileNotFoundError as exc:
             raise DataError(f"{d.name}: {Path(exc.filename).name} is missing") from None
         if not prompt.strip():
             raise DataError(f"{d.name}/prompt.md: empty brief")
-        if len(rubric) != RUBRIC_SIZE:
-            raise DataError(f"{d.name}/rubric.md: needs {RUBRIC_SIZE} numbered criteria, found {len(rubric)}")
+        if len(rubric) != size:
+            raise DataError(f"{d.name}/{rubric_file}: needs {size} numbered criteria, found {len(rubric)}")
         tasks.append(Task(tid, d.name, d, prompt.strip() + "\n", rubric, meta, held_out, checks))
     if ids:
         missing = sorted(set(ids) - {t.id for t in tasks})
