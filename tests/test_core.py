@@ -528,7 +528,7 @@ def test_readme_puts_the_cost_figure_in_the_body_only_on_a_guardrail():
     assert "Appendix: quality against cost" in off and "](results/2026-12/figures/3-quality-vs-cost.svg)" in off
 
 
-def test_heatmap_scale_runs_orange_gray_violet():
+def test_heatmap_scale_runs_red_gray_green():
     from harness import plots
 
     assert plots._diverging(0.1) == (plots.MID, False)

@@ -36,12 +36,12 @@ FONT_DIR = ROOT / ".cache" / "fonts"
 
 INK, MUTED, FAINT, BORDER, VIOLET, WHITE = "#0A0A0A", "#5F5F66", "#6B6B70", "#E3E1E8", "#8C52EE", "#FFFFFF"
 W, MARGIN = 1280, 56
-# Diverging scale for gains: violet (the charter's accent) above Claude alone, orange below, a
-# light gray around zero. Violet and orange stay apart for colour-blind readers; the value is
-# written in every cell all the same.
-ABOVE = ("#E6DAFB", "#C3A4F5", "#8C52EE", "#6431C4")
-BELOW = ("#FBE0CC", "#F3B386", "#DD7533", "#AE531B")
-ORANGE = BELOW[2]
+# Diverging scale for gains: green above Claude alone, red below, a light gray around zero. The
+# red leans orange and the green leans teal, so the two ends stay apart for most colour-blind
+# readers; the value is written in every cell all the same.
+ABOVE = ("#CDEBDF", "#8CCFB5", "#2E9C7A", "#17785F")
+BELOW = ("#F6D3CC", "#EE9C8E", "#D9583F", "#B03A2B")
+ORANGE = BELOW[2]  # a repo worse than Claude alone, in every figure
 MID = "#E6E3EA"
 
 
@@ -305,7 +305,7 @@ def pm_index(repos: list[dict], meta: dict | None = None, f=None) -> str:
 
 def _diverging(g: float) -> tuple[str, bool]:
     """(fill, strong) for a gain in points out of 10: gray within one criterion in one run (±0.34),
-    then four steps per side (under 1, 2, 3 points and beyond), violet above Claude alone, orange
+    then four steps per side (under 1, 2, 3 points and beyond), green above Claude alone, red
     below. ``strong`` steps take white text."""
     if abs(g) < 0.34:
         return MID, False
@@ -406,7 +406,7 @@ def task_heatmap(
             f'<circle cx="{MARGIN + 430}" cy="{y + 7}" r="3.2" fill="{INK}"/>',
             f["sans"]("a skill of the repo fired on its own", MARGIN + 442, y + 12, 14, MUTED)]  # fmt: skip
     out += _notes(f, [
-        "PM Index points: the repo's mean score on the task minus Claude alone's. Violet: higher, orange: lower,",
+        "PM Index points: the repo's mean score on the task minus Claude alone's. Green: higher, red: lower,",
         "gray: within one criterion in one run. One cell is 3 runs against 3: read the columns, not single cells.",
     ], y + 62)  # fmt: skip
     return _card(h, "Gain over Claude alone, task by task", out)
@@ -612,7 +612,7 @@ def trigger_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str:
                + (f"; {never} never did" if never else "")
                + (f". Rank correlation between firing and gain: {rho:.2f}." if rho is not None else "."))  # fmt: skip
     meta = meta or {}
-    notes = ["Each point is a repo, its gain over all the tasks with its likely range (95%).",
+    notes = ["Each point is a repo, its gain over all the tasks.",
              "Violet: better than Claude alone. Gray: can't be told apart from it."]  # fmt: skip
     return _scatter(
         repos,
@@ -626,7 +626,6 @@ def trigger_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str:
         title="Does firing skills pay off?",
         subtitle=sub,
         notes=notes,
-        whiskers=True,
         highlight=True,
     )
 
@@ -663,8 +662,7 @@ def stars_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str | 
         title="Do stars predict the gain?",
         subtitle=sub,
         notes=["Stars noted when each repo was pinned for the edition. With 10 repos, an observation, not a law.",
-               "Violet: better than Claude alone. Gray: can't be told apart from it. Bars: likely range (95%)."],
-        whiskers=True,
+               "Violet: better than Claude alone. Gray: can't be told apart from it."],
         highlight=True,
     )  # fmt: skip
 
@@ -710,9 +708,9 @@ def gain_by_task(
            f" {_task_name(best, names)}: {above} of {len(by_task[best])} above"
            + (f", where Claude alone scores {base[best]:.0f}." if best in base else "."))  # fmt: skip
     notes = [
-        f"Gray: mean gain of the {n} repos as installed (Claude decides). Each tick is one repo.",
+        f"Gray: mean gain of the {n} repos as installed (Claude decides).",
         "Violet: mean over the repos that map a skill to the task, with those skills forced.",
-        "One repo on one task is 3 runs against 3: single ticks are noisy, read the means.",
+        "Better/worse: how many repos score above / below Claude alone on the task, as installed.",
     ]
     h = top + len(tasks) * row_h + 92 + 24 * len(notes)
 
@@ -734,9 +732,6 @@ def gain_by_task(
         y = top + i * row_h + 14
         out.append(f["mono"](_short(f"{t} {_task_name(t, names) if t in names else ''}".strip(), 38), MARGIN, y + 5,
                              13.5, INK))  # fmt: skip
-        for v in by_task[t]:
-            out.append(f'<path d="M{sx(v):.1f} {y - 8}V{y + 8}" stroke="{GREY}" stroke-opacity="0.55"'
-                       ' stroke-width="1.5"/>')  # fmt: skip
         if t in fmean:
             out.append(f'<path d="M{sx(mean[t]):.1f} {y}H{sx(fmean[t]):.1f}" stroke="{VIOLET}" stroke-opacity="0.35"'
                        ' stroke-width="3"/>')  # fmt: skip
@@ -759,8 +754,6 @@ def gain_by_task(
         f["sans"]("as installed (Claude decides)", MARGIN + 20, ly + 5, 14, MUTED),
         f'<circle cx="{MARGIN + 250}" cy="{ly}" r="6.5" fill="{VIOLET}"/>',
         f["sans"]("mapped skills forced", MARGIN + 264, ly + 5, 14, MUTED),
-        f'<path d="M{MARGIN + 446} {ly - 8}V{ly + 8}" stroke="{GREY}" stroke-opacity="0.55" stroke-width="1.5"/>',
-        f["sans"]("one repo, as installed", MARGIN + 458, ly + 5, 14, MUTED),
     ]
     out += _notes(f, notes, ly + 40)
     return _card(h, "Gain over Claude alone per task, as installed and with the skills forced", out)

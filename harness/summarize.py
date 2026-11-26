@@ -1246,16 +1246,15 @@ FIGURE_ALT = {
     "0-verdict.svg": "Verdict card: how many repos made Claude measurably better, every repo's gain with its likely"
     " range, and three boxes: better, can't be told apart, better only when told to use their skills",
     "1-pm-index.svg": "Gain over Claude alone per repo with its likely range, grouped: better, can't be told apart",
-    "2-task-heatmap.svg": "Gain over Claude alone, task by task, from orange (lower) to violet (higher), with"
+    "2-task-heatmap.svg": "Gain over Claude alone, task by task, from red (lower) to green (higher), with"
     " Claude alone's index on top and the mean over the repos below",
     "3-quality-vs-cost.svg": "Gain over Claude alone against fresh tokens per run",
-    "4-trigger-vs-gain.svg": "Gain over Claude alone, with its likely range, against the share of runs where a"
-    " skill of the repo ran on its own",
+    "4-trigger-vs-gain.svg": "Gain over Claude alone against the share of runs where a skill of the repo ran on its"
+    " own",
     "5-skills-forced.svg": "Per repo, on the tasks it maps a skill to: gain over Claude alone when Claude decides"
     " and when told to use its skills, and what forcing changed with its likely range",
-    "6-stars-vs-gain.svg": "GitHub stars, log scale, against the gain over Claude alone, with likely ranges",
-    "7-gain-by-task.svg": "Per task: each repo's gain, their mean as installed and the mean with the mapped skills"
-    " forced",
+    "6-stars-vs-gain.svg": "GitHub stars, log scale, against the gain over Claude alone",
+    "7-gain-by-task.svg": "Per task: the mean gain of the repos as installed and with the mapped skills forced",
 }
 FORCED_HEADING = "## Skills forced: what the skills are worth when they run"
 

@@ -47,11 +47,11 @@ Costs and latencies are comparable (no repo above 3× the baseline); the differe
 
 With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), 1 of 1 still beats Claude alone: `mohitagw15856/pm-claude-skills` [+2, +18].
 
-<p align="center"><img src="results/2026-12/figures/2-task-heatmap.svg" alt="Gain over Claude alone, task by task, from orange (lower) to violet (higher), with Claude alone's index on top and the mean over the repos below" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/2-task-heatmap.svg" alt="Gain over Claude alone, task by task, from red (lower) to green (higher), with Claude alone's index on top and the mean over the repos below" width="100%"></p>
 
-<p align="center"><img src="results/2026-12/figures/4-trigger-vs-gain.svg" alt="Gain over Claude alone, with its likely range, against the share of runs where a skill of the repo ran on its own" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/4-trigger-vs-gain.svg" alt="Gain over Claude alone against the share of runs where a skill of the repo ran on its own" width="100%"></p>
 
-<p align="center"><img src="results/2026-12/figures/6-stars-vs-gain.svg" alt="GitHub stars, log scale, against the gain over Claude alone, with likely ranges" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/6-stars-vs-gain.svg" alt="GitHub stars, log scale, against the gain over Claude alone" width="100%"></p>
 
 **Skills forced: what the skills are worth when they run**
 
@@ -76,7 +76,7 @@ With 10 repos compared with the same Claude alone, 95% intervals leave a real ch
 
 <p align="center"><img src="results/2026-12/figures/5-skills-forced.svg" alt="Per repo, on the tasks it maps a skill to: gain over Claude alone when Claude decides and when told to use its skills, and what forcing changed with its likely range" width="100%"></p>
 
-<p align="center"><img src="results/2026-12/figures/7-gain-by-task.svg" alt="Per task: each repo's gain, their mean as installed and the mean with the mapped skills forced" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/7-gain-by-task.svg" alt="Per task: the mean gain of the repos as installed and with the mapped skills forced" width="100%"></p>
 
 Full results, per task and per criterion: [`results/2026-12/summary.md`](results/2026-12/summary.md). Every answer is in [`outputs/2026-12/`](outputs/2026-12/), every verdict with its quotes in [`results/2026-12/judges/`](results/2026-12/judges/). Appendix: quality against cost, with no repo above a guardrail: [`3-quality-vs-cost.svg`](results/2026-12/figures/3-quality-vs-cost.svg).
 <!-- results:end -->
