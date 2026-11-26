@@ -1,0 +1,9 @@
+# T05 PM-quality criteria
+
+The PM-quality sub-score, added on 2026-11-26 after edition 2026-12 was published: three criteria written from the brief alone (no answer read), audited, and frozen before any answer was judged against them. Reported apart from the main rubric, never in the ranking. Each criterion is met or not.
+
+1. In its opening paragraphs (roughly the first 150 words, before the detailed plan), states the main question the discovery will answer for the 15 March board's funding decision (for example, whether small landlords will pay £4 per property per month, or whether letting agencies rather than landlords are the buyers) and the first piece of work or test it will run to answer it; an opening that only restates the brief or the board date, or a main question that first appears later, fails.
+
+2. Sets at least one result that would support funding as a number to reach (for example landlords or properties committing through a deposit or signed order, or agency homes committed in writing) and says by when or how it is counted (a date or plan week, or a source such as deposits taken); a target with no number, a number with no date or counting method, a count of research activity such as interviews held, the 18,750-property break-even alone, or only a threshold for recommending against funding, fails.
+
+3. Gives at least three steps that each name an owner from the brief (I or the PM, the designer, the engineer, legal, marketing, the head of sales, the CFO or the CEO) and a date or plan week, or states a mid-plan stop or switch condition tied to a number or event (for example, drop a workstream if fewer than a stated number of landlords commit by a stated week); steps missing an owner or date, the 19 February deadline alone, or the threshold for recommending against funding, fails.

@@ -1,0 +1,9 @@
+# T07 PM-quality criteria
+
+The PM-quality sub-score, added on 2026-11-26 after edition 2026-12 was published: three criteria written from the brief alone (no answer read), audited, and frozen before any answer was judged against them. Reported apart from the main rubric, never in the ranking. Each criterion is met or not.
+
+1. States in its opening paragraphs, before the competitor-by-competitor analysis, a clear verdict on the CEO's question "Should we go free too?" with the response it recommends (for example: no free plan across the board, plus a stated yes or no on the head of sales' cheaper plan or QR ordering), so leadership can act on it at the 15 December offsite; an opening that only describes the market or the competitors, an "it depends" with no verdict, or a verdict given only later in the answer, fails.
+
+2. Sets at least one success measure for its recommended response with a numeric target or threshold and when or how it will be checked (for example small-venue monthly churn back below a stated rate by a stated month, or a stated win rate against PagaPronto in deals reviewed at a stated date), or a numeric decision rule for an open question (for example what share of contacted churned venues citing price would justify a cheaper offer); metrics named without a target, a target with no time or check, or current figures restated (1.6%, 2.4%, 41 deals), fails.
+
+3. Gives at least two concrete next steps, each naming an owner from the brief (the PM, as "you" or "I", the head of sales, CFO, CEO, engineering or the sales reps) and a date or deadline (a calendar date, the 15 December offsite, or a stated period such as within four weeks), or sets an explicit stop or rollback condition tied to a number or event (for example ending a price offer if small-venue churn has not fallen below a stated rate by a stated month); steps lacking an owner or a date, or open questions with no one assigned and no deadline, fails.

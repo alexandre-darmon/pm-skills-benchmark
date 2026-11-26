@@ -1,0 +1,9 @@
+# T03 PM-quality criteria
+
+The PM-quality sub-score, added on 2026-11-26 after edition 2026-12 was published: three criteria written from the brief alone (no answer read), audited, and frozen before any answer was judged against them. Reported apart from the main rubric, never in the ranking. Each criterion is met or not.
+
+1. States in its opening lines, before the item-by-item reasoning or the full ranked backlog, which items it commits to Q1 (whatever set it picks, for example the SDK upgrade, payout fix and tax-ID collection) and at least one large ask it leaves out (for example the social feed or shipping), so leadership could approve or amend it on 15 December. Opening with context, a restatement of the brief or the method, a ranked list with no stated Q1 cut line, or a commitment given only after the walkthrough, fails.
+
+2. Sets at least one outcome target for a committed item: a metric (from the brief or one the answer defines), a number to reach, and a date or named review when it is checked, for example payout failures from 2.3% to under 1% by end of March, payout tickets under 500 a month by the April review, or scam reports back under 180 a month by a set date. A metric without a number, a number without a date or check, 'reduce' or 'improve' alone, or only delivery dates or tracking against the estimates, fails.
+
+3. Gives at least two concrete next steps, each naming an owner from the brief (the PM, Legal, Support, Sales, trust and safety, engineering, the CEO, the head of growth) and a specific date or week, such as Sales calling the two largest shops before 15 December, or a stop or rollback condition tied to a number or event, such as dropping the chat warning if scam reports have not fallen by a set week. Owners without dates, dates like 'in Q1' or 'soon', the 15 December meeting alone, or only the schedule-slip cut order, fail.
