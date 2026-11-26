@@ -191,6 +191,16 @@ def scores_by_task(rubric: list[dict], arm: str, only: set | None = None) -> dic
     return out
 
 
+ACRONYMS = {"prd": "PRD", "genai": "GenAI", "ai": "AI", "q1": "Q1"}
+
+
+def task_name(slug: str) -> str:
+    """ "T06-experiment-design" -> "Experiment design", for figure labels."""
+    words = slug.split("-")[1:] if slug[:1] == "T" else slug.split("-")
+    words = [ACRONYMS.get(w, w) for w in words]
+    return " ".join(words)[:1].upper() + " ".join(words)[1:] if words else slug
+
+
 def task_gains(rubric: list[dict], held: set[str]) -> list[dict]:
     """Per repo and task: mean score, baseline mean score and gain; held-out tasks pooled as one."""
     base = scores_by_task(rubric, BASELINE)
@@ -316,6 +326,7 @@ def repo_table(
         row = {
             "arm": arm,
             "repo": c.repo if c else arm,
+            "stars": c.stars if c else None,
             # each task counts once, as in the gain: score - baseline_score == gain
             "score": stats.macro_mean([my_scores[t] for t in shared]) if shared else None,
             "baseline_score": stats.macro_mean([base_scores[t] for t in shared]) if shared else None,
@@ -630,6 +641,83 @@ def _diff_joint_note(rows: list[dict]) -> list[str]:
     return ["", text]
 
 
+VERDICT_GROUPS = (
+    ("yes", "Better than Claude alone"),
+    ("tie", "Can't be told apart from Claude alone"),
+    ("no", "Worse than Claude alone"),
+    ("n/a", "No verdict (fewer than 3 tasks)"),
+)
+
+
+def _table1_rows(table1: list[dict], base_mean) -> list[str]:
+    """Table 1's body: the repos grouped by verdict, in gain order inside a group (not a rank: PRD
+    §5.7 never ranks repos whose intervals overlap), and Claude alone as an unranked reference row
+    where its index falls."""
+    flags = any(r["flags"] for r in table1)
+    blank = " |" * (6 + flags)
+    lines, placed = [], base_mean is None
+    reference = (f"| *Claude alone (reference)* | — | {_index(base_mean)} | 0 | — | — | — |"
+                 + (" — |" if flags else ""))  # fmt: skip
+    for key, title in VERDICT_GROUPS:
+        members = [r for r in table1 if (r["beats_baseline"] if r["beats_baseline"] in ("yes", "tie", "no")
+                                         else "n/a") == key]  # fmt: skip
+        if not members:
+            continue
+        lines.append(f"| **{title} ({len(members)})** |{blank}")
+        for r in members:
+            if not placed and r["gain"] is not None and r["gain"] < 0 and key != "yes":
+                lines.append(reference)
+                placed = True
+            ci = _signed(r["gain"], r["gain_low"], r["gain_high"])
+            if r.get("interval_unit") == "runs":
+                ci += "†"
+            fired = _pct(r["trigger_rate"])
+            if r.get("runs_triggered"):
+                fired += f" ({r['runs_triggered']} of {r['runs']} runs)"
+            lines.append(
+                f"| `{r['repo']}` | {_stars(r.get('stars'))} | {_index(r['score'])} | {ci} | {r['beats_baseline']} | "
+                f"{r['tasks_better']} / {r['tasks_worse']} of {r['tasks_scored']} | {fired} |"
+                + (f" {', '.join(r['flags']) or 'none'} |" if flags else "")
+            )
+        if not placed and key == "tie":
+            lines.append(reference)
+            placed = True
+    if not placed:
+        lines.append(reference)
+    return [*lines, "", "Order inside a group is not a rank: their intervals overlap."]
+
+
+def _stars(n) -> str:
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return "—"
+    return f"{n / 1000:.1f}k".replace(".0k", "k") if n >= 1000 else str(n)
+
+
+def _table1b(table1: list[dict]) -> list[str]:
+    """Cost, latency, runs and the gain on the few runs where a skill fired: Table 1's detail,
+    out of the headline while no repo passes a guardrail (PRD §5.6)."""
+    lines = [
+        "",
+        "## Table 1b: cost, latency and runs per repo",
+        "",
+        "Gain when triggered rests on the few runs where a skill fired, with no interval: read it as anecdotal.",
+        "",
+        "| Repo | Gain when triggered | Failed runs | Median USD (API-equiv.) | Fresh tokens × | Median s | p90 s "
+        "| Latency × | Coverage | Flag |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in table1:
+        lines.append(
+            f"| `{r['repo']}` | {_signed(r['gain_triggered'])}{_runs_note(r.get('runs_triggered'))} | "
+            f"{r['failed_runs']}/{r['runs']} | {_fmt(r['median_usd'], '${:.3f}')} | {_x(r['token_overhead'])} | "
+            f"{_fmt(r['median_seconds'], '{:.0f}')} | {_fmt(r['p90_seconds'], '{:.0f}')} | "
+            f"{_x(r['latency_overhead'])} | {_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
+        )
+    return lines
+
+
 def _runs_note(n) -> str:
     """How many runs a 'gain when triggered' rests on: a few runs make it noisy."""
     return f" ({n} run{'s' if n != 1 else ''})" if n else ""
@@ -682,7 +770,7 @@ def _judge_notes(
         lines += [
             "",
             "⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style."
-            " Read these scores next to a judge from another vendor.",
+            " The check against it is a judge from another vendor read side by side (`harness judge --model …`).",
             "",
             "The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer"
             " again can give a different score. Each answer is judged once and the reply is cached; the calibration"
@@ -754,7 +842,7 @@ def markdown(
         " (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting"
         " once. Gain = repo's index minus Claude alone's on the same tasks;"
         f" {level}% interval resampling the tasks (each task's gain carries its run-to-run noise). "
-        '"Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.',
+        '"Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.',
     ]
     if len(versions) > 1:
         lines += ["", "⚠ Runs come from several Claude Code versions: compare them with care."]
@@ -765,25 +853,11 @@ def markdown(
         "",
         "## Table 1: per repo",
         "",
-        "| Rank | Repo | PM Index (0-100) | Gain vs Claude alone [interval] | Beats Claude alone "
-        "| Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) "
-        "| Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Repo | Stars | PM Index (0-100) | Gain vs Claude alone [95% interval] | Beats Claude alone "
+        "| Tasks better / worse | Skills fired on their own |" + (" Flag |" if any(r["flags"] for r in table1) else ""),
+        "| --- | --- | --- | --- | --- | --- | --- |" + (" --- |" if any(r["flags"] for r in table1) else ""),
     ]
-    for r in table1:
-        ci = _signed(r["gain"], r["gain_low"], r["gain_high"])
-        if r.get("interval_unit") == "runs":
-            ci += "†"
-        rank = f"{r['rank']}{'=' if r['tied'] else ''}"
-        lines.append(
-            f"| {rank} | `{r['repo']}` | {_index(r['score'])} | {ci} | {r['beats_baseline']} | "
-            f"{r['tasks_better']} / {r['tasks_worse']} of {r['tasks_scored']} | "
-            f"{_pct(r['trigger_rate'])} | {_signed(r['gain_triggered'])}{_runs_note(r.get('runs_triggered'))} | "
-            f"{r['failed_runs']}/{r['runs']} | "
-            f"{_fmt(r['median_usd'], '${:.3f}')} | {_x(r['token_overhead'])} | "
-            f"{_fmt(r['median_seconds'], '{:.0f}')} | {_fmt(r['p90_seconds'], '{:.0f}')} | "
-            f"{_x(r['latency_overhead'])} | {_pct(r['coverage'])} | {', '.join(r['flags']) or 'none'} |"
-        )
+    lines += _table1_rows(table1, base_mean)
     if any(r.get("interval_unit") == "runs" for r in table1):
         lines += [
             "",
@@ -916,6 +990,7 @@ def markdown(
         + (["repos no longer in contestants.yaml"]
            if any(not r["arm"].endswith(SKILLS_ONLY) for r in appendix or []) else [])
     )  # fmt: skip
+    lines += _table1b(table1)
     lines += [
         "",
         "## Table 4: cost of the evaluation",
@@ -1099,14 +1174,27 @@ def summarize(
     write_csv(jdir / "criteria.csv", [c for c in crit if c["task"] not in held])
     per_task = task_gains(rubric, held)
     write_csv(jdir / "task_gains.csv", [g for g in per_task if g["arm"] in listed])
+    # Where a skill fired on its own: runs per repo and task, for the heatmap's markers.
+    fired: dict[tuple[str, str], int] = {}
+    for r in runs:
+        if r["arm"] in listed and str(r.get("invoked")) == "1":
+            key = (r["arm"], "held-out" if r["task"] in held else r["task"])
+            fired[key] = fired.get(key, 0) + 1
+    human = calibrate.status(edition, judge_model, tasks or [], root=root)
+    repo_runs = [r for r in runs if r["arm"] in listed]
     plots.write_all(
         jdir / "figures",
         repo_rows,
         [g for g in per_task if g["arm"] in listed],
         guardrail=config.get("guardrails", {}).get("cost_multiplier", 3),
         meta={"edition": edition, "executor": config["executor"].get("model"),
-              "runs": config["executor"].get("runs_per_task")},
+              "runs": config["executor"].get("runs_per_task"), "judge": judge_model,
+              "human": human.get("status"), "tasks": len(expected_tasks - held) + (1 if held else 0),
+              "repo_runs": len(repo_runs), "fired_runs": sum(fired.values()),
+              "task_names": {t.id: task_name(t.slug) for t in tasks or [] if t.id not in held}},
         forced=forced,
+        forced_per_task=[g for g in per_task if g["arm"].endswith(FORCED)],
+        fired=fired,
     )  # fmt: skip
     if forced:
         write_csv(jdir / "forced.csv", forced)
@@ -1129,7 +1217,7 @@ def summarize(
         appendix=appendix,
         warnings=warnings,
         consistency=retest.latest(edition, judge_model, root=root, recompute=True),
-        human=calibrate.status(edition, judge_model, tasks or [], root=root),
+        human=human,
         forced=forced,
     )
     if pairs:
@@ -1155,12 +1243,19 @@ def summarize(
 
 
 FIGURE_ALT = {
-    "1-pm-index.svg": "PM Index of Claude alone and with each repo, with the 95% interval of the gain",
-    "2-task-heatmap.svg": "Gain over Claude alone, task by task, from red (lower) to green (higher)",
+    "0-verdict.svg": "Verdict card: how many repos made Claude measurably better, every repo's gain with its likely"
+    " range, and three boxes: better, can't be told apart, better only when told to use their skills",
+    "1-pm-index.svg": "Gain over Claude alone per repo with its likely range, grouped: better, can't be told apart",
+    "2-task-heatmap.svg": "Gain over Claude alone, task by task, from orange (lower) to violet (higher), with"
+    " Claude alone's index on top and the mean over the repos below",
     "3-quality-vs-cost.svg": "Gain over Claude alone against fresh tokens per run",
-    "4-trigger-vs-gain.svg": "Gain over Claude alone against the share of runs where a skill of the repo ran",
-    "5-skills-forced.svg": "Per repo, on the tasks it maps a skill to: gain over Claude alone with its mapped"
-    " skills forced, with its 95% interval, next to its gain as installed",
+    "4-trigger-vs-gain.svg": "Gain over Claude alone, with its likely range, against the share of runs where a"
+    " skill of the repo ran on its own",
+    "5-skills-forced.svg": "Per repo, on the tasks it maps a skill to: gain over Claude alone when Claude decides"
+    " and when told to use its skills, and what forcing changed with its likely range",
+    "6-stars-vs-gain.svg": "GitHub stars, log scale, against the gain over Claude alone, with likely ranges",
+    "7-gain-by-task.svg": "Per task: each repo's gain, their mean as installed and the mean with the mapped skills"
+    " forced",
 }
 FORCED_HEADING = "## Skills forced: what the skills are worth when they run"
 
@@ -1178,21 +1273,21 @@ def readme_block(md: str, edition: str | None = None, cost_figure: bool = True) 
         return body + "\n"
     fig = f"results/{edition}/figures"
 
-    def img(name: str) -> str:
-        return f'<p align="center"><img src="{fig}/{name}" alt="{FIGURE_ALT[name]}" width="100%"></p>'
+    def img(name: str, width: str = "100%") -> str:
+        return f'<p align="center"><img src="{fig}/{name}" alt="{FIGURE_ALT[name]}" width="{width}"></p>'
 
     body, _f, forced = body.partition(FORCED_HEADING)
     head, _sep, table = body.partition("**Table 1: per repo**")
-    parts = [head.strip(), "", img("1-pm-index.svg"), ""]
+    parts = [head.strip(), "", img("0-verdict.svg", "60%"), "", img("1-pm-index.svg"), ""]
     if _sep:
         parts += ["**Table 1: per repo**" + table.rstrip(), ""]
     parts += [img("2-task-heatmap.svg"), ""]
     if cost_figure:  # PRD §5.6 / §6.2: main body only when a repo exceeds a guardrail
         parts += [img("3-quality-vs-cost.svg"), ""]
-    parts += [img("4-trigger-vs-gain.svg"), ""]
+    parts += [img("4-trigger-vs-gain.svg"), "", img("6-stars-vs-gain.svg"), ""]
     if _f:
         parts += ["**Skills forced: what the skills are worth when they run**" + forced.rstrip(), "",
-                  img("5-skills-forced.svg"), ""]  # fmt: skip
+                  img("5-skills-forced.svg"), "", img("7-gain-by-task.svg"), ""]  # fmt: skip
     parts += [
               f"Full results, per task and per criterion: [`results/{edition}/summary.md`]"
               f"(results/{edition}/summary.md)."

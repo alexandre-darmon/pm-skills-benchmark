@@ -9,40 +9,49 @@ Does installing a popular product-management skills repo make Claude better at P
 <!-- results:start -->
 **1 of 10 repos beat Claude alone.** Best quality: **mohitagw15856/pm-claude-skills**. PM Index of Claude alone: **37**/100.
 
-Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.
+Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.
 
 ⚠ Human calibration: not done (the blind sheet is drawn but not yet labelled). The judge's calls are not yet checked against a person's.
 
 Judge consistency: asked again on 132 answers, the judge gave the same call on 95% of 1320 criteria (kappa 0.90); one answer's score moved by 0.4 points out of 10 on average, at most 3. Each answer is judged once, so this noise is already inside the run-to-run spread the intervals cover.
 
-⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. Read these scores next to a judge from another vendor.
+⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. The check against it is a judge from another vendor read side by side (`harness judge --model …`).
 
 The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached; the calibration sheet measures how far its criterion calls are from a human's.
 
-<p align="center"><img src="results/2026-12/figures/1-pm-index.svg" alt="PM Index of Claude alone and with each repo, with the 95% interval of the gain" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/0-verdict.svg" alt="Verdict card: how many repos made Claude measurably better, every repo's gain with its likely range, and three boxes: better, can't be told apart, better only when told to use their skills" width="60%"></p>
+
+<p align="center"><img src="results/2026-12/figures/1-pm-index.svg" alt="Gain over Claude alone per repo with its likely range, grouped: better, can't be told apart" width="100%"></p>
 
 **Table 1: per repo**
 
-| Rank | Repo | PM Index (0-100) | Gain vs Claude alone [interval] | Beats Claude alone | Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) | Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1= | `mohitagw15856/pm-claude-skills` | 46 | +9 [+4, +15] | yes | 10 / 1 of 12 | 11% | +14 (4 runs) | 0/36 | $0.184 | 1.7× | 116 | 166 | 1.2× | 92% | none |
-| 1= | `product-on-purpose/pm-skills` | 42 | +5 [-2, +11] | tie | 7 / 3 of 12 | 6% | -13 (2 runs) | 0/36 | $0.203 | 1.9× | 121 | 150 | 1.2× | 83% | none |
-| 1= | `anthropics/knowledge-work-plugins` | 41 | +4 [-2, +10] | tie | 6 / 3 of 12 | 0% | — | 0/36 | $0.146 | 1.1× | 107 | 139 | 1.1× | 75% | none |
-| 1= | `deanpeters/Product-Manager-Skills` | 41 | +4 [-0.2, +9] | tie | 5 / 3 of 12 | 0% | — | 0/36 | $0.188 | 1.7× | 120 | 168 | 1.2× | 83% | none |
-| 1= | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 40 | +3 [-2, +8] | tie | 8 / 4 of 12 | 0% | — | 0/36 | $0.218 | 2.1× | 124 | 179 | 1.3× | 83% | none |
-| 1= | `Digidai/product-manager-skills` | 40 | +3 [-4, +9] | tie | 6 / 5 of 12 | 0% | — | 0/36 | $0.124 | 1.0× | 90 | 147 | 0.9× | 83% | none |
-| 1= | `phuryn/pm-skills` | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% | -27 (3 runs) | 0/36 | $0.190 | 1.7× | 114 | 152 | 1.2× | 83% | none |
-| 1= | `alirezarezvani/claude-skills` | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% | -1 (9 runs) | 0/36 | $0.155 | 1.2× | 114 | 137 | 1.2× | 83% | none |
-| 1= | `aakashg/pm-claude-skills` | 36 | -0.6 [-6, +5] | tie | 6 / 6 of 12 | 8% | -10 (3 runs) | 0/36 | $0.131 | 1.0× | 95 | 136 | 1.0× | 17% | none |
-| 1= | `refoundai/lenny-skills` | 36 | -1 [-6, +4] | tie | 2 / 6 of 12 | 0% | — | 0/36 | $0.172 | 1.5× | 110 | 161 | 1.1× | 92% | none |
+| Repo | Stars | PM Index (0-100) | Gain vs Claude alone [95% interval] | Beats Claude alone | Tasks better / worse | Skills fired on their own |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Better than Claude alone (1)** | | | | | | |
+| `mohitagw15856/pm-claude-skills` | 1.3k | 46 | +9 [+4, +15] | yes | 10 / 1 of 12 | 11% (4 of 36 runs) |
+| **Can't be told apart from Claude alone (9)** | | | | | | |
+| `product-on-purpose/pm-skills` | 760 | 42 | +5 [-2, +11] | tie | 7 / 3 of 12 | 6% (2 of 36 runs) |
+| `anthropics/knowledge-work-plugins` | 36.7k | 41 | +4 [-2, +10] | tie | 6 / 3 of 12 | 0% |
+| `deanpeters/Product-Manager-Skills` | 7.7k | 41 | +4 [-0.2, +9] | tie | 5 / 3 of 12 | 0% |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 80 | 40 | +3 [-2, +8] | tie | 8 / 4 of 12 | 0% |
+| `Digidai/product-manager-skills` | 157 | 40 | +3 [-4, +9] | tie | 6 / 5 of 12 | 0% |
+| `phuryn/pm-skills` | 27.5k | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% (3 of 36 runs) |
+| `alirezarezvani/claude-skills` | 28.7k | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% (9 of 36 runs) |
+| *Claude alone (reference)* | — | 37 | 0 | — | — | — |
+| `aakashg/pm-claude-skills` | 104 | 36 | -0.6 [-6, +5] | tie | 6 / 6 of 12 | 8% (3 of 36 runs) |
+| `refoundai/lenny-skills` | 1.4k | 36 | -1 [-6, +4] | tie | 2 / 6 of 12 | 0% |
+
+Order inside a group is not a rank: their intervals overlap.
 
 Costs and latencies are comparable (no repo above 3× the baseline); the difference is in quality.
 
 With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), 1 of 1 still beats Claude alone: `mohitagw15856/pm-claude-skills` [+2, +18].
 
-<p align="center"><img src="results/2026-12/figures/2-task-heatmap.svg" alt="Gain over Claude alone, task by task, from red (lower) to green (higher)" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/2-task-heatmap.svg" alt="Gain over Claude alone, task by task, from orange (lower) to violet (higher), with Claude alone's index on top and the mean over the repos below" width="100%"></p>
 
-<p align="center"><img src="results/2026-12/figures/4-trigger-vs-gain.svg" alt="Gain over Claude alone against the share of runs where a skill of the repo ran" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/4-trigger-vs-gain.svg" alt="Gain over Claude alone, with its likely range, against the share of runs where a skill of the repo ran on its own" width="100%"></p>
+
+<p align="center"><img src="results/2026-12/figures/6-stars-vs-gain.svg" alt="GitHub stars, log scale, against the gain over Claude alone, with likely ranges" width="100%"></p>
 
 **Skills forced: what the skills are worth when they run**
 
@@ -65,16 +74,22 @@ With 10 repos compared with the same Claude alone, 95% intervals leave a real ch
 
 † Fewer than 3 mapped tasks: no verdict. The interval redraws these few tasks and the runs within them, so it does not compare with the other rows; read it as a pilot signal.
 
-<p align="center"><img src="results/2026-12/figures/5-skills-forced.svg" alt="Per repo, on the tasks it maps a skill to: gain over Claude alone with its mapped skills forced, with its 95% interval, next to its gain as installed" width="100%"></p>
+<p align="center"><img src="results/2026-12/figures/5-skills-forced.svg" alt="Per repo, on the tasks it maps a skill to: gain over Claude alone when Claude decides and when told to use its skills, and what forcing changed with its likely range" width="100%"></p>
+
+<p align="center"><img src="results/2026-12/figures/7-gain-by-task.svg" alt="Per task: each repo's gain, their mean as installed and the mean with the mapped skills forced" width="100%"></p>
 
 Full results, per task and per criterion: [`results/2026-12/summary.md`](results/2026-12/summary.md). Every answer is in [`outputs/2026-12/`](outputs/2026-12/), every verdict with its quotes in [`results/2026-12/judges/`](results/2026-12/judges/). Appendix: quality against cost, with no repo above a guardrail: [`3-quality-vs-cost.svg`](results/2026-12/figures/3-quality-vs-cost.svg).
 <!-- results:end -->
+
+**In short.** On 12 PM tasks (3 runs each), one of the 10 most-starred PM skill repos made Claude measurably better: `mohitagw15856/pm-claude-skills` raised the PM Index from 37 to 46 (+9 [+4, +15]). The other nine cannot be told apart from Claude alone (−1 to +5), and stars did not predict the gain. Skills rarely fire on their own (21 of 360 runs). Told to use them, they load every time but move the score by −5 to +5 points, none clear of zero on this set of runs. Even the winner's gain comes mostly from runs where no skill fired: installing a repo changes Claude's answers, but this data cannot credit the skills themselves. The judge is a Claude model and the human check is still pending.
 
 **Reading the results (edition 2026-12).**
 
 - **One repo clearly helps.** [`mohitagw15856/pm-claude-skills`](https://github.com/mohitagw15856/pm-claude-skills) raises the PM Index from 37 to 46, and is better than Claude alone on 10 of the 12 tasks. The win holds when the 10 repos are held together, and in an exact test on the 12 task gains (sign-flip, two-sided p = 0.005).
 - **The nine others cannot be told apart from Claude alone.** Their gains run from −1 to +5 points, with intervals that include zero.
 - **Skills rarely fire on their own.** A repo's skill or agent ran in 21 of the 360 repo runs (6%). Five repos never fired one.
+- **Stars do not predict the gain.** The rank correlation between a repo's GitHub stars and its gain is 0.03. The one clear win has 1.3k stars; the three most-starred repos (27.5k to 36.7k) sit with Claude alone.
+- **The task matters more than the repo.** On the PRD from a brief (T01), 8 of 10 repos score below Claude alone; on the onboarding experiment design (T06), all 10 score above, but Claude alone scored only 20 there. One repo on one task is 3 runs against 3: read the columns of the heatmap, not single cells.
 - **Gains appear even when no skill fires.** The five repos whose skills never ran still average +2.6 points (−1 to +4). `mohitagw15856/pm-claude-skills` gains +6.7 on the runs where none of its skills ran. Installing a repo puts the names and descriptions of its skills in Claude's context, and that alone may change the answers. The small gains may also be noise: this edition cannot tell the two apart.
 - **When a skill fired on its own, results were mixed**, on too few runs to conclude: +14 for `mohitagw15856/pm-claude-skills` (4 runs), −1 for `alirezarezvani/claude-skills` (9 runs), −27 for `phuryn/pm-skills` (3 runs, all its PRD skill on T01). The skills-forced test answers the same question on 27 to 33 runs per repo, 6 for `aakashg/pm-claude-skills` (below).
 - **Cost is not the issue.** As installed, no repo goes above 2.1× Claude alone's fresh tokens or 1.3× its time.

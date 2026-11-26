@@ -477,19 +477,25 @@ def test_figures_are_well_formed_svg(tmp_path, monkeypatch):
     monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))  # plain <text>: readable in assertions
     (tmp_path / "1-win-rate.svg").write_text("old")  # a figure of an earlier version is removed
     paths = plots.write_all(tmp_path, FIGURE_REPOS, FIGURE_TASKS, meta={"edition": "2026-12", "runs": 3})
-    assert [p.name for p in paths] == ["1-pm-index.svg", "2-task-heatmap.svg", "3-quality-vs-cost.svg",
-                                       "4-trigger-vs-gain.svg"]  # fmt: skip
+    # No stars figure without 3 repos with stars, no skills-forced figure without forced rows.
+    assert [p.name for p in paths] == ["0-verdict.svg", "1-pm-index.svg", "2-task-heatmap.svg",
+                                       "3-quality-vs-cost.svg", "4-trigger-vs-gain.svg",
+                                       "7-gain-by-task.svg"]  # fmt: skip
     assert not (tmp_path / "1-win-rate.svg").exists()
     for p in paths:
         root = ET.fromstring(p.read_text())  # well-formed, names escaped
         assert root.tag.endswith("svg")
         assert "#8C52EE" in p.read_text() or p.name == "2-task-heatmap.svg"  # the charter's violet
     heat = (tmp_path / "2-task-heatmap.svg").read_text()
-    assert "held-out" in heat and plots.GREEN[2] in heat and plots.RED[0] in heat and plots.RED[3] in heat
+    assert "held-out" in heat and plots.ABOVE[2] in heat and plots.BELOW[0] in heat and plots.BELOW[3] in heat
+    assert "Claude alone (index)" in heat and "Mean of 2 repos" in heat  # the reference row and the mean row
     assert ">+20<" in heat and ">-35<" in heat  # every cell carries its value: colour is never alone
     index = (tmp_path / "1-pm-index.svg").read_text()
     assert ">64<" in index and "+14  [+6, +23]" in index and "cost flag" in index and "edition 2026-12" in index
-    assert "beta/pm &lt;x&gt;" in index
+    assert "beta/pm &lt;x&gt;" in index and "Better than Claude alone (1)" in index and "1=" not in index
+    verdict = (tmp_path / "0-verdict.svg").read_text()
+    assert "1 made Claude measurably" in verdict and "Better than Claude alone, as installed: 1" in verdict
+    assert 'viewBox="0 0 1080 1350"' in verdict and 'aria-label="alex darmon"' in verdict  # the wordmark
 
 
 def test_scatter_labels_dots_stacked_at_one_x_as_one_block(tmp_path, monkeypatch):
@@ -522,12 +528,43 @@ def test_readme_puts_the_cost_figure_in_the_body_only_on_a_guardrail():
     assert "Appendix: quality against cost" in off and "](results/2026-12/figures/3-quality-vs-cost.svg)" in off
 
 
-def test_heatmap_scale_runs_red_gray_green():
+def test_heatmap_scale_runs_orange_gray_violet():
     from harness import plots
 
     assert plots._diverging(0.1) == (plots.MID, False)
-    assert plots._diverging(-0.6)[0] == plots.RED[0] and plots._diverging(-3.2) == (plots.RED[3], True)
-    assert plots._diverging(1.5)[0] == plots.GREEN[1] and plots._diverging(2.5) == (plots.GREEN[2], True)
+    assert plots._diverging(0.333)[0] == plots.MID  # one criterion in one run of three: within the noise
+    assert plots._diverging(-0.6)[0] == plots.BELOW[0] and plots._diverging(-3.2) == (plots.BELOW[3], True)
+    assert plots._diverging(1.5)[0] == plots.ABOVE[1] and plots._diverging(2.5) == (plots.ABOVE[2], True)
+
+
+def test_spearman_and_new_figures(tmp_path, monkeypatch):
+    from harness import plots
+
+    monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))
+    assert plots.spearman([1, 2, 3, 4], [10, 20, 30, 40]) == pytest.approx(1.0)
+    assert plots.spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1.0)
+    assert plots.spearman([1, 2], [1, 2]) is None and plots.spearman([1, 1, 1], [1, 2, 3]) is None
+    repos = [
+        {**FIGURE_REPOS[0], "stars": "1300"},
+        {
+            **FIGURE_REPOS[1],
+            "stars": "36700",
+            "gain": "0.4",
+            "gain_low": "-0.2",
+            "gain_high": "1.0",
+            "beats_baseline": "tie",
+        },
+        {**FIGURE_REPOS[1], "arm": "c", "repo": "c/pm", "stars": "90", "gain": "-0.1", "beats_baseline": "tie"},
+    ]
+    stars = plots.stars_vs_gain(repos, {"edition": "2026-12"})
+    assert stars and "Do stars predict the gain?" in stars
+    assert "acme/pm (1.3k stars) is better than Claude alone" in stars
+    assert plots.stars_vs_gain(repos[:2]) is None  # under 3 repos with stars: no figure
+    by_task = plots.gain_by_task(
+        FIGURE_TASKS, [{"arm": "a--forced", "task": "T01", "gain": 1.0}], {"task_names": {"T01": "PRD from brief"}}
+    )
+    assert "T01 PRD from brief" in by_task and "held-out" not in by_task and "1 repos" in by_task
+    assert plots._short("Productfculty-aipm/PM-Copilot-by-Product-Faculty") == "Productfculty-aipm/PM-Copilot"
 
 
 def test_figures_outline_text_with_geist(tmp_path, monkeypatch):

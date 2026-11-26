@@ -248,7 +248,7 @@ In a company, output quality is what matters most. A team will wait longer and p
 
 ### 5.7 Reading the results honestly
 
-- **No ranking on noise.** Uncertainty intervals come from resampling the tasks; each task's gain is a mean over runs, so it already carries their noise. When two repos' intervals overlap, directly or through a chain of overlapping repos, they are reported as tied.
+- **No ranking on noise.** Uncertainty intervals come from resampling the tasks; each task's gain is a mean over runs, so it already carries their noise. When two repos' intervals overlap, directly or through a chain of overlapping repos, they are reported as tied. Since 2026-11-26 (presentation only, no verdict changes) the tables and figures show this by grouping the repos by verdict against Claude alone (better / can't be told apart / worse), in gain order inside a group, instead of a rank column where every repo would read "1=".
 - **"Beats Claude alone"** means the lower bound of the gain interval is above 0, with at least 3 tasks. With fewer tasks (the pilot) there is no verdict. Because every repo is compared with the same baseline, the summary also says whether each win holds when all repos are held together (Bonferroni: the level divided by the number of repos).
 - **No composite score.** The verdict per repo is its quality result, plus a guardrail flag if one applies (5.6). One named pick: best quality. It can be "none" if no repo beats the baseline. Two secondary picks, best quality for the cost and fastest at equal quality, are given only if at least one repo exceeds a guardrail.
 - **Trigger analysis:** the gain is also reported for triggered runs only, to separate "skills are weak" from "skills do not fire".
@@ -290,7 +290,8 @@ Also reported: total for the edition, cost of the calibration step, and cost per
 - `results/<edition>/judges/<judge>/judge_calls.csv` and `judge_ledger.jsonl`: one row per judge call (task, arm, type, tokens in, tokens out, USD).
 - `results/<edition>/judges/<judge>/eval_cost.csv`: one row per task, then TOTAL (the task rows and TOTAL cover Table 1's arms, the repos and Claude alone, test-retest judge calls included), "Diagnostic arms" (the arms never ranked) and "TOTAL, all arms". Columns: executor runs, fresh tokens and API-equivalent USD, reruns and their USD, judge calls, judge tokens and judge USD (billed for OpenRouter, API-equivalent for the Claude account).
 - `results/<edition>/summary.md`: generated Markdown.
-  - **Table 1, per repo, sorted by rubric gain:** PM Index (0-100: mean score × 10, each task counting once) · gain in index points ± interval · beats baseline (yes / no / tie) · tasks better and worse · trigger rate · gain when triggered · failed runs · median USD · token overhead · median seconds · latency overhead · coverage · guardrail flag (none / cost / latency).
+  - **Table 1, per repo, grouped by verdict** (better than Claude alone / can't be told apart / worse, gain order inside a group, never a rank: §5.7), with Claude alone as an unranked reference row where its index falls: repo · GitHub stars · PM Index (0-100: mean score × 10, each task counting once) · gain in index points ± interval · beats baseline (yes / no / tie) · tasks better and worse · share of runs where a skill fired on its own · guardrail flag (only when one fires).
+  - **Table 1b, cost, latency and runs per repo** (after Table 2, out of the headline while no repo passes a guardrail, §5.6): gain when triggered · failed runs · median USD · token overhead · median seconds · p90 seconds · latency overhead · coverage · guardrail flag.
   - **Table 2, per task:** one row per repo (and one for Claude alone), one column per task, cell = PM Index (0-100) and gain over Claude alone.
   - **Table 3, skills invoked:** per repo and task, the skills called and how often.
   - **Table 4, cost of the evaluation:** per task and total, executor and judge, as defined in 5.9.
@@ -303,13 +304,18 @@ Also reported: total for the edition, cost of the calibration step, and cost per
 
 Generated from the CSVs by `harness/plots.py` (called by `harness summarize`), saved as self-contained SVG in `results/<edition>/figures/`, in the author's design system. Each figure has a table twin in summary.md.
 
-1. **PM Index (the signature image), `1-pm-index.svg`.** One row per repo, sorted as in Table 1: Claude alone (white circle) and Claude with the repo (violet dot) on the 0-100 scale, the 95% interval of the gain as a band, and columns for the index, gain [interval] and verdict. A repo beats Claude alone when its whole interval is above 0, with 3 tasks or more. A repo that exceeds a guardrail carries its flag next to its verdict.
-2. **Task heatmap, `2-task-heatmap.svg`:** repos × tasks, cell = gain on that task in PM Index points, green above Claude alone, red below, gray within 2.5 points, value written in every cell.
+0. **Verdict card, `0-verdict.svg`** (portrait, 1080 × 1350, to share): how many repos made Claude measurably better; every repo's gain with its likely range on one axis, Claude alone as the line at 0; three boxes, better than Claude alone / can't be told apart / better only when told to use their skills, each from the data; the conditions of the test (tasks, runs, executor, judge, same model family, human check status). Never a podium: repos that can't be told apart from Claude alone are not ranked among themselves.
+1. **PM Index, `1-pm-index.svg`.** The gain over Claude alone per repo in PM Index points with its likely range (95%), Claude alone as the line at 0, the repos grouped by verdict as in Table 1, and columns for the index and the gain [range]. Violet: better than Claude alone; gray: can't be told apart; orange: worse. A repo that exceeds a guardrail carries its flag next to its gain.
+2. **Task heatmap, `2-task-heatmap.svg`:** repos × tasks, cell = gain on that task in PM Index points, violet above Claude alone, orange below, gray within one criterion in one run (±3.4 points), value written in every cell. Claude alone's index per task on top, the mean over the repos and the count above / below at the bottom, columns sorted by that mean, a dot on the cells where a skill of the repo fired on its own.
 3. **Quality vs cost, `3-quality-vs-cost.svg`.** Y = gain in PM Index points, X = median fresh tokens per run as a multiple of Claude alone, one dot per repo (all the same size), a dashed vertical line at the 3× guardrail. In the README's main body if any repo exceeds a guardrail, linked as an appendix otherwise (§5.6).
-4. **Trigger rate vs gain, `4-trigger-vs-gain.svg`**, to show whether firing skills pays off.
-5. **Skills forced, `5-skills-forced.svg`:** per repo, on the tasks it maps a skill to, the gain with its mapped skills forced (with its interval) next to its gain as installed, the change between the two, and how often the forced skill ran. A repo with fewer than 3 mapped tasks has a dashed interval and gets no verdict. Drawn only when forced runs exist.
+4. **Trigger rate vs gain, `4-trigger-vs-gain.svg`**, to show whether firing skills pays off: each repo's gain with its likely range against the share of its runs where a skill fired on its own.
+5. **Skills forced, `5-skills-forced.svg`:** per repo, on the tasks it maps a skill to, rows in Table 1's order. Left, the gain over Claude alone when Claude decides (the repo as installed, gray) and when told to use its skills (violet), an arrow between them; right, what forcing changed with its likely range. A repo with fewer than 3 mapped tasks sits below a rule with no range and no verdict. Drawn only when forced runs exist.
+6. **Stars vs gain, `6-stars-vs-gain.svg`:** GitHub stars (log scale) against the gain with its likely range, and the rank correlation between them.
+7. **Gain by task, `7-gain-by-task.svg`:** per task, each repo's gain as a tick, their mean as installed and, over the repos that map a skill to the task, the mean with those skills forced; rows sorted by the installed mean.
 
-Figures 1, 2, 4 and 5 are copied into README section 1.
+Every figure carries the author's wordmark, small, bottom right, so a figure shared on its own still says whose it is. "Likely range" is the figures' plain-words name for the 95% interval.
+
+Figures 0, 1, 2, 4, 5, 6 and 7 are copied into README section 1 (figure 3 too when a repo exceeds a guardrail).
 
 ### 6.3 README
 
