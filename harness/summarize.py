@@ -135,7 +135,7 @@ def _index(score) -> str:
 def _gain_pts(g) -> str:
     """Index points, signed; one decimal under 1 point, so +0.4 and -0.4 never both print as 0."""
     v = g * 100 / RUBRIC_SIZE
-    text = f"{v:+.1f}" if abs(v) < 1 else f"{v:+.0f}"
+    text = f"{v:+.1f}" if abs(round(v, 1)) < 1 else f"{v:+.0f}"
     return text[1:] if float(text) == 0 else text
 
 
@@ -516,10 +516,15 @@ def forced_table(runs: list[dict], rubric: list[dict], contestants: list[Contest
         installed = {t: installed_all[t] for t in tasks if installed_all.get(t)}
         gain = stats.gain(forced, base, draws=draws, level=level)
         held_together = stats.gain(forced, base, draws=draws, level=joint)
+        if len(tasks) < stats.MIN_TASKS_FOR_TASK_INTERVAL:  # every task the repo maps: too few, not a pilot
+            short = f"n/a ({len(tasks)} task{'' if len(tasks) == 1 else 's'})"
+            for g in (gain, held_together):
+                g["beats_baseline"] = short if g["beats_baseline"] == "n/a (pilot)" else g["beats_baseline"]
         as_installed = stats.gain(installed, base, draws=draws, level=level)
         diffs = [_mean(forced[t]) - _mean(installed[t]) for t in tasks if t in installed]
         enough = len(diffs) >= stats.MIN_TASKS_FOR_TASK_INTERVAL
         d_lo, d_hi = stats.task_interval(diffs, draws=draws, level=level) if enough else (None, None)
+        dj_lo, dj_hi = stats.task_interval(diffs, draws=draws, level=joint) if enough else (None, None)
 
         def ran(r) -> bool:
             wanted = [s for s in (r.get("forced_skills") or "").split(";") if s]
@@ -549,6 +554,8 @@ def forced_table(runs: list[dict], rubric: list[dict], contestants: list[Contest
                 "forced_minus_installed": _mean(diffs) if diffs else None,
                 "diff_low": d_lo,
                 "diff_high": d_hi,
+                "diff_joint_low": dj_lo,
+                "diff_joint_high": dj_hi,
                 "token_overhead": tokens / base_tokens if tokens and base_tokens else None,
                 "failed_runs": sum(1 for r in mine if r.get("status") == "failed"),
             }
@@ -564,29 +571,63 @@ def _forced_section(rows: list[dict], level_pct: int) -> list[str]:
         "",
         "## Skills forced: what the skills are worth when they run",
         "",
-        "A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1. On every task that"
-        " `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before"
-        ' the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this'
-        ' request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone'
-        " on the same tasks; \"as installed\" is the repo's own gain on those tasks in Table 1's runs. The skills"
-        " each forced run loaded are in runs.csv (`skills_invoked`).",
+        "A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1, the same files byte for"
+        " byte. On every task that `contestants.yaml` maps at least one of its skills to (a map fixed before any"
+        ' run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…`'
+        ' skill, and follow it for this request." A task mapped to several skills gets them all in the same'
+        ' sentence ("load the `…` and `…` skills, and follow them"). The judge reads the brief without that'
+        " sentence, and the answer blinded as always. Gains are over Claude alone on the same tasks;"
+        " \"as installed\" is the repo's own gain on those tasks in Table 1's runs. The skills each run was asked"
+        " to load are in runs.csv (`forced_skills`), the skills it loaded in `skills_invoked`.",
         "",
         "| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone"
         " | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
+        dagger = "†" if r.get("interval_unit") == "runs" else ""
         lines.append(
             f"| `{r['repo']}` | {r['tasks']} | {_pct(r['forced_ran'])} | "
-            f"{_signed(r['gain'], r['gain_low'], r['gain_high'])} | {r['beats_baseline']} | "
+            f"{_signed(r['gain'], r['gain_low'], r['gain_high'])}{dagger} | {r['beats_baseline']} | "
             f"{_signed(r['installed_gain'])} | "
             f"{_signed(r['forced_minus_installed'], r['diff_low'], r['diff_high'])} | {_x(r['token_overhead'])} | "
             f"{r['failed_runs']}/{r['runs']} |"
         )
     lines += _joint_note(rows, level_pct)
-    if any(r["tasks"] < stats.MIN_TASKS_FOR_TASK_INTERVAL for r in rows):
+    lines += _diff_joint_note(rows)
+    if any(r.get("interval_unit") == "runs" for r in rows):
+        lines += [
+            "",
+            f"† Fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} mapped tasks: no verdict. The interval resamples the"
+            " runs of these few tasks, not the tasks, so it does not compare with the other rows; read it as a"
+            " pilot signal.",
+        ]
+    elif any(r["tasks"] < stats.MIN_TASKS_FOR_TASK_INTERVAL for r in rows):
         lines += ["", f"A repo with fewer than {stats.MIN_TASKS_FOR_TASK_INTERVAL} mapped tasks gets no verdict."]
     return lines
+
+
+def _diff_joint_note(rows: list[dict]) -> list[str]:
+    """Whether a forced-minus-installed interval clear of zero stays so with the repos held together."""
+    clear = [r for r in rows if r.get("diff_low") is not None and (r["diff_low"] > 0 or r["diff_high"] < 0)]
+    if len(rows) < 2 or not clear or not rows[0].get("joint_level"):
+        return []
+    joint = rows[0]["joint_level"] * 100
+
+    def kept(r):
+        lo, hi = r.get("diff_joint_low"), r.get("diff_joint_high")
+        return lo is not None and hi is not None and (lo > 0 or hi < 0)
+
+    def shown(r):
+        return f"`{r['repo']}` [{_gain_pts(r['diff_joint_low'])}, {_gain_pts(r['diff_joint_high'])}]"
+
+    held = ", ".join(shown(r) for r in clear if kept(r))
+    lost = ", ".join(shown(r) for r in clear if not kept(r))
+    text = f"Forced minus as installed, held together the same way ({joint:.1f}% intervals):"
+    text += f" still clear of zero: {held}." if held else " none stays clear of zero."
+    if lost:
+        text += f" Not robust to this check: {lost}."
+    return ["", text]
 
 
 def _runs_note(n) -> str:
@@ -879,7 +920,14 @@ def markdown(
             if on_claude
             else "Judge cost is what OpenRouter billed, once per call (a rerun reuses cached replies at no cost)."
         )
-        + " Reruns are executor attempts that gave no result (infrastructure errors, stale runs).",
+        + " Reruns are executor attempts that gave no result (infrastructure errors, stale runs)."
+        + (
+            " The task rows and TOTAL cover Table 1's arms (the repos and Claude alone, test-retest calls"
+            ' included): what reproducing the ranking costs. "Diagnostic arms" adds up the arms never ranked'
+            ' (skills forced, skills only); "TOTAL, all arms" counts everything.'
+            if any(c["task"] == "Diagnostic arms" for c in cost)
+            else ""
+        ),
         "",
         "| Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | "
         + ("Judge USD (API-equiv.) |" if on_claude else "Judge USD (billed) |"),
@@ -1025,7 +1073,17 @@ def summarize(
     def hide(rows):  # Table 4 shows the held-out tasks as one row
         return [{**r, "task": "held-out" if r.get("task") in held else r.get("task")} for r in rows]
 
-    cost = eval_cost(hide(runs), hide(calls), hide(collect_reruns(edition, root)))
+    reruns = collect_reruns(edition, root)
+    ranked = listed | {BASELINE}  # Table 1's arms: the cost of reproducing the ranking
+
+    def scoped(rows, inside):
+        return hide([r for r in rows if (r.get("arm") in ranked) == inside])
+
+    cost = eval_cost(scoped(runs, True), scoped(calls, True), scoped(reruns, True))
+    if any(r.get("arm") not in ranked for r in [*runs, *calls, *reruns]):
+        apart = eval_cost(scoped(runs, False), scoped(calls, False), scoped(reruns, False))[-1]
+        everything = eval_cost(hide(runs), hide(calls), hide(reruns))[-1]
+        cost += [{**apart, "task": "Diagnostic arms"}, {**everything, "task": "TOTAL, all arms"}]
     jdir.mkdir(parents=True, exist_ok=True)
     write_csv(jdir / "eval_cost.csv", cost)
     repo_rows = [{**r, "flags": ";".join(r["flags"])} for r in table1]
@@ -1093,7 +1151,8 @@ FIGURE_ALT = {
     "2-task-heatmap.svg": "Gain over Claude alone, task by task, from red (lower) to green (higher)",
     "3-quality-vs-cost.svg": "Gain over Claude alone against fresh tokens per run",
     "4-trigger-vs-gain.svg": "Gain over Claude alone against the share of runs where a skill of the repo ran",
-    "5-skills-forced.svg": "Gain over Claude alone with each repo's mapped skills forced, next to the repo installed",
+    "5-skills-forced.svg": "Per repo, on the tasks it maps a skill to: gain over Claude alone with its mapped"
+    " skills forced, with its 95% interval, next to its gain as installed",
 }
 FORCED_HEADING = "## Skills forced: what the skills are worth when they run"
 

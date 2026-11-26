@@ -1444,8 +1444,8 @@ def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
     assert out["repos"] == 1  # the forced arm is not ranked with the repos
     md = (root / "results" / "fx" / "summary.md").read_text()
     section = md.split("## Skills forced: what the skills are worth when they run")[1].split("\n## ")[0]
-    assert "| `acme/pm` | 1 | 100% | +20 [+20, +20] | n/a (pilot) | 0.0 | +20 |" in section
-    assert "fewer than 3 mapped tasks gets no verdict" in section and "## Appendix" not in md
+    assert "| `acme/pm` | 1 | 100% | +20 [+20, +20]† | n/a (1 task) | 0.0 | +20 |" in section
+    assert "† Fewer than 3 mapped tasks: no verdict" in section and "## Appendix" not in md
     forced_rows = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "forced.csv")
     assert forced_rows[0]["arm"] == "acme--forced" and float(forced_rows[0]["forced_ran"]) == 1.0
     assert (root / "results" / "fx" / "figures" / "5-skills-forced.svg").is_file()
@@ -1454,6 +1454,12 @@ def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
     assert readme.index("4-trigger-vs-gain") < readme.index("**Skills forced") < readme.index("5-skills-forced")
     assert "| 0/3 |" in section  # failed forced runs are shown
     assert "| `acme--forced` |" not in md  # Table 3 lists the arms as installed only
+    cost = read_csv(root / "results" / "fx" / "judges" / "vendor--judge-1" / "eval_cost.csv")
+    by_label = {r["task"]: r for r in cost}
+    assert [r["task"] for r in cost][-3:] == ["TOTAL", "Diagnostic arms", "TOTAL, all arms"]
+    assert int(by_label["Diagnostic arms"]["executor_runs"]) == 3  # the forced runs of T01
+    assert int(by_label["TOTAL, all arms"]["executor_runs"]) == int(by_label["TOTAL"]["executor_runs"]) + 3
+    assert '"Diagnostic arms" adds up the arms never ranked' in md
 
     # A task the map now covers but the forced arm never ran: the README waits.
     wider = dataclasses.replace(c, coverage={"T01": ["write-prd"], "T12": ["write-prd"]})

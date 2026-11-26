@@ -1,4 +1,5 @@
-"""The four figures of PRD §6.2, as self-contained SVG files in the author's visual identity.
+"""The figures of PRD §6.2 as self-contained SVG files in the author's visual identity (the
+fifth only when a skills-forced arm exists).
 
 1. PM Index: per repo, Claude alone (white circle) and Claude with the repo (violet dot) on the
    0-100 scale, the 95 % interval of the gain as a band, and the numbers in columns (the
@@ -6,7 +7,8 @@
 2. task heatmap: repos × tasks, cell = gain on that task in points out of 10, from red (below
    Claude alone) through a light gray (no difference) to green (above), value in every cell;
 3. quality vs cost: gain against fresh-token overhead, the 3× guardrail dashed;
-4. trigger rate vs gain.
+4. trigger rate vs gain;
+5. skills forced: per repo, the gain with its mapped skills forced next to its gain as installed.
 
 The style is the one of the author's other repos (ai-pm-skills): a light card with a lavender
 glow, Geist for text, Geist Mono for labels, ink #0A0A0A and violet #8C52EE. With fontTools and
@@ -57,7 +59,7 @@ def _pts(v: float, digits: int | None = 1) -> str:
     """A gain in points, signed; zero (and anything that rounds to it) without a sign. ``digits=None``:
     one decimal under 1 point, none above, as in the summary tables (so -0.2 never prints as 0)."""
     if digits is None:
-        digits = 1 if abs(v) < 1 else 0
+        digits = 1 if abs(round(v, 1)) < 1 else 0  # float noise just under 1 is a whole point
     text = f"{v:+.{digits}f}"
     return text[1:] if float(text) == 0 else text
 
@@ -439,20 +441,37 @@ def write_all(
 
 def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
     """Per repo, on the tasks it maps a skill to: the gain as installed (hollow) and with the
-    mapped skills forced (violet, with its interval), in PM Index points."""
+    mapped skills forced (violet, with its interval), in PM Index points, and the change between
+    the two, paired task by task. A repo with under 3 mapped tasks (a run-level interval, no
+    verdict) is dashed and never sets the axis."""
     f = f or fonts()
     rows = [r for r in rows if _num(r.get("gain")) is not None]
     row_h, top, label_w = 34, 150, 330
-    cols = [W - MARGIN - 410, W - MARGIN - 330, W - MARGIN - 120]  # skill ran, forced gain [interval], installed
+    # skill ran, forced gain [interval], as installed, change [interval]
+    cols = [W - MARGIN - 460, W - MARGIN - 375, W - MARGIN - 235, W - MARGIN - 130]
     x0, x1 = MARGIN + label_w, cols[0] - 40
-    values = [10 * _num(r.get(k)) for r in rows for k in ("gain_low", "gain_high", "installed_gain", "gain")
+    pilot = [r.get("interval_unit") == "runs" for r in rows]
+    values = [10 * _num(r.get(k)) for r, p in zip(rows, pilot, strict=True)
+              for k in (("installed_gain", "gain") if p else ("gain_low", "gain_high", "installed_gain", "gain"))
               if _num(r.get(k)) is not None]  # fmt: skip
     lo = min(-10.0, 10 * (min(values, default=0) // 10))
     hi = max(20.0, 10 * (-(-max(values, default=0) // 10)))
-    h = top + max(1, len(rows)) * row_h + 190
+    notes = [
+        "Gain over Claude alone in PM Index points, on the tasks each repo maps a skill to (fixed before any run).",
+        "Skills forced: one sentence before the brief asks Claude to load the mapped skills; the judge never sees it.",
+        "Skill ran: share of forced runs that loaded a mapped skill. Change: forced minus installed, paired by task.",
+        "Diagnostic only: Table 1 ranks the repos as installed, where Claude decides on its own.",
+    ]
+    if any(pilot):
+        notes.append("† Fewer than 3 mapped tasks, no verdict: the dashed interval resamples runs, not tasks"
+                     " (cut at the axis).")  # fmt: skip
+    h = top + max(1, len(rows)) * row_h + 94 + 24 * len(notes)
 
     def sx(v):
         return x0 + (x1 - x0) * (max(lo, min(hi, v)) - lo) / (hi - lo)
+
+    def iv(a, b):
+        return "" if a is None or b is None else f"  [{_pts(10 * a, None)}, {_pts(10 * b, None)}]"
 
     out = _head(f, _eyebrow(meta), "Skills forced: gain over Claude alone")
     step = 10
@@ -464,7 +483,7 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
                    f' stroke-width="1"{dash}/>')  # fmt: skip
         out.append(f["mono"](_pts(v, 0), sx(v), top - 26, 12, FAINT, "middle"))
         v += step
-    for x, t in zip(cols, ("skill ran", "forced  [95% interval]", "as installed"), strict=True):
+    for x, t in zip(cols, ("skill ran", "forced [95%]", "as installed", "change [95%]"), strict=True):
         out.append(f["mono"](t, x, top - 26, 12, FAINT))
     for i, r in enumerate(rows):
         y = top + i * row_h + 8
@@ -473,9 +492,13 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
         out.append(f["mono"](_short(r["repo"]), MARGIN, y + 5, 13.5, INK))
         if glo is not None and ghi is not None:
             a, b = sx(10 * glo), sx(10 * ghi)
+            if pilot[i]:
+                tip = f"95% interval over the runs of {r.get('tasks')} tasks only: no verdict"
+                style = f' fill-opacity="0.06" stroke="{VIOLET}" stroke-opacity="0.5" stroke-dasharray="3 3"'
+            else:
+                tip, style = "95% interval, skills forced", ' fill-opacity="0.14"'
             out.append(f'<rect x="{min(a, b):.1f}" y="{y - 6}" width="{max(2.0, abs(b - a)):.1f}" height="12"'
-                       f' rx="6" fill="{VIOLET}" fill-opacity="0.14"><title>95% interval, skills forced</title>'
-                       "</rect>")  # fmt: skip
+                       f' rx="6" fill="{VIOLET}"{style}><title>{tip}</title></rect>')  # fmt: skip
         if inst is not None:
             out.append(f'<path d="M{sx(10 * inst):.1f} {y}H{sx(gain):.1f}" stroke="{VIOLET}" stroke-opacity="0.35"'
                        ' stroke-width="3"/>')  # fmt: skip
@@ -486,10 +509,12 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
                    f"<title>{_esc(r['repo'])}, skills forced: {_pts(gain, None)}</title></circle>")  # fmt: skip
         ran = _num(r.get("forced_ran"))
         out.append(f["mono"]("—" if ran is None else f"{100 * ran:.0f}%", cols[0], y + 5, 13, INK))
-        interval = "" if glo is None or ghi is None else f"  [{_pts(10 * glo, None)}, {_pts(10 * ghi, None)}]"
-        verdict = str(r.get("beats_baseline") or "")
-        out.append(f["mono"](f"{_pts(gain, None)}{interval}", cols[1], y + 5, 13, VIOLET if verdict == "yes" else INK))
+        mark = "†" if pilot[i] else ""
+        out.append(f["mono"](f"{_pts(gain, None)}{iv(glo, ghi)}{mark}", cols[1], y + 5, 13, INK))
         out.append(f["mono"]("—" if inst is None else _pts(10 * inst, None), cols[2], y + 5, 13, FAINT))
+        diff = _num(r.get("forced_minus_installed"))
+        change = "—" if diff is None else _pts(10 * diff, None) + iv(_num(r.get("diff_low")), _num(r.get("diff_high")))
+        out.append(f["mono"](change, cols[3], y + 5, 13, INK))
     y = top + len(rows) * row_h + 30
     out += [
         f'<circle cx="{MARGIN + 6}" cy="{y}" r="6" fill="{WHITE}" stroke="{FAINT}" stroke-width="1.6"/>',
@@ -499,12 +524,7 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None) -> str:
         f'<rect x="{MARGIN + 360}" y="{y - 6}" width="34" height="12" rx="6" fill="{VIOLET}" fill-opacity="0.14"/>',
         f["sans"]("95% interval, skills forced", MARGIN + 402, y + 5, 14, MUTED),
     ]
-    out += _notes(f, [
-        "Gain over Claude alone in PM Index points, on the tasks each repo maps a skill to (fixed before any run).",
-        "Skills forced: one sentence before the brief asks Claude to load the mapped skill; the judge never sees it.",
-        "Skill ran: share of the forced runs in which at least one of the mapped skills was loaded.",
-        "Diagnostic only: Table 1 ranks the repos as installed, where Claude decides on its own.",
-    ], y + 40)  # fmt: skip
+    out += _notes(f, notes, y + 40)
     return _card(h, "Gain over Claude alone with each repo's mapped skills forced", out)
 
 

@@ -642,6 +642,14 @@ def test_blinding_keeps_pm_content_and_drops_tells(text, kept):
     assert (out == text) if kept else (out == "")
 
 
+def test_gain_points_round_float_noise_to_whole_points():
+    from harness import plots, summarize
+
+    assert summarize._gain_pts(0.09999999999999991) == "+1" == summarize._gain_pts(0.10000000000000009)
+    assert summarize._gain_pts(0.04) == "+0.4" and summarize._gain_pts(-0.004) == "0.0"
+    assert plots._pts(0.9999999999999991, None) == "+1" and plots._pts(0.94, None) == "+0.9"
+
+
 def test_flat_criteria_are_flagged():
     from harness import summarize
 
