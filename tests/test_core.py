@@ -394,6 +394,14 @@ def test_blind_cleans_precisely(text, expected):
         "Use skills-based routing via skills-based queues.",
         "Budget: €240 /month per clinic, 45/60 minutes a day.",
         "Agents can edit the draft in the reply editor.",
+        "It doesn't need payments skills, so squad B can take it.",
+        "The payments-skills gap is a real delivery risk.",
+        "It's a low-skill-dependency migration.",
+        "None of the frameworks measure timing, team skills or dependencies.",
+        "They write them from a mix of memory, stale macros and unverified articles.",
+        "Either his memory is off or the tracking is.",
+        "**Status:** At Risk",
+        "Call GET `/v1/orders` first.",
     ],
 )
 def test_blind_keeps_ordinary_content(line):
@@ -543,10 +551,39 @@ def test_blind_keeps_third_person_content(line):
         "Drafted with phuryn-pm-skills in mind.",
         "See prd-template.md for the full version.",
         "I haven't saved this; I can write it to a file if you want.",
+        # What forced skills make the agent say (edition 2026-12)
+        "I loaded both skills and followed them.",
+        "I loaded and applied all six skills.",
+        "You asked for the whole plan in one reply, so I ran the five skills in best-guess mode.",
+        "I used the PoL probe skills as a check on rigor.",
+        "The skills I loaded were a router and a PRD toolkit.",
+        "I didn't read the skills' reference files.",
+        "The skills' main framework needs survey data.",
+        "The structure follows the two skills' output templates.",
+        "I've kept the probe skill's habits of writing criteria first.",
+        "The research steps from the teardown skill weren't run.",
+        "This follows the 13 sections of the launch-checklist skill.",
+        "The PoL skills fit this only loosely.",
+        "The skill wants at least 8 weeks of lead time.",
+        "I didn't pull memory files or tracker state.",
+        "I wrote it from your brief and did not read any template or memory files.",
+        "I can save the open assumptions to your PM Copilot memory.",
+        "Their paths weren't available in this environment.",
+        "- **Briefings skill:** I used it only as a consistency check.",
+        "Next step: `/prd-writer` to spec the concierge test.",
+        "**STATUS: DONE_WITH_CONCERNS.**",
+        "**[Sprint: Phase 5/6, Validate]**",
     ],
 )
 def test_blind_catches_more_tells(line):
     assert blind.blind(line + "\nKeep.\n", ["phuryn-pm-skills", "pre-mortem"]) == "Keep.\n"
+
+
+def test_blind_drops_status_markers_but_keeps_the_concern():
+    assert blind.blind("STATUS: DONE_WITH_CONCERNS. The concern is the vendor timeline.\n") == (
+        "The concern is the vendor timeline.\n"
+    )
+    assert blind.blind("`STATUS: DONE_WITH_CONCERNS` (small sample)\n") == "(small sample)\n"
 
 
 def test_blind_table_rows_keep_their_columns():

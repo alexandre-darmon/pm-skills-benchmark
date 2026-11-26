@@ -28,9 +28,18 @@ _CI = [  # case-insensitive
     # the pm-execution plugin" (but "with the cross-functional skills" is left alone).
     r"\b(?:used|using|via|per|loaded|followed|following|ran|invoked|applied|applying|with)\s+(?:the\s+)?"
     r"\w+(?:-\w+)+\s+(?:skill|plugin)(?:'s)?(?![\w-])",
-    # "the skill's template", "the skill asks", "following the skill"
-    r"\b(?:the|this|that)\s+(?:skill|plugin)(?:'s|s'|\s+(?:asks|says|notes|recommends|suggests|requires|template"
-    r"|guidance|format|structure|instructions|workflow))\b",
+    # "the skill's template", "the skills' reference files", "the skill asks", "following the skill"
+    r"\b(?:the|this|that)\s+(?:skill|plugin)(?:'s\b|s'(?!\w)|\s+(?:asks|asked|says|notes|recommends|suggests"
+    r"|requires|template|guidance|format|structure|instructions|workflow)\b)",
+    # The agent saying which skills it ran: "I loaded both skills", "I ran the five skills", "the skills I loaded"
+    _I + r"(?:\w+\s+){0,3}?(?:load|loaded|ran|run|used|applied|followed|invoked)\b[^.\n]{0,40}?\bskills?\b(?![\w-])",
+    r"\bskills?\s+I\s+(?:used|loaded|ran|followed|applied|invoked)\b",
+    # A skill as a source or an actor: "the probe skill's habits", "the two skills' templates",
+    # "from the teardown skill", "of the launch-checklist skill", "the PoL skills fit", "the skill wants"
+    r"\bskill(?:'s|s')(?=\s)",
+    r"\b(?:from|of|in|per|by)\s+the\s+[\w-]+\s+skill\b(?![\w-])",
+    r"\b(?:the|this|that)\s+(?:[\w-]+\s+){0,2}?skills?\s+(?:wants|wanted|calls|expects|treats|fits?|aren't|isn't"
+    r"|weren't|wasn't)\b",
     r"\b(?:per|following|using|from|via)\s+the\s+(?:skill|plugin)s?\b",
     r"\b(?:skill|plugin)s?\s+(?:file|tool|loaded|instructions?|template|guidance|says|recommends|suggests)\b",
     r"\bSKILL\.md\b",
@@ -47,6 +56,15 @@ _CI = [  # case-insensitive
     r"\b(?:bash|shell|scripts?)\s+(?:isn't|is not|aren't|are not)\s+(?:available|permitted|allowed)\b",
     r"\bdisabled in this (?:session|environment)\b",
     r"\bpaste (?:it|this) into (?:a|your) file\b",
+    # A PM tool's saved memory or context: "I didn't pull memory files", "your PM Copilot memory"
+    _I + r"(?:did(?:n't| not)|have(?:n't| not)|had(?:n't| not)|could(?:n't| not))\s+(?:\w+\s+)?(?:load|read|pull"
+    r"|open|access|have|find|use)\b[^.\n]{0,40}?\b(?:memory|profile|tracker|context\s+files?)\b",
+    r"\b(?:your|my)\s+(?:[\w-]+\s+){0,2}?memory\b",
+    r"\b(?:did(?:n't| not)|have(?:n't| not))\s+(?:\w+\s+)?(?:load|read|pull|open|use)\b[^.\n]{0,40}?"
+    r"\b(?:template|memory|reference|context|profile)\s+files?\b",  # "did not read any template or memory files"
+    r"\b(?:weren't|wasn't|aren't|isn't|not)\s+available\s+in\s+this\s+(?:environment|session|sandbox)\b",
+    r"\*\*[A-Z][\w-]*\s+skill:\*\*",  # "**Briefings skill:** I used it only as a check"
+    r"`/[\w-]*(?:prd|skill)[\w-]*`",  # a PRD or skill command in backticks (`/refund-requests` is an API path)
     r"`[\w./-]+\.md`",  # a Markdown file in backticks (a template or skill file)
     r"(?<![\w/`])\b[\w-]+\.md\b",  # a bare Markdown file name
     # Slash commands are caught by name (name_tells): a generic /a-b rule would catch API paths.
@@ -59,6 +77,12 @@ _CS = [  # case-sensitive: these words are ordinary in lower case
     r"\b(?:references|templates|skills|agents|commands)/[\w./-]*\.\w+",
 ]
 TELLS = _CI + _CS
+# Status and phase markers a skill asks for ("STATUS: DONE_WITH_CONCERNS.", "[Sprint: Phase 5/6, Validate]"):
+# removed where they stand, so that the concern that follows them is kept.
+_MARKERS = re.compile(
+    r"[*_`]*\bSTATUS:\s*[*_`]*\s*(?:DONE_WITH_CONCERNS|DONE|BLOCKED|NEEDS_CONTEXT)\b[*_`]*[.:]?[*_`]*\s*"
+    r"|[*_]*\[Sprint: Phase [^\]\n]*\][*_]*\s*"
+)
 # A sentence ends at . ! or ?, possibly followed by closing marks (**, ), quotes), then a space
 # or the end of the line. A dot between digits (€0.06) is not an end.
 _END = re.compile(r"[.!?][*_)\]\"'”’]*(?=\s|$)")
@@ -121,7 +145,7 @@ def blind(text: str, names: list[str] | tuple[str, ...] = ()) -> str:
     """
     has_tell = _compile(names)
     lines = []
-    for line in text.split("\n"):
+    for line in (_MARKERS.sub("", raw) if _MARKERS.search(raw) else raw for raw in text.split("\n")):
         if not has_tell(line):
             lines.append(line)
             continue
