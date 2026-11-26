@@ -194,7 +194,8 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     # Table 1: grouped by verdict, no rank column, Claude alone as an unranked reference row.
     assert "| Rank |" not in md and "| **No verdict (fewer than 3 tasks) (1)** |" in md
     assert "| `acme/pm` | — | 60 | +20 [+20, +20]† | n/a (pilot) | 2 / 0 of 2 | 100% (4 of 4 runs) |" in md
-    assert md.index("| `acme/pm` | — | 60 |") < md.index("| *Claude alone (reference)* | — | 40 | 0 |")
+    # With no "can't be told apart" group, the reference row sits between "better" and the other groups.
+    assert md.index("| *Claude alone (reference)* | — | 40 | 0 |") < md.index("| **No verdict (fewer than 3 tasks)")
     assert "## Table 1b: cost, latency and runs per repo" in md and "| `acme/pm` | +20 (4 runs) | 0/4 |" in md
     assert "| Claude alone | 40 | 40 |" in md and "| `acme/pm` | 60 (+20) | 60 (+20) |" in md
     assert "## Table 5: the criteria Claude alone misses" in md  # the baseline met criteria 5-10 in no run

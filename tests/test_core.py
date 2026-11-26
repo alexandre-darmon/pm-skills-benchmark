@@ -528,6 +528,35 @@ def test_readme_puts_the_cost_figure_in_the_body_only_on_a_guardrail():
     assert "Appendix: quality against cost" in off and "](results/2026-12/figures/3-quality-vs-cost.svg)" in off
 
 
+def test_readme_links_only_the_figures_drawn():
+    from harness import summarize
+
+    md = "# Summary\n\nheadline\n\n## Table 1: per repo\n\n| a |\n\n## Table 2\n"
+    some = summarize.readme_block(md, "2026-12", figures={"1-pm-index.svg", "2-task-heatmap.svg"})
+    assert "1-pm-index.svg" in some and "0-verdict.svg" not in some and "6-stars-vs-gain.svg" not in some
+    assert "\n\n\n" not in some  # no empty slot where a figure was left out
+
+
+def test_verdict_card_grows_and_never_overlaps_its_footer(tmp_path, monkeypatch):
+    import re
+
+    from harness import plots
+
+    monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))
+    worse = {**FIGURE_REPOS[1], "arm": "w", "repo": "w/pm", "gain": "-2", "gain_low": "-3", "gain_high": "-1",
+             "beats_baseline": "no"}  # fmt: skip
+    pilot = {**FIGURE_REPOS[1], "arm": "p", "repo": "p/pm", "beats_baseline": "n/a (pilot)"}
+    svg = plots.verdict_card([FIGURE_REPOS[0], worse, pilot], None, {"tasks": 12, "runs": 3, "judge": "j"})
+    assert "Worse than Claude alone: 1" in svg and "No verdict, under 3 tasks: 1" in svg
+    assert "Can't be told apart" not in svg  # a pilot repo is not counted as a tie
+    h = int(re.search(r'viewBox="0 0 1080 (\d+)"', svg)[1])
+    boxes = [
+        float(y) + float(hh) for y, hh in re.findall(r'<rect x="64" y="([\d.]+)" width="\d+" height="([\d.]+)"', svg)
+    ]
+    footer = min(float(y) for y in re.findall(r'<text x="64.0" y="([\d.]+)"[^>]*>12 PM tasks', svg))
+    assert max(boxes) < footer - 20 and footer < h
+
+
 def test_heatmap_scale_runs_red_gray_green():
     from harness import plots
 
@@ -564,7 +593,7 @@ def test_spearman_and_new_figures(tmp_path, monkeypatch):
         FIGURE_TASKS, [{"arm": "a--forced", "task": "T01", "gain": 1.0}], {"task_names": {"T01": "PRD from brief"}}
     )
     assert "T01 PRD from brief" in by_task and "held-out" not in by_task and "1 repos" in by_task
-    assert plots._short("Productfculty-aipm/PM-Copilot-by-Product-Faculty") == "Productfculty-aipm/PM-Copilot"
+    assert plots._short("Productfculty-aipm/PM-Copilot-by-Product-Faculty") == "Productfculty-aipm/PM-Copilot…"
 
 
 def test_figures_outline_text_with_geist(tmp_path, monkeypatch):

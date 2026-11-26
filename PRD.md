@@ -311,7 +311,7 @@ Generated from the CSVs by `harness/plots.py` (called by `harness summarize`), s
 4. **Trigger rate vs gain, `4-trigger-vs-gain.svg`**, to show whether firing skills pays off: each repo's gain against the share of its runs where a skill fired on its own.
 5. **Skills forced, `5-skills-forced.svg`:** per repo, on the tasks it maps a skill to, rows in Table 1's order. Left, the gain over Claude alone when Claude decides (the repo as installed, gray) and when told to use its skills (violet), an arrow between them; right, what forcing changed with its likely range. A repo with fewer than 3 mapped tasks sits below a rule with no range and no verdict. Drawn only when forced runs exist.
 6. **Stars vs gain, `6-stars-vs-gain.svg`:** GitHub stars (log scale) against the gain, and the rank correlation between them.
-7. **Gain by task, `7-gain-by-task.svg`:** per task, the mean gain of the repos as installed and, over the repos that map a skill to the task, the mean with those skills forced; rows sorted by the installed mean.
+7. **Gain by task, `7-gain-by-task.svg`:** per task, the mean gain of the repos as installed and, over the repos that map a skill to the task, their mean as installed (ring) and with those skills forced (dot), so the bar compares the same repos; rows sorted by the installed mean.
 
 Every figure carries the author's wordmark, small, bottom right, so a figure shared on its own still says whose it is. "Likely range" is the figures' plain-words name for the 95% interval.
 

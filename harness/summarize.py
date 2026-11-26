@@ -658,14 +658,21 @@ def _table1_rows(table1: list[dict], base_mean) -> list[str]:
     lines, placed = [], base_mean is None
     reference = (f"| *Claude alone (reference)* | — | {_index(base_mean)} | 0 | — | — | — |"
                  + (" — |" if flags else ""))  # fmt: skip
+
+    def group(r):
+        return r["beats_baseline"] if r["beats_baseline"] in ("yes", "tie", "no") else "n/a"
+
+    has_tie = any(group(r) == "tie" for r in table1)
     for key, title in VERDICT_GROUPS:
-        members = [r for r in table1 if (r["beats_baseline"] if r["beats_baseline"] in ("yes", "tie", "no")
-                                         else "n/a") == key]  # fmt: skip
+        members = [r for r in table1 if group(r) == key]
         if not members:
             continue
+        if not placed and not has_tie and key != "yes":  # no tie group: between "better" and the rest
+            lines.append(reference)
+            placed = True
         lines.append(f"| **{title} ({len(members)})** |{blank}")
         for r in members:
-            if not placed and r["gain"] is not None and r["gain"] < 0 and key != "yes":
+            if not placed and key == "tie" and r["gain"] is not None and r["gain"] < 0:
                 lines.append(reference)
                 placed = True
             ci = _signed(r["gain"], r["gain_low"], r["gain_high"])
@@ -1189,7 +1196,7 @@ def summarize(
         guardrail=config.get("guardrails", {}).get("cost_multiplier", 3),
         meta={"edition": edition, "executor": config["executor"].get("model"),
               "runs": config["executor"].get("runs_per_task"), "judge": judge_model,
-              "human": human.get("status"), "tasks": len(expected_tasks - held) + (1 if held else 0),
+              "human": human.get("status"), "tasks": len(expected_tasks),
               "repo_runs": len(repo_runs), "fired_runs": sum(fired.values()),
               "task_names": {t.id: task_name(t.slug) for t in tasks or [] if t.id not in held}},
         forced=forced,
@@ -1230,6 +1237,10 @@ def summarize(
             (out / "figures" / old).unlink(missing_ok=True)
         if not forced:
             (out / "figures" / "5-skills-forced.svg").unlink(missing_ok=True)
+        written = {p.name for p in (jdir / "figures").glob("*.svg")}
+        for stale in (out / "figures").glob("*.svg") if (out / "figures").is_dir() else []:
+            if stale.name not in written:
+                stale.unlink()  # a figure this pass no longer draws (no forced runs, too few stars)
         for fig in (jdir / "figures").glob("*.svg"):
             (out / "figures").mkdir(exist_ok=True)
             (out / "figures" / fig.name).write_text(fig.read_text(encoding="utf-8"), encoding="utf-8")
@@ -1238,7 +1249,8 @@ def summarize(
             print("⚠ README not updated while verdicts are missing or stale", file=sys.stderr)
         else:
             cost_figure = any(r.get("flags") for r in table1)
-            inject_readme(root / "README.md", readme_block(md, edition, cost_figure=cost_figure))
+            figures = {p.name for p in (out / "figures").glob("*.svg")}
+            inject_readme(root / "README.md", readme_block(md, edition, cost_figure=cost_figure, figures=figures))
     return {"repos": len(table1), "beats": sum(1 for r in table1 if r["beats_baseline"] == "yes")}
 
 
@@ -1259,11 +1271,12 @@ FIGURE_ALT = {
 FORCED_HEADING = "## Skills forced: what the skills are worth when they run"
 
 
-def readme_block(md: str, edition: str | None = None, cost_figure: bool = True) -> str:
+def readme_block(md: str, edition: str | None = None, cost_figure: bool = True, figures: set[str] | None = None) -> str:
     """The README's results: the headline, the method line, the judge's caveats, Table 1 and its
     notes (PRD §6.3), down to the next section of the summary; with ``edition``, the figures and a
     link to the full summary too. ``cost_figure``: the quality-vs-cost figure in the main body only
-    when a repo exceeds a guardrail (PRD §5.6), else as an appendix link."""
+    when a repo exceeds a guardrail (PRD §5.6), else as an appendix link. ``figures``: the files
+    written; a figure not drawn this pass (no forced runs, too few repos with stars) is not linked."""
     body = md.split("\n", 2)[2] if md.startswith("# ") else md  # without the page title
     for marker in ("## Public and held-out tasks", "## Table 2"):
         body = body.split(marker)[0]
@@ -1273,11 +1286,13 @@ def readme_block(md: str, edition: str | None = None, cost_figure: bool = True) 
     fig = f"results/{edition}/figures"
 
     def img(name: str, width: str = "100%") -> str:
+        if figures is not None and name not in figures:
+            return ""
         return f'<p align="center"><img src="{fig}/{name}" alt="{FIGURE_ALT[name]}" width="{width}"></p>'
 
     body, _f, forced = body.partition(FORCED_HEADING)
     head, _sep, table = body.partition("**Table 1: per repo**")
-    parts = [head.strip(), "", img("0-verdict.svg", "60%"), "", img("1-pm-index.svg"), ""]
+    parts = [head.strip(), "", img("0-verdict.svg", "75%"), "", img("1-pm-index.svg"), ""]
     if _sep:
         parts += ["**Table 1: per repo**" + table.rstrip(), ""]
     parts += [img("2-task-heatmap.svg"), ""]
@@ -1286,7 +1301,8 @@ def readme_block(md: str, edition: str | None = None, cost_figure: bool = True) 
     parts += [img("4-trigger-vs-gain.svg"), "", img("6-stars-vs-gain.svg"), ""]
     if _f:
         parts += ["**Skills forced: what the skills are worth when they run**" + forced.rstrip(), "",
-                  img("5-skills-forced.svg"), "", img("7-gain-by-task.svg"), ""]  # fmt: skip
+                  img("5-skills-forced.svg"), ""]  # fmt: skip
+    parts += [img("7-gain-by-task.svg"), ""]
     parts += [
               f"Full results, per task and per criterion: [`results/{edition}/summary.md`]"
               f"(results/{edition}/summary.md)."
@@ -1294,4 +1310,7 @@ def readme_block(md: str, edition: str | None = None, cost_figure: bool = True) 
               f" [`results/{edition}/judges/`](results/{edition}/judges/)."
               + ("" if cost_figure else " Appendix: quality against cost, with no repo above a guardrail:"
                  f" [`3-quality-vs-cost.svg`]({fig}/3-quality-vs-cost.svg).")]  # fmt: skip
-    return "\n".join(parts).strip() + "\n"
+    text = "\n".join(parts).strip() + "\n"
+    while "\n\n\n" in text:  # a figure not drawn leaves an empty slot
+        text = text.replace("\n\n\n", "\n\n")
+    return text

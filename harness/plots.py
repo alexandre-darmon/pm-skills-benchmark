@@ -178,7 +178,7 @@ def _notes(f, lines: list[str], y: float) -> list[str]:
 def _short(repo: str, n: int = 36) -> str:
     """A repo name that fits: a long "owner/name-by-author" first drops its "-by-…" tail, then is cut."""
     if len(repo) > n and "-by-" in repo:
-        repo = repo[: repo.index("-by-")]
+        repo = repo[: repo.index("-by-")] + "…"
     return repo if len(repo) <= n else repo[: n - 1] + "…"
 
 
@@ -208,6 +208,14 @@ def _group(r: dict) -> str:
 
 def _tone(r: dict) -> str:
     return {"yes": VIOLET, "no": ORANGE}.get(_group(r), GREY)
+
+
+def _colour_note(rows: list[dict]) -> str:
+    """The colour key of the verdict colours, naming only the groups present."""
+    words = {"yes": "Violet: better than Claude alone", "tie": "Gray: can't be told apart from it",
+             "no": "Red: worse than Claude alone", "n/a": "Gray: no verdict (under 3 tasks)"}  # fmt: skip
+    seen = [g for g in ("yes", "tie", "no", "n/a") if any(_group(r) == g for r in rows)]
+    return ". ".join(dict.fromkeys(words[g] for g in seen)) + "."
 
 
 def _axis(values, lo_floor: float = -10.0, hi_floor: float = 20.0, step: float = 10.0) -> tuple[float, float]:
@@ -288,13 +296,16 @@ def pm_index(repos: list[dict], meta: dict | None = None, f=None) -> str:
                                  cols[1], cy + 5, 13, VIOLET if g == "yes" else INK))  # fmt: skip
             y += row_h
     ly = top + body_h + 40
+    lx = MARGIN
+    for g, colour, text in (("yes", VIOLET, "better than Claude alone"), ("tie", GREY, "can't be told apart"),
+                            ("no", ORANGE, "worse than Claude alone"), ("n/a", GREY, "no verdict")):  # fmt: skip
+        if g in groups:
+            out += [f'<circle cx="{lx + 6}" cy="{ly}" r="7" fill="{colour}"/>',
+                    f["sans"](text, lx + 20, ly + 5, 14, MUTED)]  # fmt: skip
+            lx += 34 + f["sans"].width(text, 14)
     out += [
-        f'<circle cx="{MARGIN + 6}" cy="{ly}" r="7" fill="{VIOLET}"/>',
-        f["sans"]("better than Claude alone", MARGIN + 20, ly + 5, 14, MUTED),
-        f'<circle cx="{MARGIN + 220}" cy="{ly}" r="7" fill="{GREY}"/>',
-        f["sans"]("can't be told apart", MARGIN + 234, ly + 5, 14, MUTED),
-        f'<rect x="{MARGIN + 400}" y="{ly - 6}" width="34" height="12" rx="6" fill="{GREY}" fill-opacity="0.16"/>',
-        f["sans"]("likely range (95%)", MARGIN + 442, ly + 5, 14, MUTED),
+        f'<rect x="{lx}" y="{ly - 6}" width="34" height="12" rx="6" fill="{GREY}" fill-opacity="0.16"/>',
+        f["sans"]("likely range (95%)", lx + 42, ly + 5, 14, MUTED),
     ]
     out += _notes(f, notes, ly + 40)
     return _card(h, "Gain over Claude alone per repo, grouped by verdict", out)
@@ -407,7 +418,8 @@ def task_heatmap(
             f["sans"]("a skill of the repo fired on its own", MARGIN + 442, y + 12, 14, MUTED)]  # fmt: skip
     out += _notes(f, [
         "PM Index points: the repo's mean score on the task minus Claude alone's. Green: higher, red: lower,",
-        "gray: within one criterion in one run. One cell is 3 runs against 3: read the columns, not single cells.",
+        "gray: within one criterion in one run (still counted by its sign in better / worse). One cell is 3 runs"
+        " against 3: read the columns.",
     ], y + 62)  # fmt: skip
     return _card(h, "Gain over Claude alone, task by task", out)
 
@@ -502,7 +514,7 @@ def _scatter(points, *, f, meta, xkey, xlabel, xmax, xticks, xfmt, title, notes,
                 out.append(f'<path d="M{cx:.1f} {y(10 * lo):.1f}V{y(10 * hi):.1f}" stroke="{tone}"'
                            ' stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>')  # fmt: skip
     for p, xv, yv, cx, cy in dots:
-        tip = f"{p['repo']}: gain {_pts(yv, None)}, {xlabel} {xfmt(xv)}"
+        tip = f"{p['repo']}: gain {_pts(yv, None)}; {xlabel.split(',')[0].split(':')[0]}: {xfmt(xv)}"
         out.append(  # a surface ring keeps overlapping dots apart
             f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="7" fill="{_tone(p) if highlight else VIOLET}" stroke="{WHITE}"'
             f' stroke-width="2"><title>{_esc(tip)}</title></circle>'
@@ -594,6 +606,7 @@ def quality_vs_cost(repos: list[dict], guardrail: float = 3.0, meta: dict | None
         xticks=[float(i) for i in range(0, int(xmax) + 1, step)],
         xfmt=lambda v: f"{v:g}×",
         title="Quality against cost",
+        highlight=True,
         notes=["Fresh tokens: input, cache writes and output per run (cache reads re-count the same context).",
                f"Above {guardrail:g}× Claude alone a repo carries a cost flag; below, cost is not in the verdict."],
         vline=guardrail,
@@ -612,8 +625,7 @@ def trigger_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str:
                + (f"; {never} never did" if never else "")
                + (f". Rank correlation between firing and gain: {rho:.2f}." if rho is not None else "."))  # fmt: skip
     meta = meta or {}
-    notes = ["Each point is a repo, its gain over all the tasks.",
-             "Violet: better than Claude alone. Gray: can't be told apart from it."]  # fmt: skip
+    notes = ["Each point is a repo, its gain over all the tasks.", _colour_note(repos)]
     return _scatter(
         repos,
         f=f or fonts(),
@@ -662,7 +674,7 @@ def stars_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str | 
         title="Do stars predict the gain?",
         subtitle=sub,
         notes=["Stars noted when each repo was pinned for the edition. With 10 repos, an observation, not a law.",
-               "Violet: better than Claude alone. Gray: can't be told apart from it."],
+               _colour_note(pts)],
         highlight=True,
     )  # fmt: skip
 
@@ -673,8 +685,9 @@ def stars_vs_gain(repos: list[dict], meta: dict | None = None, f=None) -> str | 
 def gain_by_task(
     per_task: list[dict], forced_per_task: list[dict] | None = None, meta: dict | None = None, f=None
 ) -> str | None:
-    """Per task: each repo's gain as a tick, their mean as installed (gray) and, where repos map a
-    skill to the task, the mean with those skills forced (violet). Rows sorted by the installed mean."""
+    """Per task: the mean gain of the repos as installed (gray) and, over the repos that map a skill
+    to the task, their mean as installed (ring) and with those skills forced (violet dot), so the bar
+    is what forcing changed for the same repos. Rows sorted by the installed mean."""
     f = f or fonts()
     meta = meta or {}
     names = meta.get("task_names") or {}
@@ -688,18 +701,21 @@ def gain_by_task(
                 base[g["task"]] = 10 * _num(g["baseline"])
     if not by_task:
         return None
-    forced: dict[str, list[float]] = {}
+    installed = {(g["arm"], g["task"]): 10 * _num(g["gain"]) for g in per_task if _num(g.get("gain")) is not None}
+    forced: dict[str, dict[str, float]] = {}  # task -> repo -> gain with its skills forced
     for g in forced_per_task or []:
-        v = _num(g.get("gain"))
-        if v is not None and g["task"] in by_task:
-            forced.setdefault(g["task"], []).append(10 * v)
+        v, arm = _num(g.get("gain")), g["arm"].removesuffix("--forced")
+        if v is not None and (arm, g["task"]) in installed:
+            forced.setdefault(g["task"], {})[arm] = 10 * v
     mean = {t: sum(v) / len(v) for t, v in by_task.items()}
-    fmean = {t: sum(v) / len(v) for t, v in forced.items()}
+    fmean = {t: sum(d.values()) / len(d) for t, d in forced.items()}
+    # The same repos as installed: the start of the violet bar, so it shows what forcing changed for them.
+    pmean = {t: sum(installed[(a, t)] for a in d) / len(d) for t, d in forced.items()}
     tasks = sorted(by_task, key=lambda t: -mean[t])
     row_h, top, label_w = 34, 196, 330
     cols = [W - MARGIN - 300, W - MARGIN - 190, W - MARGIN - 80]  # Claude alone, better / worse, forced n
     x0, x1 = MARGIN + label_w, cols[0] - 40
-    lo, hi = _axis([v for vs in by_task.values() for v in vs] + list(fmean.values()), -20.0, 20.0)
+    lo, hi = _axis(list(mean.values()) + list(fmean.values()) + list(pmean.values()), -10.0, 20.0)
     n = max(len(v) for v in by_task.values())
     worst, best = tasks[-1], tasks[0]
     below = sum(1 for v in by_task[worst] if v < 0)
@@ -709,7 +725,8 @@ def gain_by_task(
            + (f", where Claude alone scores {base[best]:.0f}." if best in base else "."))  # fmt: skip
     notes = [
         f"Gray: mean gain of the {n} repos as installed (Claude decides).",
-        "Violet: mean over the repos that map a skill to the task, with those skills forced.",
+        "Violet: the repos that map a skill to the task, from their mean as installed (ring) to their mean with"
+        " those skills forced (dot).",
         "Better/worse: how many repos score above / below Claude alone on the task, as installed.",
     ]
     h = top + len(tasks) * row_h + 92 + 24 * len(notes)
@@ -733,16 +750,20 @@ def gain_by_task(
         out.append(f["mono"](_short(f"{t} {_task_name(t, names) if t in names else ''}".strip(), 38), MARGIN, y + 5,
                              13.5, INK))  # fmt: skip
         if t in fmean:
-            out.append(f'<path d="M{sx(mean[t]):.1f} {y}H{sx(fmean[t]):.1f}" stroke="{VIOLET}" stroke-opacity="0.35"'
+            out.append(f'<path d="M{sx(pmean[t]):.1f} {y}H{sx(fmean[t]):.1f}" stroke="{VIOLET}" stroke-opacity="0.35"'
                        ' stroke-width="3"/>')  # fmt: skip
+            out.append(f'<circle cx="{sx(pmean[t]):.1f}" cy="{y}" r="5" fill="none" stroke="{VIOLET}"'
+                       f' stroke-width="1.6"><title>{t}, the same {len(forced[t])} repos as installed:'
+                       f" {_pts(pmean[t], None)}</title></circle>")  # fmt: skip
         out.append(
             f'<circle cx="{sx(mean[t]):.1f}" cy="{y}" r="6.5" fill="{GREY}" stroke="{WHITE}" stroke-width="2">'
             f"<title>{t}, as installed: {_pts(mean[t], None)} (mean of {len(by_task[t])})</title></circle>"
         )
         if t in fmean:
             out.append(f'<circle cx="{sx(fmean[t]):.1f}" cy="{y}" r="6.5" fill="{VIOLET}" stroke="{WHITE}"'
-                       f' stroke-width="2"><title>{t}, skills forced: {_pts(fmean[t], None)}'
-                       f" (mean of {len(forced[t])})</title></circle>")  # fmt: skip
+                       f' stroke-width="2"><title>{t}, skills forced: {_pts(fmean[t], None)} against'
+                       f" {_pts(pmean[t], None)} as installed, same {len(forced[t])} repos</title>"
+                       "</circle>")  # fmt: skip
         up = sum(1 for v in by_task[t] if v > 0)
         down = sum(1 for v in by_task[t] if v < 0)
         out.append(f["mono"]("—" if t not in base else f"{base[t]:.0f}", cols[0], y + 5, 13, MUTED))
@@ -752,8 +773,10 @@ def gain_by_task(
     out += [
         f'<circle cx="{MARGIN + 6}" cy="{ly}" r="6.5" fill="{GREY}"/>',
         f["sans"]("as installed (Claude decides)", MARGIN + 20, ly + 5, 14, MUTED),
-        f'<circle cx="{MARGIN + 250}" cy="{ly}" r="6.5" fill="{VIOLET}"/>',
-        f["sans"]("mapped skills forced", MARGIN + 264, ly + 5, 14, MUTED),
+        f'<circle cx="{MARGIN + 250}" cy="{ly}" r="5" fill="none" stroke="{VIOLET}" stroke-width="1.6"/>',
+        f'<path d="M{MARGIN + 255} {ly}H{MARGIN + 279}" stroke="{VIOLET}" stroke-opacity="0.35" stroke-width="3"/>',
+        f'<circle cx="{MARGIN + 284}" cy="{ly}" r="6.5" fill="{VIOLET}"/>',
+        f["sans"]("mapping repos: as installed → skills forced", MARGIN + 298, ly + 5, 14, MUTED),
     ]
     out += _notes(f, notes, ly + 40)
     return _card(h, "Gain over Claude alone per task, as installed and with the skills forced", out)
@@ -826,9 +849,13 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: lis
     loaded = sum(round(_num(r.get("forced_ran")) * _num(r.get("runs"))) for r in rows + pilot
                  if _num(r.get("forced_ran")) is not None and _num(r.get("runs")) is not None)  # fmt: skip
     forced_runs = sum(int(_num(r.get("runs")) or 0) for r in rows + pilot)
+    pilot_note = "; ".join(f"{_short(r['repo'], 30)}, {r.get('tasks')} tasks:"
+                           f" {_pts(10 * _num(r['forced_minus_installed']), None)}, no range" for r in pilot
+                           if _num(r.get("forced_minus_installed")) is not None)  # fmt: skip
     sub = []
     if diffs:
-        sub.append(f"Forcing moved the gain by {_pts(min(diffs), None)} to {_pts(max(diffs), None)} points;"
+        sub.append(f"Forcing moved the gain by {_pts(min(diffs), None)} to {_pts(max(diffs), None)} points"
+                   + (f" on the {len(rows)} repos with 3+ mapped tasks ({pilot_note})" if pilot_note else "") + ";"
                    + (f" {len(clear)} change{'' if len(clear) == 1 else 's'} clear of zero." if clear
                       else " no change clear of zero."))  # fmt: skip
     if forced_runs:
@@ -954,7 +981,8 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
     width, m = VERDICT_W, 64
     better = [r for r in rows if _group(r) == "yes"]
     worse = [r for r in rows if _group(r) == "no"]
-    ties = [r for r in rows if _group(r) not in ("yes", "no")]
+    ties = [r for r in rows if _group(r) == "tie"]
+    no_verdict = [r for r in rows if _group(r) == "n/a"]
     base = next((10 * _num(r["baseline_score"]) for r in rows if _num(r.get("baseline_score")) is not None), None)
     out = [f["mono"](f"pm-skills-benchmark · edition {meta.get('edition', '')}".strip(" ·"), m, 74, 20, FAINT)]
     k = len(better)
@@ -981,14 +1009,14 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
 
     strip_top, step = y + 58, 22
     strip_h = len(rows) * step
-    out.append(f["mono"]("gain over Claude alone, PM Index points · bar: likely range (95%)", m, y, 15, FAINT))
+    out.append(f["mono"]("gain over Claude alone, PM Index points · bar: likely range (95%)", m, y, 19, FAINT))
     v = lo
     while v <= hi:
         zero = v == 0
         dash = ' stroke-dasharray="5 4"' if zero else ""
         out.append(f'<path d="M{sx(v):.1f} {strip_top - 6}V{strip_top + strip_h}" stroke="{INK if zero else BORDER}"'
                    f' stroke-width="{1.6 if zero else 1}"{dash}/>')  # fmt: skip
-        out.append(f["mono"](_pts(v, 0), sx(v), strip_top + strip_h + 24, 14, FAINT, "middle"))
+        out.append(f["mono"](_pts(v, 0), sx(v), strip_top + strip_h + 28, 19, FAINT, "middle"))
         v += 10
     for i, r in enumerate(sorted(rows, key=lambda r: -_num(r["gain"]))):
         cy = strip_top + i * step + 8
@@ -1001,17 +1029,18 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
             f'<circle cx="{sx(g):.1f}" cy="{cy}" r="6" fill="{tone}" stroke="{WHITE}" stroke-width="1.5">'
             f"<title>{_esc(r['repo'])}: {_pts(g, None)}</title></circle>"
         )
-        if _group(r) == "yes":  # named: right of its range if it fits, else just above it
+        if _group(r) == "yes":  # named: right of its range, else left of it, else the name only in the box below
             name = _short(r["repo"], 34)
             end = sx(10 * ghi) if ghi is not None else sx(g)
             start = sx(10 * glo) if glo is not None else sx(g)
-            if end + 12 + f["mono"].width(name, 14) <= width - m:
-                out.append(f["mono"](name, end + 12, cy + 5, 14, VIOLET))
-            else:
-                out.append(f["mono"](name, start, cy - 12, 14, VIOLET))
+            nw = f["mono"].width(name, 17)
+            if end + 12 + nw <= width - m:
+                out.append(f["mono"](name, end + 12, cy + 6, 17, VIOLET))
+            elif start - 12 - nw >= m and start - 12 - nw > sx(0) + 6:
+                out.append(f["mono"](name, start - 12, cy + 6, 17, VIOLET, "end"))
     label = "Claude alone" + (f" · {base:.0f}/100" if base is not None else "")
-    out.append(f["mono"](label, sx(0) - 8, strip_top - 14, 14, INK, "end"))
-    y = strip_top + strip_h + 64
+    out.append(f["mono"](label, sx(0) - 8, strip_top - 16, 19, INK, "end"))
+    y = strip_top + strip_h + 72
 
     def card(title, body, fill, stroke, ink):
         nonlocal y
@@ -1044,6 +1073,9 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
             parts.append(text)
         card(f"Better than Claude alone, as installed: {len(better)}", ". ".join(parts) + ".", "#EFE7FD", VIOLET,
              INK)  # fmt: skip
+    if no_verdict:
+        card(f"No verdict, under 3 tasks: {len(no_verdict)}", ", ".join(_short(r["repo"], 40) for r in no_verdict)
+             + ".", WHITE, BORDER, INK)  # fmt: skip
     if ties:
         gains = [10 * _num(r["gain"]) for r in ties]
         body = (f"Gains from {_pts(min(gains), None)} to {_pts(max(gains), None)} points; every range crosses zero."
@@ -1066,13 +1098,19 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
     if forced:
         installed = {r["repo"]: _group(r) for r in rows}
         only = [r for r in forced if r.get("beats_baseline") == "yes" and installed.get(r["repo"]) != "yes"]
-        diffs = [10 * _num(r["forced_minus_installed"]) for r in forced
-                 if _num(r.get("forced_minus_installed")) is not None and r.get("interval_unit") != "runs"]  # fmt: skip
+        scored = [r for r in forced if r.get("interval_unit") != "runs"]  # 3+ mapped tasks: a range and a verdict
+        pilot = [r for r in forced if r.get("interval_unit") == "runs"]
+        diffs = [
+            10 * _num(r["forced_minus_installed"]) for r in scored if _num(r.get("forced_minus_installed")) is not None
+        ]
         clear = [r for r in forced if _num(r.get("diff_low")) is not None
                  and (_num(r["diff_low"]) > 0 or _num(r["diff_high"]) < 0)]  # fmt: skip
         loaded = sum(round(_num(r["forced_ran"]) * _num(r["runs"])) for r in forced
                      if _num(r.get("forced_ran")) is not None and _num(r.get("runs")) is not None)  # fmt: skip
         runs = sum(int(_num(r.get("runs")) or 0) for r in forced)
+        aside = "; ".join(f"{_short(r['repo'].split('/')[0], 20)}, {r.get('tasks')} tasks,"
+                          f" {_pts(10 * _num(r['forced_minus_installed']), None)} with no range" for r in pilot
+                          if _num(r.get("forced_minus_installed")) is not None)  # fmt: skip
         body = ""
         if meta.get("repo_runs"):
             never = sum(1 for r in rows if _num(r.get("trigger_rate")) == 0)
@@ -1080,8 +1118,9 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
                      + (f"; {never} repos never fired one" if never else "") + ". ")  # fmt: skip
         if diffs:
             body += (f"Told to use them, they loaded in {loaded} of {runs} runs, and scores moved by"
-                     f" {_pts(min(diffs), None)} to {_pts(max(diffs), None)} points,"
-                     f" {len(clear) or 'none'} clear of zero.")  # fmt: skip
+                     f" {_pts(min(diffs), None)} to {_pts(max(diffs), None)} points"
+                     + (f" on the {len(scored)} repos with 3+ mapped tasks ({aside})" if aside else "")
+                     + f", {len(clear) or 'none'} clear of zero.")  # fmt: skip
         names = ", ".join(_short(r["repo"], 40) for r in only) if only else "none"
         card(f"Better only when told to use their skills: {names}", body.strip(), WHITE, BORDER, INK)
     tasks, per = meta.get("tasks"), meta.get("runs")
@@ -1094,9 +1133,12 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
     lines.append(" · ".join(p for p in ("same model family" if family else None,
                                          "human check pending" if status and status != "scored" else None,
                                          REPO_URL) if p))  # fmt: skip
+    small = 15.5
+    lines = [w for line in lines for w in _wrap(f["mono"], line, small, width - 2 * m)]
+    h = max(VERDICT_H, int(y + 30 + 26 * len(lines) + 70))  # grows when there are more boxes, never overlaps
     for i, line in enumerate(lines):
-        out.append(f["mono"](line, m, VERDICT_H - 92 + 26 * i, 15, FAINT))
-    return _card(VERDICT_H, f"{k} of {len(rows)} PM skill repos made Claude measurably better", out, width=width)
+        out.append(f["mono"](line, m, h - 70 - 26 * (len(lines) - i), small, FAINT))
+    return _card(h, f"{k} of {len(rows)} PM skill repos made Claude measurably better", out, width=width)
 
 
 def banner(path: Path, f=None) -> Path:
