@@ -35,12 +35,12 @@ aakashg-pm-claude-skills,T11,3,2,10,0100000100,True,False,,17d9c25a6165d045,b5a4
 aakashg-pm-claude-skills,T12,1,4,10,0010101010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,427db11a480fd776,8fc11711ad15a932
 aakashg-pm-claude-skills,T12,2,6,10,1011111000,True,False,,24febaa688f643f3,3b003d983a7d2c8a,b97414249cf9fb58,8fc11711ad15a932
 aakashg-pm-claude-skills,T12,3,5,10,0110111000,True,False,,24febaa688f643f3,3b003d983a7d2c8a,8fa795c145e75c1b,8fc11711ad15a932
-aakashg-pm-claude-skills--forced,T05,1,4,10,0100000111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,adac600938d81908,8fc11711ad15a932
-aakashg-pm-claude-skills--forced,T05,2,6,10,1111100100,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,69b5a1adde14f8b5,8fc11711ad15a932
-aakashg-pm-claude-skills--forced,T05,3,3,10,1000000101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,c727db7064def3dc,8fc11711ad15a932
-aakashg-pm-claude-skills--forced,T09,1,3,10,0001100100,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,7f299cac5678a2df,8fc11711ad15a932
-aakashg-pm-claude-skills--forced,T09,2,2,10,0000000101,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,83eff712b143640e,8fc11711ad15a932
-aakashg-pm-claude-skills--forced,T09,3,2,10,0000100100,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,32fc42898c9c17b2,8fc11711ad15a932
+aakashg-pm-claude-skills--forced,T05,1,6,10,1100010111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,6d1a8d0c50f5c7b4,8fc11711ad15a932
+aakashg-pm-claude-skills--forced,T05,2,4,10,1000110010,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,78ada17546818e0a,8fc11711ad15a932
+aakashg-pm-claude-skills--forced,T05,3,5,10,1100000111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,88d9b6a45265b1fb,8fc11711ad15a932
+aakashg-pm-claude-skills--forced,T09,1,5,10,0101100101,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,62b35ad6fd8481db,8fc11711ad15a932
+aakashg-pm-claude-skills--forced,T09,2,3,10,0100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,c641328e6aefcb2a,8fc11711ad15a932
+aakashg-pm-claude-skills--forced,T09,3,4,10,0001100101,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,29b4c77edf2c1d5d,8fc11711ad15a932
 alirezarezvani-claude-skills,T01,1,1,10,0000010000,True,False,,164d79d1f9aedf91,590e3715d66616dc,d2bd3e6136829eaa,8fc11711ad15a932
 alirezarezvani-claude-skills,T01,2,7,10,0111011011,True,False,,164d79d1f9aedf91,590e3715d66616dc,ca64e4ea8c90f1ec,8fc11711ad15a932
 alirezarezvani-claude-skills,T01,3,4,10,0100010011,True,False,,164d79d1f9aedf91,590e3715d66616dc,3bcb65c7e16e9955,8fc11711ad15a932
@@ -97,7 +97,7 @@ alirezarezvani-claude-skills--forced,T06,2,6,10,1110100011,True,False,,ffb835448
 alirezarezvani-claude-skills--forced,T06,3,6,10,1110001101,True,False,,ffb8354487a84424,d2f39323545eb3a4,8bf8ebcb70e803e3,8fc11711ad15a932
 alirezarezvani-claude-skills--forced,T07,1,5,10,1010010011,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,9c36a9986e4b4ebc,8fc11711ad15a932
 alirezarezvani-claude-skills--forced,T07,2,3,10,1000010010,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,c36f36da662b5515,8fc11711ad15a932
-alirezarezvani-claude-skills--forced,T07,3,6,10,1010010111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,b7341ff9ccc12e40,8fc11711ad15a932
+alirezarezvani-claude-skills--forced,T07,3,6,10,1010110110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,b7341ff9ccc12e40,8fc11711ad15a932
 alirezarezvani-claude-skills--forced,T08,1,6,10,0101010111,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,76a39237c3eaccbf,8fc11711ad15a932
 alirezarezvani-claude-skills--forced,T08,2,4,10,0101000101,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,73b6b1edbf92387e,8fc11711ad15a932
 alirezarezvani-claude-skills--forced,T08,3,6,10,0110011101,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,86905adb5ce1a321,8fc11711ad15a932
@@ -257,9 +257,9 @@ deanpeters-product-manager-skills--forced,T04,3,4,10,0010011001,True,False,,feeb
 deanpeters-product-manager-skills--forced,T05,1,7,10,1100101111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,2d7a2bf0eb7b4344,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T05,2,2,10,1100000000,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,ed8c3d648f95f46c,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T05,3,6,10,1010100111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,a2f480f8dd2b28c6,8fc11711ad15a932
-deanpeters-product-manager-skills--forced,T06,1,2,10,0011000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,0366d55c70a10617,8fc11711ad15a932
-deanpeters-product-manager-skills--forced,T06,2,1,10,0010000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,a86f6331d4ecc194,8fc11711ad15a932
-deanpeters-product-manager-skills--forced,T06,3,5,10,1010110001,True,False,,ffb8354487a84424,d2f39323545eb3a4,a8bb7896036e7525,8fc11711ad15a932
+deanpeters-product-manager-skills--forced,T06,1,3,10,0011000001,True,False,,ffb8354487a84424,d2f39323545eb3a4,0366d55c70a10617,8fc11711ad15a932
+deanpeters-product-manager-skills--forced,T06,2,0,10,0000000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,a86f6331d4ecc194,8fc11711ad15a932
+deanpeters-product-manager-skills--forced,T06,3,4,10,1010110000,True,False,,ffb8354487a84424,d2f39323545eb3a4,a8bb7896036e7525,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T07,1,6,10,1110000111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,7e9fe5b161955fa3,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T07,2,4,10,1000110010,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,c544e4cd7b402d9f,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T07,3,6,10,1010110011,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,904c2a35b1709570,8fc11711ad15a932
@@ -267,7 +267,7 @@ deanpeters-product-manager-skills--forced,T08,1,2,10,0000001100,True,False,,7a05
 deanpeters-product-manager-skills--forced,T08,2,2,10,0100000100,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,7237ad8535d4b31f,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T08,3,3,10,0110000001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,90b55b7ffcf768f9,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T10,1,5,10,1001101001,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,cc160120fd1911b8,8fc11711ad15a932
-deanpeters-product-manager-skills--forced,T10,2,2,10,1000010000,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,a3d110afd6519973,8fc11711ad15a932
+deanpeters-product-manager-skills--forced,T10,2,3,10,1000010001,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,a3d110afd6519973,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T10,3,1,10,0000000001,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,afe01e9bdbdfc648,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T12,1,3,10,0010000011,True,False,,24febaa688f643f3,3b003d983a7d2c8a,fc71c694b5063bdd,8fc11711ad15a932
 deanpeters-product-manager-skills--forced,T12,2,3,10,0010010010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,0e18ce7014dc94c9,8fc11711ad15a932
@@ -308,36 +308,36 @@ digidai-product-manager-skills,T11,3,3,10,0110000100,True,False,,17d9c25a6165d04
 digidai-product-manager-skills,T12,1,4,10,0110101000,True,False,,24febaa688f643f3,3b003d983a7d2c8a,582b7be08d8b7a7b,8fc11711ad15a932
 digidai-product-manager-skills,T12,2,6,10,0110101011,True,False,,24febaa688f643f3,3b003d983a7d2c8a,c8ec3976edf8d2b6,8fc11711ad15a932
 digidai-product-manager-skills,T12,3,5,10,0010101110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,a595395515cfb7ed,8fc11711ad15a932
-digidai-product-manager-skills--forced,T01,1,3,10,0100011000,True,False,,164d79d1f9aedf91,590e3715d66616dc,74e13497aea47dc5,8fc11711ad15a932
-digidai-product-manager-skills--forced,T01,2,4,10,0010010101,True,False,,164d79d1f9aedf91,590e3715d66616dc,c8a204acf56dc5f3,8fc11711ad15a932
-digidai-product-manager-skills--forced,T01,3,4,10,0110010001,True,False,,164d79d1f9aedf91,590e3715d66616dc,3dcce0d28da7d36c,8fc11711ad15a932
-digidai-product-manager-skills--forced,T02,1,2,10,0000100010,True,False,,404b41d680429d79,f2a7068af74142e2,37e21bbdf4368cd7,8fc11711ad15a932
-digidai-product-manager-skills--forced,T02,2,2,10,0000000011,True,False,,404b41d680429d79,f2a7068af74142e2,173492bf867c2a85,8fc11711ad15a932
-digidai-product-manager-skills--forced,T02,3,3,10,0000100011,True,False,,404b41d680429d79,f2a7068af74142e2,7fa4382d1f0512b7,8fc11711ad15a932
-digidai-product-manager-skills--forced,T03,1,3,10,0000001011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,329f9eb69f2c3810,8fc11711ad15a932
-digidai-product-manager-skills--forced,T03,2,3,10,1000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,1d47f3080e925337,8fc11711ad15a932
-digidai-product-manager-skills--forced,T03,3,2,10,0000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,78bcb9cdfc7a880e,8fc11711ad15a932
-digidai-product-manager-skills--forced,T04,1,5,10,0010011011,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,47c5d32b57c66736,8fc11711ad15a932
-digidai-product-manager-skills--forced,T04,2,5,10,1000001111,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,b158183704203925,8fc11711ad15a932
-digidai-product-manager-skills--forced,T04,3,6,10,1010010111,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,fcc19c73aba271c9,8fc11711ad15a932
-digidai-product-manager-skills--forced,T05,1,3,10,1010000100,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,272b08ee6515e8be,8fc11711ad15a932
-digidai-product-manager-skills--forced,T05,2,1,10,0000000100,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,752fa60af1503799,8fc11711ad15a932
-digidai-product-manager-skills--forced,T05,3,3,10,1100000100,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,9763e8927883e06d,8fc11711ad15a932
-digidai-product-manager-skills--forced,T06,1,5,10,1010110100,True,False,,ffb8354487a84424,d2f39323545eb3a4,bb380b8f6c3df305,8fc11711ad15a932
-digidai-product-manager-skills--forced,T06,2,3,10,1000010100,True,False,,ffb8354487a84424,d2f39323545eb3a4,e6dbbbed0d1503f5,8fc11711ad15a932
-digidai-product-manager-skills--forced,T06,3,5,10,1011010001,True,False,,ffb8354487a84424,d2f39323545eb3a4,48d6512c9b40eb84,8fc11711ad15a932
-digidai-product-manager-skills--forced,T07,1,4,10,0110100010,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,a370b05a74e6beaa,8fc11711ad15a932
-digidai-product-manager-skills--forced,T07,2,4,10,1010000110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,49d5a1f284339c7b,8fc11711ad15a932
-digidai-product-manager-skills--forced,T07,3,5,10,0110100011,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,4ed72014dbb04f3a,8fc11711ad15a932
-digidai-product-manager-skills--forced,T08,1,3,10,0001100100,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,faed978c05e08d68,8fc11711ad15a932
-digidai-product-manager-skills--forced,T08,2,3,10,0110000100,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,6994fa5b09069580,8fc11711ad15a932
-digidai-product-manager-skills--forced,T08,3,3,10,0001001001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,4c7962589ccd8a5a,8fc11711ad15a932
-digidai-product-manager-skills--forced,T11,1,1,10,1000000000,True,False,,17d9c25a6165d045,b5a495e687fb4187,a6a3777ebc10e4a9,8fc11711ad15a932
-digidai-product-manager-skills--forced,T11,2,2,10,0110000000,True,False,,17d9c25a6165d045,b5a495e687fb4187,495a24b5570dfd5f,8fc11711ad15a932
-digidai-product-manager-skills--forced,T11,3,6,10,0100110111,True,False,,17d9c25a6165d045,b5a495e687fb4187,730778e829aa23c6,8fc11711ad15a932
-digidai-product-manager-skills--forced,T12,1,4,10,0110010010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,4df8b665c2ae3dfc,8fc11711ad15a932
-digidai-product-manager-skills--forced,T12,2,3,10,0010100010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,10d8e9246547421b,8fc11711ad15a932
-digidai-product-manager-skills--forced,T12,3,5,10,0110101001,True,False,,24febaa688f643f3,3b003d983a7d2c8a,57a1a030cb9f935e,8fc11711ad15a932
+digidai-product-manager-skills--forced,T01,1,4,10,0110010001,True,False,,164d79d1f9aedf91,590e3715d66616dc,47bd9ace13a5353b,8fc11711ad15a932
+digidai-product-manager-skills--forced,T01,2,4,10,0010011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,d6bd3e54c8f49cfa,8fc11711ad15a932
+digidai-product-manager-skills--forced,T01,3,4,10,1110010000,True,False,,164d79d1f9aedf91,590e3715d66616dc,bd278cbb35e97e87,8fc11711ad15a932
+digidai-product-manager-skills--forced,T02,1,2,10,0000001010,True,False,,404b41d680429d79,f2a7068af74142e2,efc774553125008b,8fc11711ad15a932
+digidai-product-manager-skills--forced,T02,2,2,10,0001000001,True,False,,404b41d680429d79,f2a7068af74142e2,d01e2574e13d24e4,8fc11711ad15a932
+digidai-product-manager-skills--forced,T02,3,5,10,1000100111,True,False,,404b41d680429d79,f2a7068af74142e2,ff1a69a31cd9f59c,8fc11711ad15a932
+digidai-product-manager-skills--forced,T03,1,4,10,1000010101,True,False,,94a4f424f95ed2d0,8c713885f948d22d,5bfc788b498ea681,8fc11711ad15a932
+digidai-product-manager-skills--forced,T03,2,3,10,1000000110,True,False,,94a4f424f95ed2d0,8c713885f948d22d,1fc75c64a11452b5,8fc11711ad15a932
+digidai-product-manager-skills--forced,T03,3,0,10,0000000000,True,False,,94a4f424f95ed2d0,8c713885f948d22d,f5e00b15a5059de2,8fc11711ad15a932
+digidai-product-manager-skills--forced,T04,1,3,10,0000001011,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,9817302acd8c2165,8fc11711ad15a932
+digidai-product-manager-skills--forced,T04,2,5,10,1011110000,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,02403fdb58d46a84,8fc11711ad15a932
+digidai-product-manager-skills--forced,T04,3,6,10,1100011011,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,4c390bc0d580ff9b,8fc11711ad15a932
+digidai-product-manager-skills--forced,T05,1,4,10,1000100110,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,41a7a97ea0a284a2,8fc11711ad15a932
+digidai-product-manager-skills--forced,T05,2,6,10,1100100111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,2ddbb960beade7da,8fc11711ad15a932
+digidai-product-manager-skills--forced,T05,3,7,10,1110100111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,d01e68c23f6719b8,8fc11711ad15a932
+digidai-product-manager-skills--forced,T06,1,4,10,1110100000,True,False,,ffb8354487a84424,d2f39323545eb3a4,86afe1ad2659ac4e,8fc11711ad15a932
+digidai-product-manager-skills--forced,T06,2,6,10,1110100110,True,False,,ffb8354487a84424,d2f39323545eb3a4,3e7c57d30b660f5f,8fc11711ad15a932
+digidai-product-manager-skills--forced,T06,3,3,10,0000110001,True,False,,ffb8354487a84424,d2f39323545eb3a4,61a1ad8a035527bf,8fc11711ad15a932
+digidai-product-manager-skills--forced,T07,1,7,10,1010110111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,4010e0c5cd8e808b,8fc11711ad15a932
+digidai-product-manager-skills--forced,T07,2,5,10,1011010010,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,244cf1478cc37046,8fc11711ad15a932
+digidai-product-manager-skills--forced,T07,3,4,10,0000110110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,c4d4a0e33e1b9788,8fc11711ad15a932
+digidai-product-manager-skills--forced,T08,1,2,10,0000001100,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,1f972119ef288688,8fc11711ad15a932
+digidai-product-manager-skills--forced,T08,2,2,10,0101000000,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,b74ad589541291c2,8fc11711ad15a932
+digidai-product-manager-skills--forced,T08,3,3,10,0010001001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,9fa7db236158083a,8fc11711ad15a932
+digidai-product-manager-skills--forced,T11,1,1,10,0000000010,True,False,,17d9c25a6165d045,b5a495e687fb4187,c05237c6302ac85d,8fc11711ad15a932
+digidai-product-manager-skills--forced,T11,2,5,10,0100111010,True,False,,17d9c25a6165d045,b5a495e687fb4187,bbfd6c3464a17771,8fc11711ad15a932
+digidai-product-manager-skills--forced,T11,3,7,10,1101110110,True,False,,17d9c25a6165d045,b5a495e687fb4187,315a57245d013a2a,8fc11711ad15a932
+digidai-product-manager-skills--forced,T12,1,6,10,1110110010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,9b0ae1ff9119b3f6,8fc11711ad15a932
+digidai-product-manager-skills--forced,T12,2,5,10,0110110100,True,False,,24febaa688f643f3,3b003d983a7d2c8a,07dc36107b32bfe3,8fc11711ad15a932
+digidai-product-manager-skills--forced,T12,3,5,10,0110110010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,d4ed57a4d89f203b,8fc11711ad15a932
 mohitagw15856-pm-claude-skills,T01,1,6,10,1110011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,6a71fa1058bdb090,8fc11711ad15a932
 mohitagw15856-pm-claude-skills,T01,2,6,10,0110011011,True,False,,164d79d1f9aedf91,590e3715d66616dc,aba2eb5d8c7968c7,8fc11711ad15a932
 mohitagw15856-pm-claude-skills,T01,3,4,10,0010011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,b434481e35ac8da7,8fc11711ad15a932
@@ -380,7 +380,7 @@ mohitagw15856-pm-claude-skills--forced,T01,3,5,10,0001111001,True,False,,164d79d
 mohitagw15856-pm-claude-skills--forced,T02,1,3,10,0001000011,True,False,,404b41d680429d79,f2a7068af74142e2,c0eccf7e23934610,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T02,2,3,10,0000100011,True,False,,404b41d680429d79,f2a7068af74142e2,d0cba632c4c588a2,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T02,3,6,10,0001101111,True,False,,404b41d680429d79,f2a7068af74142e2,4eec954b7698fc02,8fc11711ad15a932
-mohitagw15856-pm-claude-skills--forced,T03,1,4,10,0110001100,True,False,,94a4f424f95ed2d0,8c713885f948d22d,27a4d0313f63ab2c,8fc11711ad15a932
+mohitagw15856-pm-claude-skills--forced,T03,1,5,10,0110001110,True,False,,94a4f424f95ed2d0,8c713885f948d22d,27a4d0313f63ab2c,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T03,2,2,10,1100000000,True,False,,94a4f424f95ed2d0,8c713885f948d22d,1c9de136f4711501,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T03,3,3,10,0000000111,True,False,,94a4f424f95ed2d0,8c713885f948d22d,153aa1c852e6209f,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T05,1,6,10,1010101101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,6e16d8583e9132f6,8fc11711ad15a932
@@ -391,7 +391,7 @@ mohitagw15856-pm-claude-skills--forced,T06,2,2,10,0010000100,True,False,,ffb8354
 mohitagw15856-pm-claude-skills--forced,T06,3,1,10,1000000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,76409fd476014682,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T07,1,7,10,0110011111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,de1a9e26a9013b8d,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T07,2,5,10,1010010110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,8325f4f98b3c990f,8fc11711ad15a932
-mohitagw15856-pm-claude-skills--forced,T07,3,5,10,1010100011,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,e0726f1f92b276a4,8fc11711ad15a932
+mohitagw15856-pm-claude-skills--forced,T07,3,4,10,1010100010,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,e0726f1f92b276a4,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T08,1,2,10,0000001001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,3f24a594f2eb0408,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T08,2,3,10,0100000011,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,c04eb23a8d9e5805,8fc11711ad15a932
 mohitagw15856-pm-claude-skills--forced,T08,3,1,10,0000000001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,1ef1a9510a14e35b,8fc11711ad15a932
@@ -449,13 +449,13 @@ phuryn-pm-skills--forced,T01,3,2,10,0010010000,True,False,,164d79d1f9aedf91,590e
 phuryn-pm-skills--forced,T02,1,4,10,0001100011,True,False,,404b41d680429d79,f2a7068af74142e2,5bc13fee9e5b2f01,8fc11711ad15a932
 phuryn-pm-skills--forced,T02,2,4,10,0001100011,True,False,,404b41d680429d79,f2a7068af74142e2,1c22132a946446d8,8fc11711ad15a932
 phuryn-pm-skills--forced,T02,3,3,10,0000001101,True,False,,404b41d680429d79,f2a7068af74142e2,ccd52bcb6b80a594,8fc11711ad15a932
-phuryn-pm-skills--forced,T03,1,1,10,1000000000,True,False,,94a4f424f95ed2d0,8c713885f948d22d,13367b1551a22543,8fc11711ad15a932
+phuryn-pm-skills--forced,T03,1,2,10,1000000001,True,False,,94a4f424f95ed2d0,8c713885f948d22d,13367b1551a22543,8fc11711ad15a932
 phuryn-pm-skills--forced,T03,2,2,10,0000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,830eba6b9c7bf45b,8fc11711ad15a932
 phuryn-pm-skills--forced,T03,3,3,10,0000010011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,585be46fcb4dbc67,8fc11711ad15a932
 phuryn-pm-skills--forced,T05,1,3,10,0110000100,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,a6c10007b7bbf2b1,8fc11711ad15a932
 phuryn-pm-skills--forced,T05,2,7,10,1110100111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,d968d06d688271f1,8fc11711ad15a932
 phuryn-pm-skills--forced,T05,3,6,10,1110000111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,d90902fa06bec4ca,8fc11711ad15a932
-phuryn-pm-skills--forced,T06,1,2,10,1000000001,True,False,,ffb8354487a84424,d2f39323545eb3a4,5ae5d64da5355671,8fc11711ad15a932
+phuryn-pm-skills--forced,T06,1,1,10,1000000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,5ae5d64da5355671,8fc11711ad15a932
 phuryn-pm-skills--forced,T06,2,1,10,0010000000,True,False,,ffb8354487a84424,d2f39323545eb3a4,93e16db41640f2f7,8fc11711ad15a932
 phuryn-pm-skills--forced,T06,3,4,10,1010010001,True,False,,ffb8354487a84424,d2f39323545eb3a4,41c77f04bdaf7998,8fc11711ad15a932
 phuryn-pm-skills--forced,T07,1,5,10,1010110010,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,ef7a501bc5737dc1,8fc11711ad15a932
@@ -519,7 +519,7 @@ product-on-purpose-pm-skills--forced,T03,1,3,10,0000010101,True,False,,94a4f424f
 product-on-purpose-pm-skills--forced,T03,2,3,10,1000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,991d66a2811076f6,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T03,3,3,10,1000010001,True,False,,94a4f424f95ed2d0,8c713885f948d22d,696cc63a816d12b5,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T05,1,7,10,1110001111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,32f2f90985da6171,8fc11711ad15a932
-product-on-purpose-pm-skills--forced,T05,2,7,10,1100101111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,8bc5b5372b747a78,8fc11711ad15a932
+product-on-purpose-pm-skills--forced,T05,2,6,10,1000101111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,8bc5b5372b747a78,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T05,3,7,10,1110001111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,d5af1edbec5db264,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T06,1,4,10,1010001010,True,False,,ffb8354487a84424,d2f39323545eb3a4,e45858a029e0bc8b,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T06,2,5,10,1111000100,True,False,,ffb8354487a84424,d2f39323545eb3a4,789ba6dc3bf7808b,8fc11711ad15a932
@@ -527,7 +527,7 @@ product-on-purpose-pm-skills--forced,T06,3,7,10,1110110110,True,False,,ffb835448
 product-on-purpose-pm-skills--forced,T07,1,5,10,1010010110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,caf2fc4282845af9,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T07,2,7,10,1100110111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,b907ec9119a4cd4d,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T07,3,6,10,1010010111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,948fbacf593d9dfb,8fc11711ad15a932
-product-on-purpose-pm-skills--forced,T09,1,3,10,1000100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,127bf0b16362178c,8fc11711ad15a932
+product-on-purpose-pm-skills--forced,T09,1,3,10,1100100000,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,127bf0b16362178c,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T09,2,2,10,1000100000,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,5681a80f32847933,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T09,3,4,10,1100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,bce8bfdb55ae50f5,8fc11711ad15a932
 product-on-purpose-pm-skills--forced,T10,1,5,10,1001011010,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,e3b8f4a773079849,8fc11711ad15a932
@@ -575,7 +575,7 @@ productfculty-aipm-pm-copilot-by-product-faculty,T11,3,7,10,0111011101,True,Fals
 productfculty-aipm-pm-copilot-by-product-faculty,T12,1,2,10,0000100100,True,False,,24febaa688f643f3,3b003d983a7d2c8a,4da55db88f8fe9a4,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty,T12,2,5,10,0010110110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,ab1b381a836a06c5,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty,T12,3,5,10,0010100111,True,False,,24febaa688f643f3,3b003d983a7d2c8a,f27ffd2e9728b3da,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T01,1,5,10,0011011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,ebaff602dfd1c79e,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T01,1,4,10,0011010001,True,False,,164d79d1f9aedf91,590e3715d66616dc,ebaff602dfd1c79e,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T01,2,4,10,0010011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,6002a8309331c9de,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T01,3,3,10,0100010001,True,False,,164d79d1f9aedf91,590e3715d66616dc,32d3dd1822e4a427,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T02,1,3,10,0000000111,True,False,,404b41d680429d79,f2a7068af74142e2,f7ef45a2375b75ca,8fc11711ad15a932
@@ -583,14 +583,14 @@ productfculty-aipm-pm-copilot-by-product-faculty--forced,T02,2,4,10,0001001011,T
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T02,3,1,10,0000000010,True,False,,404b41d680429d79,f2a7068af74142e2,0156f94304727ef3,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T03,1,2,10,0000000110,True,False,,94a4f424f95ed2d0,8c713885f948d22d,cbf0768be149e36a,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T03,2,2,10,0100000001,True,False,,94a4f424f95ed2d0,8c713885f948d22d,784b0dfae818fead,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T03,3,3,10,0000000111,True,False,,94a4f424f95ed2d0,8c713885f948d22d,d7c8237983e18d37,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T03,3,4,10,0000001111,True,False,,94a4f424f95ed2d0,8c713885f948d22d,d7c8237983e18d37,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T04,1,5,10,0000011111,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,e5441eb7a97fdafc,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T04,2,3,10,0000011100,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,ddd7bbad0a31ba58,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T04,3,4,10,1000110001,True,False,,feeb90e0d7eab811,765ef0d9f5f7fbf5,2d4f008a41a5e89a,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T05,1,6,10,1100100111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,aeb7652a913a6f1e,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T05,2,2,10,0100000100,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,8af0fee900286d04,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T05,3,4,10,1000100101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,9a01830b5eb0de20,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T06,1,5,10,1010100101,True,False,,ffb8354487a84424,d2f39323545eb3a4,c78aada792f91fac,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T06,1,6,10,1010101101,True,False,,ffb8354487a84424,d2f39323545eb3a4,c78aada792f91fac,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T06,2,4,10,1010100100,True,False,,ffb8354487a84424,d2f39323545eb3a4,66b3b44d1df7d275,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T06,3,3,10,1010000001,True,False,,ffb8354487a84424,d2f39323545eb3a4,24fc221ca4495285,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T07,1,4,10,1010010100,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,21a321cbfd4ba81e,8fc11711ad15a932
@@ -599,12 +599,12 @@ productfculty-aipm-pm-copilot-by-product-faculty--forced,T07,3,4,10,1010010010,T
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T09,1,2,10,1000100000,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,cd89282229e8be16,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T09,2,4,10,1100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,5a1f8345f6b69203,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T09,3,4,10,1101000001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,60939b8d0dbe5da1,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,1,6,10,1001111010,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,db1dc3a5af991fb4,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,2,5,10,0001110011,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,3237ee586e493eb4,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,1,6,10,1000111011,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,db1dc3a5af991fb4,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,3237ee586e493eb4,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T10,3,6,10,1001011011,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,e1e0942de40cc17f,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,1,8,10,0111111011,True,False,,24febaa688f643f3,3b003d983a7d2c8a,c2790f2f7b705c12,8fc11711ad15a932
 productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,2,6,10,0111010110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,4e53e00af8db27d3,8fc11711ad15a932
-productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,3,6,10,0011110110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,33e187fc1aacf945,8fc11711ad15a932
+productfculty-aipm-pm-copilot-by-product-faculty--forced,T12,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,33e187fc1aacf945,8fc11711ad15a932
 refoundai-lenny-skills,T01,1,3,10,0100011000,True,False,,164d79d1f9aedf91,590e3715d66616dc,7c3bce756afb2223,8fc11711ad15a932
 refoundai-lenny-skills,T01,2,2,10,0000011000,True,False,,164d79d1f9aedf91,590e3715d66616dc,8769adb065512e7c,8fc11711ad15a932
 refoundai-lenny-skills,T01,3,4,10,0010011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,d6cc68134195f7b3,8fc11711ad15a932
@@ -641,36 +641,36 @@ refoundai-lenny-skills,T11,3,4,10,0101000011,True,False,,17d9c25a6165d045,b5a495
 refoundai-lenny-skills,T12,1,4,10,0010101010,True,False,,24febaa688f643f3,3b003d983a7d2c8a,4bed703594140106,8fc11711ad15a932
 refoundai-lenny-skills,T12,2,3,10,0110100000,True,False,,24febaa688f643f3,3b003d983a7d2c8a,f659ec943a52bec3,8fc11711ad15a932
 refoundai-lenny-skills,T12,3,3,10,0010000110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,590a817014a8bd62,8fc11711ad15a932
-refoundai-lenny-skills--forced,T01,1,4,10,0010011001,True,False,,164d79d1f9aedf91,590e3715d66616dc,b41fe4f13d66601d,8fc11711ad15a932
-refoundai-lenny-skills--forced,T01,2,4,10,0010010011,True,False,,164d79d1f9aedf91,590e3715d66616dc,522efdeda3eb4e18,8fc11711ad15a932
-refoundai-lenny-skills--forced,T01,3,3,10,0010000011,True,False,,164d79d1f9aedf91,590e3715d66616dc,3d6b4a02d4e3acd0,8fc11711ad15a932
-refoundai-lenny-skills--forced,T02,1,4,10,0000101011,True,False,,404b41d680429d79,f2a7068af74142e2,99b042ba1a6e1049,8fc11711ad15a932
-refoundai-lenny-skills--forced,T02,2,7,10,1001101111,True,False,,404b41d680429d79,f2a7068af74142e2,6de70bae5b9070f1,8fc11711ad15a932
-refoundai-lenny-skills--forced,T02,3,4,10,1000100110,True,False,,404b41d680429d79,f2a7068af74142e2,6308dd43b78c853a,8fc11711ad15a932
-refoundai-lenny-skills--forced,T03,1,1,10,1000000000,True,False,,94a4f424f95ed2d0,8c713885f948d22d,8cf5697a2031915e,8fc11711ad15a932
-refoundai-lenny-skills--forced,T03,2,4,10,0000001111,True,False,,94a4f424f95ed2d0,8c713885f948d22d,5c8806b3958f6fc8,8fc11711ad15a932
-refoundai-lenny-skills--forced,T03,3,3,10,1000000011,True,False,,94a4f424f95ed2d0,8c713885f948d22d,46208379662d5863,8fc11711ad15a932
-refoundai-lenny-skills--forced,T05,1,6,10,0110101110,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,cc71841c463f57a9,8fc11711ad15a932
-refoundai-lenny-skills--forced,T05,2,5,10,1000001111,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,81a895426666725a,8fc11711ad15a932
-refoundai-lenny-skills--forced,T05,3,5,10,1100100101,True,False,,1f7b74e09a59e10e,79d0ef1d9fdb86a6,7275d2f5ea81ca13,8fc11711ad15a932
-refoundai-lenny-skills--forced,T06,1,4,10,1110000010,True,False,,ffb8354487a84424,d2f39323545eb3a4,3991091af8ecce4d,8fc11711ad15a932
-refoundai-lenny-skills--forced,T06,2,6,10,1110110100,True,False,,ffb8354487a84424,d2f39323545eb3a4,7712ffcdfc4a8ec3,8fc11711ad15a932
-refoundai-lenny-skills--forced,T06,3,5,10,1110000110,True,False,,ffb8354487a84424,d2f39323545eb3a4,1c4066d02d9b4dc1,8fc11711ad15a932
-refoundai-lenny-skills--forced,T07,1,4,10,1000100110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,47f7ae29271c88c8,8fc11711ad15a932
-refoundai-lenny-skills--forced,T07,2,5,10,0010110110,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,ab9f7bfd19fffabc,8fc11711ad15a932
-refoundai-lenny-skills--forced,T07,3,8,10,1110110111,True,False,,f22dfd9c41b121d0,476c1dd31ded5158,8bd8b2d01df44d5d,8fc11711ad15a932
-refoundai-lenny-skills--forced,T08,1,4,10,0101001001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,bac2a24c5ddc8984,8fc11711ad15a932
-refoundai-lenny-skills--forced,T08,2,3,10,0001010001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,58c392ea4ae85f36,8fc11711ad15a932
-refoundai-lenny-skills--forced,T08,3,3,10,0100010001,True,False,,7a0544d002f974e4,7d0274ccc15cdbb5,b75f18ef7030b292,8fc11711ad15a932
-refoundai-lenny-skills--forced,T09,1,4,10,1100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,94341702e3d9b734,8fc11711ad15a932
-refoundai-lenny-skills--forced,T09,2,5,10,1101100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,a18d33325ef160ee,8fc11711ad15a932
-refoundai-lenny-skills--forced,T09,3,4,10,1100100001,True,False,,ab1fda6cf3315f32,f84083c3228c1de4,d0798def23f5366f,8fc11711ad15a932
-refoundai-lenny-skills--forced,T10,1,5,10,1001111000,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,353d135a678891fc,8fc11711ad15a932
-refoundai-lenny-skills--forced,T10,2,6,10,1001111001,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,c5a48e81559f6f16,8fc11711ad15a932
-refoundai-lenny-skills--forced,T10,3,4,10,1001010001,True,False,,a17ec9c4c439ee49,9f5a2e8cccaf269d,460bd2ef1f10e644,8fc11711ad15a932
-refoundai-lenny-skills--forced,T11,1,3,10,0010010010,True,False,,17d9c25a6165d045,b5a495e687fb4187,ba7351dd310a74f9,8fc11711ad15a932
-refoundai-lenny-skills--forced,T11,2,3,10,0100010010,True,False,,17d9c25a6165d045,b5a495e687fb4187,f23d15fcb3478ff2,8fc11711ad15a932
-refoundai-lenny-skills--forced,T11,3,3,10,0001001010,True,False,,17d9c25a6165d045,b5a495e687fb4187,5700b1ec6cd7957e,8fc11711ad15a932
-refoundai-lenny-skills--forced,T12,1,7,10,1110101110,True,False,,24febaa688f643f3,3b003d983a7d2c8a,31e7592ef33e4e42,8fc11711ad15a932
-refoundai-lenny-skills--forced,T12,2,4,10,0010111000,True,False,,24febaa688f643f3,3b003d983a7d2c8a,cdc7d16c15978b82,8fc11711ad15a932
-refoundai-lenny-skills--forced,T12,3,6,10,0011101011,True,False,,24febaa688f643f3,3b003d983a7d2c8a,61356c6de573902f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T01,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),164d79d1f9aedf91,590e3715d66616dc,89f413c7519c5fc4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T01,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),164d79d1f9aedf91,590e3715d66616dc,92128de9a1c74262,8fc11711ad15a932
+refoundai-lenny-skills--forced,T01,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),164d79d1f9aedf91,590e3715d66616dc,ddc4b15dc40207d9,8fc11711ad15a932
+refoundai-lenny-skills--forced,T02,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),404b41d680429d79,f2a7068af74142e2,37c21a72aa8af35f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T02,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),404b41d680429d79,f2a7068af74142e2,9c8ef2332fccca0c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T02,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),404b41d680429d79,f2a7068af74142e2,ccc7ebf4f40d1e80,8fc11711ad15a932
+refoundai-lenny-skills--forced,T03,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),94a4f424f95ed2d0,8c713885f948d22d,1ae6456f54fdadc6,8fc11711ad15a932
+refoundai-lenny-skills--forced,T03,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),94a4f424f95ed2d0,8c713885f948d22d,600db400a338a25c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T03,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),94a4f424f95ed2d0,8c713885f948d22d,2216e3a9dad25978,8fc11711ad15a932
+refoundai-lenny-skills--forced,T05,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),1f7b74e09a59e10e,79d0ef1d9fdb86a6,b4a4e235215798a5,8fc11711ad15a932
+refoundai-lenny-skills--forced,T05,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),1f7b74e09a59e10e,79d0ef1d9fdb86a6,946482960e05fd2c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T05,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),1f7b74e09a59e10e,79d0ef1d9fdb86a6,c445c5a8c06f1b44,8fc11711ad15a932
+refoundai-lenny-skills--forced,T06,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ffb8354487a84424,d2f39323545eb3a4,f7bb466d287b3d24,8fc11711ad15a932
+refoundai-lenny-skills--forced,T06,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ffb8354487a84424,d2f39323545eb3a4,f784646fc397f2c4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T06,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ffb8354487a84424,d2f39323545eb3a4,c3e62ff0bf551740,8fc11711ad15a932
+refoundai-lenny-skills--forced,T07,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),f22dfd9c41b121d0,476c1dd31ded5158,dc6d974a6e933f8f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T07,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),f22dfd9c41b121d0,476c1dd31ded5158,20ab459f4ed6c7a3,8fc11711ad15a932
+refoundai-lenny-skills--forced,T07,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),f22dfd9c41b121d0,476c1dd31ded5158,21ba8376d2734add,8fc11711ad15a932
+refoundai-lenny-skills--forced,T08,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),7a0544d002f974e4,7d0274ccc15cdbb5,57d85fac9a214def,8fc11711ad15a932
+refoundai-lenny-skills--forced,T08,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),7a0544d002f974e4,7d0274ccc15cdbb5,3cedfb408ab30d1b,8fc11711ad15a932
+refoundai-lenny-skills--forced,T08,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),7a0544d002f974e4,7d0274ccc15cdbb5,d7110a2f6ec4b594,8fc11711ad15a932
+refoundai-lenny-skills--forced,T09,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ab1fda6cf3315f32,f84083c3228c1de4,4ec189d158b32e7f,8fc11711ad15a932
+refoundai-lenny-skills--forced,T09,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ab1fda6cf3315f32,f84083c3228c1de4,f0737533683284d6,8fc11711ad15a932
+refoundai-lenny-skills--forced,T09,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),ab1fda6cf3315f32,f84083c3228c1de4,b6a3929585c67aa1,8fc11711ad15a932
+refoundai-lenny-skills--forced,T10,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,bda126e786fa58f4,8fc11711ad15a932
+refoundai-lenny-skills--forced,T10,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,ae99902586249b11,8fc11711ad15a932
+refoundai-lenny-skills--forced,T10,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),a17ec9c4c439ee49,9f5a2e8cccaf269d,c9aac8132d5f2d3a,8fc11711ad15a932
+refoundai-lenny-skills--forced,T11,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),17d9c25a6165d045,b5a495e687fb4187,6bfeda3e239822cd,8fc11711ad15a932
+refoundai-lenny-skills--forced,T11,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),17d9c25a6165d045,b5a495e687fb4187,5750c4a82c43194d,8fc11711ad15a932
+refoundai-lenny-skills--forced,T11,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),17d9c25a6165d045,b5a495e687fb4187,b08b4153e46df27c,8fc11711ad15a932
+refoundai-lenny-skills--forced,T12,1,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,3cd824daaed6d70e,8fc11711ad15a932
+refoundai-lenny-skills--forced,T12,2,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,0004bde509ffd6ae,8fc11711ad15a932
+refoundai-lenny-skills--forced,T12,3,,10,,True,False,You've hit your 5-hour limit · resets 5:20am (UTC),24febaa688f643f3,3b003d983a7d2c8a,7ab2c82fbd4f9ee4,8fc11711ad15a932
