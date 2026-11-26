@@ -10,7 +10,7 @@
   "proxy": true,
   "commit": "13598cc54e09399bc1bc1398b0fca284110efb2f",
   "files": {
-    "refoundai-lenny-skills/.claude-plugin/plugin.json": "06a078cc8dc754068b3d900c208b8c3f1ba16e8f78282032ccaa9c443977311a",
+    "refoundai-lenny-skills/.claude-plugin/plugin.json": "7d8e399e71ec247d05fe5da48afd44381f4ea77b784193f34659c6d82a1bbd98",
     "refoundai-lenny-skills/skills/acquisition-channels/SKILL.md": "d9f74016275a0dfa6ff3112c23fe2383faa027515e65870ae73523828259a499",
     "refoundai-lenny-skills/skills/acquisition-channels/references/artifacts.md": "f2e6d406722669cd4f5d058391bed7f70c15e9d8180bba732495ee07ed4167ff",
     "refoundai-lenny-skills/skills/acquisition-channels/references/guest-insights.md": "92ad1e3a4d5f698fa7df84ae643bb3a16d44b7436a9ba9b2e9b98526ac961c2d",
@@ -240,5 +240,5 @@
     "refoundai-lenny-skills/skills/written-communication/references/artifacts.md": "cc33f1cfdf4c01e800a2978343547fca603f81f0bab90cb64821e3ff8a9befec",
     "refoundai-lenny-skills/skills/written-communication/references/guest-insights.md": "2a28bd11b2fc7a7e2e797655a39985791dc5d4c3bc65c2b3a67b0913f4966c20"
   },
-  "fingerprint": "27f812a386ed574a48b99406af4f1ba161d3b556ca65745ab3f406b6798580fb"
+  "fingerprint": "c1f30830bc0b1c438ad6f7d7754dfc6ad9b4af207b72d51e0dcc3ad688365408"
 }
