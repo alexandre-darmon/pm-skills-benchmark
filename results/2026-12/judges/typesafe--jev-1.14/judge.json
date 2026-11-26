@@ -10,7 +10,7 @@
   },
   "pairwise": false,
   "retest": null,
-  "first_runs": 1,
+  "first_runs": null,
   "blinded_names": [
     "aakashg-pm-claude-skills",
     "aakashg-pm-claude-skills--forced",
