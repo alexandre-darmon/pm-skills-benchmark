@@ -191,7 +191,12 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert out == {"repos": 1, "beats": 0}  # 2 tasks: no verdict before 3 tasks, even with a gain everywhere
     md = (root / "results" / "test" / "summary.md").read_text()
     assert "**0 of 1 repos beat Claude alone.**" in md and "PM Index of Claude alone: **40**/100" in md
-    assert "| 1 | `acme/pm` | 60 | +20 [+20, +20]† | n/a (pilot) | 2 / 0 of 2 | 100% | +20 (4 runs) | 0/4 |" in md
+    # Table 1: grouped by verdict, no rank column, Claude alone as an unranked reference row.
+    assert "| Rank |" not in md and "| **No verdict (fewer than 3 tasks) (1)** |" in md
+    assert "| `acme/pm` | — | 60 | +20 [+20, +20]† | n/a (pilot) | 2 / 0 of 2 | 100% (4 of 4 runs) |" in md
+    # With no "can't be told apart" group, the reference row sits between "better" and the other groups.
+    assert md.index("| *Claude alone (reference)* | — | 40 | 0 |") < md.index("| **No verdict (fewer than 3 tasks)")
+    assert "## Table 1b: cost, latency and runs per repo" in md and "| `acme/pm` | +20 (4 runs) | 0/4 |" in md
     assert "| Claude alone | 40 | 40 |" in md and "| `acme/pm` | 60 (+20) | 60 (+20) |" in md
     assert "## Table 5: the criteria Claude alone misses" in md  # the baseline met criteria 5-10 in no run
     assert "1.5×" in md  # 30 s against 20 s
@@ -200,7 +205,9 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     assert "pairwise" not in md.lower() and "Position bias" not in md
     assert not (jdir / "position_bias.json").exists()
     figures = sorted(f.name for f in (root / "results" / "test" / "figures").iterdir())
-    assert figures == ["1-pm-index.svg", "2-task-heatmap.svg", "3-quality-vs-cost.svg", "4-trigger-vs-gain.svg"]
+    # No stars figure under 3 repos with stars; no skills-forced figure without forced runs.
+    assert figures == ["0-verdict.svg", "1-pm-index.svg", "2-task-heatmap.svg", "3-quality-vs-cost.svg",
+                       "4-trigger-vs-gain.svg", "7-gain-by-task.svg"]  # fmt: skip
     gains = read_csv(jdir / "task_gains.csv")
     assert {(g["task"], float(g["gain"])) for g in gains} == {("T01", 2.0), ("T12", 2.0)}
     runs_csv = read_csv(root / "results" / "test" / "runs.csv")
@@ -209,7 +216,7 @@ def test_end_to_end(workspace, tmp_path, monkeypatch):
     cost = read_csv(jdir / "eval_cost.csv")
     assert cost[-1]["task"] == "TOTAL" and float(cost[-1]["judge_usd"]) == pytest.approx(0.008)
     readme = (root / "README.md").read_text()
-    assert "old" not in readme and "acme/pm" in readme
+    assert "\nold\n" not in readme and "acme/pm" in readme
     # The figures and the full summary are linked from the README, Table 1 between figures 1 and 2.
     for name in ("1-pm-index", "2-task-heatmap", "3-quality-vs-cost", "4-trigger-vs-gain"):
         assert (root / "results" / "test" / "figures" / f"{name}.svg").is_file()
@@ -1470,7 +1477,7 @@ def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
     (root / "README.md").write_text("# x\n<!-- results:start -->\nold\n<!-- results:end -->\n")
     summarize.summarize("fx", [wider], CONFIG, root=root, tasks=tasks, readme=True)
     assert "acme--forced has no scored run on T12" in (root / "results" / "fx" / "summary.md").read_text()
-    assert "old" in (root / "README.md").read_text()
+    assert "\nold\n" in (root / "README.md").read_text()
     # A task the map no longer covers: its forced runs are set aside and stop counting.
     narrower = dataclasses.replace(c, coverage={"T01": [], "T12": ["write-prd"]})
     run.run_arm(narrower, tasks, "fx", EXECUTOR, 3, cache=tmp_path / "c", build=tmp_path / "b", root=root,

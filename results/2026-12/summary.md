@@ -2,30 +2,35 @@
 
 **1 of 10 repos beat Claude alone.** Best quality: **mohitagw15856/pm-claude-skills**. PM Index of Claude alone: **37**/100.
 
-Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap share a rank.
+Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.
 
 ⚠ Human calibration: not done (the blind sheet is drawn but not yet labelled). The judge's calls are not yet checked against a person's.
 
 Judge consistency: asked again on 132 answers, the judge gave the same call on 95% of 1320 criteria (kappa 0.90); one answer's score moved by 0.4 points out of 10 on average, at most 3. Each answer is judged once, so this noise is already inside the run-to-run spread the intervals cover.
 
-⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. Read these scores next to a judge from another vendor.
+⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. The check against it is a judge from another vendor read side by side (`harness judge --model …`).
 
 The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached; the calibration sheet measures how far its criterion calls are from a human's.
 
 ## Table 1: per repo
 
-| Rank | Repo | PM Index (0-100) | Gain vs Claude alone [interval] | Beats Claude alone | Tasks better / worse | Trigger rate | Gain when triggered | Failed runs | Median USD (API-equiv.) | Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1= | `mohitagw15856/pm-claude-skills` | 46 | +9 [+4, +15] | yes | 10 / 1 of 12 | 11% | +14 (4 runs) | 0/36 | $0.184 | 1.7× | 116 | 166 | 1.2× | 92% | none |
-| 1= | `product-on-purpose/pm-skills` | 42 | +5 [-2, +11] | tie | 7 / 3 of 12 | 6% | -13 (2 runs) | 0/36 | $0.203 | 1.9× | 121 | 150 | 1.2× | 83% | none |
-| 1= | `anthropics/knowledge-work-plugins` | 41 | +4 [-2, +10] | tie | 6 / 3 of 12 | 0% | — | 0/36 | $0.146 | 1.1× | 107 | 139 | 1.1× | 75% | none |
-| 1= | `deanpeters/Product-Manager-Skills` | 41 | +4 [-0.2, +9] | tie | 5 / 3 of 12 | 0% | — | 0/36 | $0.188 | 1.7× | 120 | 168 | 1.2× | 83% | none |
-| 1= | `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 40 | +3 [-2, +8] | tie | 8 / 4 of 12 | 0% | — | 0/36 | $0.218 | 2.1× | 124 | 179 | 1.3× | 83% | none |
-| 1= | `Digidai/product-manager-skills` | 40 | +3 [-4, +9] | tie | 6 / 5 of 12 | 0% | — | 0/36 | $0.124 | 1.0× | 90 | 147 | 0.9× | 83% | none |
-| 1= | `phuryn/pm-skills` | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% | -27 (3 runs) | 0/36 | $0.190 | 1.7× | 114 | 152 | 1.2× | 83% | none |
-| 1= | `alirezarezvani/claude-skills` | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% | -1 (9 runs) | 0/36 | $0.155 | 1.2× | 114 | 137 | 1.2× | 83% | none |
-| 1= | `aakashg/pm-claude-skills` | 36 | -0.6 [-6, +5] | tie | 6 / 6 of 12 | 8% | -10 (3 runs) | 0/36 | $0.131 | 1.0× | 95 | 136 | 1.0× | 17% | none |
-| 1= | `refoundai/lenny-skills` | 36 | -1 [-6, +4] | tie | 2 / 6 of 12 | 0% | — | 0/36 | $0.172 | 1.5× | 110 | 161 | 1.1× | 92% | none |
+| Repo | Stars | PM Index (0-100) | Gain vs Claude alone [95% interval] | Beats Claude alone | Tasks better / worse | Skills fired on their own |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Better than Claude alone (1)** | | | | | | |
+| `mohitagw15856/pm-claude-skills` | 1.3k | 46 | +9 [+4, +15] | yes | 10 / 1 of 12 | 11% (4 of 36 runs) |
+| **Can't be told apart from Claude alone (9)** | | | | | | |
+| `product-on-purpose/pm-skills` | 760 | 42 | +5 [-2, +11] | tie | 7 / 3 of 12 | 6% (2 of 36 runs) |
+| `anthropics/knowledge-work-plugins` | 36.7k | 41 | +4 [-2, +10] | tie | 6 / 3 of 12 | 0% |
+| `deanpeters/Product-Manager-Skills` | 7.7k | 41 | +4 [-0.2, +9] | tie | 5 / 3 of 12 | 0% |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 80 | 40 | +3 [-2, +8] | tie | 8 / 4 of 12 | 0% |
+| `Digidai/product-manager-skills` | 157 | 40 | +3 [-4, +9] | tie | 6 / 5 of 12 | 0% |
+| `phuryn/pm-skills` | 27.5k | 39 | +2 [-6, +9] | tie | 8 / 4 of 12 | 8% (3 of 36 runs) |
+| `alirezarezvani/claude-skills` | 28.7k | 38 | +0.8 [-5, +7] | tie | 5 / 5 of 12 | 25% (9 of 36 runs) |
+| *Claude alone (reference)* | — | 37 | 0 | — | — | — |
+| `aakashg/pm-claude-skills` | 104 | 36 | -0.6 [-6, +5] | tie | 6 / 6 of 12 | 8% (3 of 36 runs) |
+| `refoundai/lenny-skills` | 1.4k | 36 | -1 [-6, +4] | tie | 2 / 6 of 12 | 0% |
+
+Order inside a group is not a rank: their intervals overlap.
 
 Costs and latencies are comparable (no repo above 3× the baseline); the difference is in quality.
 
@@ -290,6 +295,23 @@ Met in 90% of the runs of every arm, or by no arm at all: they move no score apa
 | `refoundai-lenny-skills` | T10 | 0/3 | none |
 | `refoundai-lenny-skills` | T11 | 0/3 | none |
 | `refoundai-lenny-skills` | T12 | 0/3 | none |
+
+## Table 1b: cost, latency and runs per repo
+
+Gain when triggered rests on the few runs where a skill fired, with no interval: read it as anecdotal.
+
+| Repo | Gain when triggered | Failed runs | Median USD (API-equiv.) | Fresh tokens × | Median s | p90 s | Latency × | Coverage | Flag |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `mohitagw15856/pm-claude-skills` | +14 (4 runs) | 0/36 | $0.184 | 1.7× | 116 | 166 | 1.2× | 92% | none |
+| `product-on-purpose/pm-skills` | -13 (2 runs) | 0/36 | $0.203 | 1.9× | 121 | 150 | 1.2× | 83% | none |
+| `anthropics/knowledge-work-plugins` | — | 0/36 | $0.146 | 1.1× | 107 | 139 | 1.1× | 75% | none |
+| `deanpeters/Product-Manager-Skills` | — | 0/36 | $0.188 | 1.7× | 120 | 168 | 1.2× | 83% | none |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | — | 0/36 | $0.218 | 2.1× | 124 | 179 | 1.3× | 83% | none |
+| `Digidai/product-manager-skills` | — | 0/36 | $0.124 | 1.0× | 90 | 147 | 0.9× | 83% | none |
+| `phuryn/pm-skills` | -27 (3 runs) | 0/36 | $0.190 | 1.7× | 114 | 152 | 1.2× | 83% | none |
+| `alirezarezvani/claude-skills` | -1 (9 runs) | 0/36 | $0.155 | 1.2× | 114 | 137 | 1.2× | 83% | none |
+| `aakashg/pm-claude-skills` | -10 (3 runs) | 0/36 | $0.131 | 1.0× | 95 | 136 | 1.0× | 17% | none |
+| `refoundai/lenny-skills` | — | 0/36 | $0.172 | 1.5× | 110 | 161 | 1.1× | 92% | none |
 
 ## Table 4: cost of the evaluation
 
