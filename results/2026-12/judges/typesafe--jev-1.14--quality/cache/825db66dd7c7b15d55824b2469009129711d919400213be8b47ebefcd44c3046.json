@@ -1,0 +1,1 @@
+{"text": "{\"met\": [true, false, false], \"reasoning\": \"decision model\"}", "cost_usd": 0.00021021, "input_tokens": null, "output_tokens": null, "served_model": "typesafe/jev-1.14-20261014", "long_context": false, "unconfirmed_attempts": null, "error": null}
