@@ -79,7 +79,7 @@ Full results, per task and per criterion: [`results/2026-12/summary.md`](results
 - **Skills rarely fire on their own.** A repo's skill or agent ran in 21 of the 360 repo runs (6%). Five repos never fired one.
 - **Gains appear even when no skill fires.** The five repos whose skills never ran still average +2.6 points (−1 to +4). `mohitagw15856/pm-claude-skills` scores +8.5 on the runs where none of its skills ran. Installing a repo puts the names and descriptions of its skills in Claude's context, and that alone may change the answers. The small gains may also be noise: this edition cannot tell the two apart.
 - **When a skill did fire, results were mixed**, on too few runs to conclude: +14 for `mohitagw15856/pm-claude-skills` (4 runs), −1 for `alirezarezvani/claude-skills` (9 runs), −27 for `phuryn/pm-skills` (3 runs, all its PRD skill on T01).
-- **Cost is not the issue.** No repo goes above 2.1× Claude alone's fresh tokens or 1.3× its time.
+- **Cost is not the issue.** As installed, no repo goes above 2.1× Claude alone's fresh tokens or 1.3× its time.
 - **Read with care.** The judge is a Claude model. The human calibration is still to be done. With 12 tasks, a gain of a few points is within the noise.
 
 ## 2. The question we ask
@@ -103,7 +103,7 @@ So this benchmark gives the same 12 PM tasks to Claude with each repo installed 
 
 The four checks at the bottom of the diagram are in section 6.
 
-**A second test: skills forced.** Most skills never fire on their own (section 1), so the main test mostly measures whether they trigger. A diagnostic test measures what they are worth when they run. Each repo is installed exactly as above. On every task that [`contestants.yaml`](contestants.yaml) maps one of its skills to, one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." That map was fixed before any run, so no skill is picked after seeing results. The judge reads the brief without that sentence, blind as always. The result is compared with Claude alone and with the repo as installed, on the same tasks. It is reported next to the ranking, never in it: a real user does not write that sentence.
+**A second test: skills forced.** Most skills never fire on their own (section 1), so the main test mostly measures whether they trigger. A diagnostic test, added on 2026-11-25 after the main results were published, measures what the skills are worth when they run. Each repo is installed exactly as above, the same files byte for byte. On every task that [`contestants.yaml`](contestants.yaml) maps at least one of its skills to, one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." A task mapped to several skills gets them all in that sentence: 34 of the 93 repo-task pairs, with 2 to 6 skills. The map was fixed before any run and not changed for this test, so no skill is picked after seeing results. The judge reads the brief without that sentence, and the answer blinded as always: the sentences where the agent says which skills it loaded, and the status lines a skill makes it print, are removed. The result is compared with Claude alone and with the repo as installed, on the same tasks. It is reported next to the ranking, never in it: a real user does not write that sentence.
 
 ## 4. What we tested
 
@@ -122,7 +122,7 @@ The 10 most-starred public repos whose purpose includes PM skills for AI agents.
 | [`aakashg/pm-claude-skills`](https://github.com/aakashg/pm-claude-skills) | 104 | skill folders | 5 skills | 2/12 | `64deebf` |
 | [`Productfculty-aipm/PM-Copilot-by-Product-Faculty`](https://github.com/Productfculty-aipm/PM-Copilot-by-Product-Faculty) | 80 | plugin | 65 skills, 8 agents | 10/12 | `8a4cb73` |
 
-"Tasks with a matching skill" counts the tasks for which a skill's own description matches the work. It is read from the repo's files before any run and only describes the repo: the score never depends on it. Repos that ship bare skill folders are wrapped in a generated plugin that adds only a `plugin.json`. Agents (helpers Claude can hand part of the work to) and hooks (scripts that run on their own at set moments) run as shipped. MCP servers (connectors to outside tools and data) are never started, and slash commands (shortcuts a user types) are installed but never typed, so neither is tested.
+"Tasks with a matching skill" counts the tasks for which a skill's own description matches the work. It is read from the repo's files before any run and recorded in [`contestants.yaml`](contestants.yaml) (`coverage`), task by task with the matching skills. The main test's scores never depend on it. The skills-forced test (section 3) uses it to choose the tasks it runs and the skills it forces on each. Repos that ship bare skill folders are wrapped in a generated plugin that adds only a `plugin.json`. Agents (helpers Claude can hand part of the work to) and hooks (scripts that run on their own at set moments) run as shipped. MCP servers (connectors to outside tools and data) are never started, and slash commands (shortcuts a user types) are installed but never typed, so neither is tested.
 
 **The baseline** is the same Claude Code with no repo installed. Three plugins built into Claude Code itself (`cc-plugin-agents-md`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`) cannot be switched off under `claude plugin eval`; a fourth, `cc-plugin-telemetry`, is allowed but has loaded in no run. The three are present identically in every setup, and any run that loads another plugin is refused.
 
@@ -184,9 +184,9 @@ Quality leads the ranking: a better answer is what a PM installs a repo for, and
 
 ## 9. What this does not measure
 
-- **Natural triggering only.** Each skill must be picked by the agent on its own, as for a real user. A repo whose skills rarely fire can help little, however good they are. The trigger rate is reported for every repo.
+- **Natural triggering for the ranking.** In the main test, each skill must be picked by the agent on its own, as for a real user. A repo whose skills rarely fire can help little there, however good they are. The trigger rate is reported for every repo. The skills-forced test loads the mapped skills with an explicit sentence instead: it is a diagnostic, reported beside the ranking and never in it.
 - **Not measured:** real team usage, other agents, other models, other languages, and slash commands (the agent never types them). MCP servers stay off.
-- **A sample of 12 tasks and 3 runs per task.** The intervals show how much the ranking can move. Gains of a few points are within them.
+- **A sample of 12 tasks and 3 runs per task.** The intervals show how much the ranking can move. Gains of a few points are within them. The skills-forced test uses only the tasks a repo maps a skill to: 9 to 11 per repo, and 2 for `aakashg/pm-claude-skills`, too few for a verdict.
 
 ## 10. Reproduce it
 
@@ -212,6 +212,7 @@ Diagnostics:
 | Command | What it checks |
 | --- | --- |
 | `python -m harness run --skills-only` | Each repo's skills without its hooks, agents or commands |
+| `python -m harness run --forced`, then `judge` and `summarize --readme` | What each repo's skills are worth when they run: its mapped skills forced, on the tasks `contestants.yaml` maps a skill to (section 3) |
 | `python -m harness proxy-check --arm <id> --task T01` | Whether the generated proxy plugin changes triggering |
 | `python -m harness calibrate sample`, then `score` | The judge against human labels |
 | `python -m harness judge --retest 2 --first-runs 1`, then `python -m harness retest` | Whether the judge agrees with itself |
@@ -227,7 +228,7 @@ Every task is also a valid `claude plugin eval` case, so a maintainer can rerun 
 
 | Edition | Setups | Status |
 | --- | --- | --- |
-| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs: 396 answers | Published 2026-11-25. Human calibration pending |
+| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs: 396 answers. Skills-forced diagnostic: each repo on the tasks it maps a skill to (93 repo-task pairs), 3 runs: 279 answers | Published 2026-11-25; skills-forced results added 2026-11-26. Human calibration pending |
 
 Maintainers are notified before publication, and their replies are linked here. A factual correction to a repo's install reruns that repo.
 

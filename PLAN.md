@@ -88,8 +88,8 @@ Test : `claude plugin eval` sur le plugin `pm-execution` de `phuryn/pm-skills`, 
 1. `harness/blind.py` : retire des réponses les mentions de skills, de plugins et de chemins de fichiers.
 2. `harness/judge.py` : note sur grille stricte 0 à 10 (citation vérifiée par critère), un appel par réponse ; comparaison deux à deux en option ; juge Claude sur le compte, OpenRouter ou Jev (modèle figé, fournisseurs qui ne gardent pas les prompts), cache, `judge_calls.csv`.
 3. `harness/stats.py` : gain par rapport à Claude seul, intervalles à 95 % par rééchantillonnage des tâches puis des runs de chaque bras, verdict seulement à partir de 3 tâches, égalité quand les intervalles se chevauchent.
-4. `harness/summarize.py` : `summary.md` (Tables 1 à 5), `eval_cost.csv`, alertes coût et latence au-delà de 3× la référence, injection de la Table 1 dans le README.
-5. `harness/plots.py` : les 4 figures.
+4. `harness/summarize.py` : `summary.md` (Tables 1 à 6 et section « skills forcés »), `eval_cost.csv`, alertes coût et latence au-delà de 3× la référence, injection de la Table 1 dans le README.
+5. `harness/plots.py` : les 4 figures, et une 5e (skills forcés) quand un bras forcé existe.
 
 ### Lot 5 : pilote 👤 + 🤖
 T01 et T12 × (référence, phuryn, deanpeters) × 3 runs. 👤 le lance sur sa machine avec son abonnement (ou 🤖 ici si les identifiants de la session suffisent). 🤖 analyse et chiffre le run complet.
