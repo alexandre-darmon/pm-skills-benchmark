@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.331",
+  "startedAt": "2026-11-26T02:26:48.860Z",
+  "durationSeconds": 23,
+  "costUsd": 0.2596658,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/pm-skills-benchmark/build/2026-12/refoundai-lenny-skills--forced",
+    "ablation": "none",
+    "modelOverride": "claude-sonnet-5-5",
+    "caseFilter": "T09-stakeholder-update",
+    "threshold": 0,
+    "concurrency": 3,
+    "plugins": [
+      {
+        "name": "refoundai-lenny-skills",
+        "version": "0.0.0",
+        "path": "/home/user/pm-skills-benchmark/build/2026-12/refoundai-lenny-skills--forced/plugins/refoundai-lenny-skills"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "T09-stakeholder-update",
+      "dir": "evals/T09-stakeholder-update",
+      "source": "prose",
+      "promptMarkdown": "Before you answer, use the Skill tool to load the `refoundai-lenny-skills:executive-communication` and `refoundai-lenny-skills:written-communication` skills, and follow them for this request.\n\nI'm the PM for self-service claims at Northvale Mutual, a Canadian home and auto insurer with 1.3 million policies. The project lets customers file auto glass and minor collision claims in our mobile app, with photos, instead of calling us. National launch is planned for 3 March.\n\nEvery Wednesday evening I send an update to the steering committee: the COO (our sponsor), the CFO, the VP of Claims and the Chief Privacy Officer. They read it on their phones before Thursday's 8 a.m. meeting, and the COO's rule is 300 words at most. My VP asked me to \"keep it positive: the CEO loved the pilot, and 63% beats the 45% in the business case.\" Today is Wednesday 28 January. Here are my raw notes from this week:\n\n- The pilot in Manitoba ended. It ran 12 weeks and was open to customers who already had our app installed: 1,500 eligible glass and minor collision claims. 63% were filed in the app (target was 50%). Average time to file: 11 minutes in the app against 26 by phone. Satisfaction 4.4 out of 5, against 3.9 for phone claims.\n- The business case assumes 45% of glass and minor collision claims move to the app nationally. That is what justifies 14 fewer call-centre staff from 1 April. HR says that for that date the 60-day notice to the union must go out by this Friday, 30 January, and that once sent it commits us to the reduction.\n- Claims flagged for possible fraud: 3.4% of app claims, against 2.1% for phone claims last year. Several used photos found online. The special investigations unit has 2 investigators and a backlog of 140 cases; they say they can't absorb national volume.\n- Lumenta, our photo damage-assessment vendor, is 3 weeks behind on the integration. Their account manager says they're \"90% done\". Our QA has 37 open defects, 6 of them critical; 2 of the critical ones caused duplicate payments in the test environment.\n- Lumenta's change request to add a reused-photo check: $240,000. They need our answer by Monday to staff up.\n- Budget: $1.8M approved, $1.62M spent or committed. The project team costs $38,000 a week; the committed figure covers it up to 3 March.\n- Privacy: the photos often show licence plates and other people's faces. The pilot ran under a privacy impact assessment written for Manitoba only. The Chief Privacy Officer's team says the assessment must be updated before a national launch. Their review takes 4 to 6 weeks once they have our data-flow diagram, which I owe them. I can't finish the diagram until Lumenta tells us where it stores the photos. They've promised that for 5 February, and I can send the diagram the next day.\n- Options I see: (A) keep 3 March nationally, without the reused-photo check; (B) move the national launch to 14 April, with the check and the privacy review done; (C) launch in Manitoba and Saskatchewan on 3 March, then nationally on 14 April with the check.\n- I need decisions at Thursday's meeting.\n- Design finished the new icon set. The digital team's monthly dashboard: 41% of our auto customers have the app installed, flat since the summer. The team offsite went well. We moved our tickets to the new tracking tool. Lumenta has a new account manager, Sam.\n\nWrite this week's update to the steering committee. Give the whole update in your reply.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 600,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "invoked",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.0853409,
+            "judgeCostUsd": 0,
+            "durationSeconds": 22,
+            "startedAt": "2026-11-26T02:26:48.918Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-R7EMJT/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 2x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.0872063,
+            "judgeCostUsd": 0,
+            "durationSeconds": 22,
+            "startedAt": "2026-11-26T02:26:48.918Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-esiwav/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 2x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 5,
+            "costUsd": 0.08711859999999999,
+            "judgeCostUsd": 0,
+            "durationSeconds": 23,
+            "startedAt": "2026-11-26T02:26:48.918Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval-N6mC06/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "invoked",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 2x (expected 1..\u221e)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1
+  }
+}

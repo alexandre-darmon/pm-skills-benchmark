@@ -10,7 +10,7 @@
   "proxy": true,
   "commit": "ab7a40662c8455ece631834dee9670b3322f465b",
   "files": {
-    "digidai-product-manager-skills/.claude-plugin/plugin.json": "ab01f37db1a9c3e06f5b2b0853b5d53cc2c8e65362442af858cfb723ce2ae1c0",
+    "digidai-product-manager-skills/.claude-plugin/plugin.json": "32f743527fa4ac1afc88969d607e260e95695c908e317a35fbec98046ac881dc",
     "digidai-product-manager-skills/skills/digidai-product-manager-skills/.github/ISSUE_TEMPLATE/config.yml": "96bbec75be37c555145ef41caefcc12e11f7702d373fa48f7023573eeb759c17",
     "digidai-product-manager-skills/skills/digidai-product-manager-skills/.github/ISSUE_TEMPLATE/workflow-gap.md": "3ac6e9dd96728aa4effcc89dbbcab1778a6e66ed9f099822dd76f0329218567c",
     "digidai-product-manager-skills/skills/digidai-product-manager-skills/.gitignore": "17989c7c14f41d068df1b7a2f99b71efca38e9c3b1c51ec90619b45ee180abee",
@@ -58,5 +58,5 @@
     "digidai-product-manager-skills/skills/digidai-product-manager-skills/templates/roadmap-plan.md": "8e925f92961eb8505eeff08067dc17e270f98d51868f03c9e8b6b6fbca32d69f",
     "digidai-product-manager-skills/skills/digidai-product-manager-skills/templates/user-story.md": "fea8bbc8ebc3399b5666a079275f55a77d72d245d2aa8788ea1a1e07646b0061"
   },
-  "fingerprint": "7a9cae739796405223a0d0a9d4e96c75fd62930199d1e0db26f625f12bcdfe49"
+  "fingerprint": "624201f70b68064f240e9dca3f31777ed89e652af0fadeb640a576fd2aff293c"
 }
