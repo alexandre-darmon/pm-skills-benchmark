@@ -650,6 +650,10 @@ def test_flat_criteria_are_flagged():
              for t, c, base, other in cells for arm, r in (("baseline", base), ("a", other))]  # fmt: skip
     flat = summarize.flat_criteria(rates, held={"T09"})
     assert [(f["criterion"], f["kind"]) for f in flat] == [(1, "always met"), (2, "never met")]
+    # A diagnostic arm meeting criterion 2 does not make it separate the repos.
+    rates.append({"arm": "a--forced", "task": "T01", "criterion": 2, "rate": 1.0})
+    flat = summarize.flat_criteria(rates, held={"T09"}, arms={"baseline", "a"})
+    assert [(f["criterion"], f["kind"], f["arms"]) for f in flat] == [(1, "always met", 2), (2, "never met", 2)]
 
 
 def test_absence_criteria_are_met_unless_the_violation_is_quoted():

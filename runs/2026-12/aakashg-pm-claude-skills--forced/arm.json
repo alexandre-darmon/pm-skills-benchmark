@@ -1,0 +1,27 @@
+{
+  "arm": "aakashg-pm-claude-skills--forced",
+  "host": "/home/user/pm-skills-benchmark/build/2026-12/aakashg-pm-claude-skills--forced",
+  "plugins": [
+    "/home/user/pm-skills-benchmark/build/2026-12/aakashg-pm-claude-skills--forced/plugins/aakashg-pm-claude-skills"
+  ],
+  "plugin_names": [
+    "aakashg-pm-claude-skills"
+  ],
+  "proxy": true,
+  "commit": "64deebf681e1438c489609f1fa7000dfb331eabe",
+  "files": {
+    "aakashg-pm-claude-skills/.claude-plugin/plugin.json": "f085baa9c7b40b6b95a302d75c51a8cb69ecf4957383c289941df3aaa456f4cc",
+    "aakashg-pm-claude-skills/skills/idea-validator/SKILL.md": "bb421b063bbbae712ad58a22faabbaa3eb0783204c6ed1d04dcaad8e23d34c36",
+    "aakashg-pm-claude-skills/skills/idea-validator/references/scoring-rubric.md": "b74bb9ab69c96a25ab52b739333247faa24aac2dd1e09212c50970b79f7d03f7",
+    "aakashg-pm-claude-skills/skills/linkedin-post-writer/SKILL.md": "310eff42a2b70cb7eee1e5894ce5d36749b8835b6242c2eed5bd9d0ebad0e91b",
+    "aakashg-pm-claude-skills/skills/linkedin-post-writer/references/post-patterns.md": "725a6102f0a696964a7f843d9a5d02577561586d38307160cd7f59b2e6f9c33f",
+    "aakashg-pm-claude-skills/skills/product-designer/SKILL.md": "3e5a00241118e52d18fad111c2cec5a8884d51c41e9608d6ae16c11a13685702",
+    "aakashg-pm-claude-skills/skills/product-designer/references/ai-ux-review.md": "ee2f22d789340cc810bc6715f3dca4cd15437f8346cb0f73a48f59fdeefd697c",
+    "aakashg-pm-claude-skills/skills/product-designer/references/screen-checklists.md": "163d9a0a4139d6dc22b450b0f7d69b7134315576b91936585fd507c89f440085",
+    "aakashg-pm-claude-skills/skills/prompt-engineer/SKILL.md": "5d23903cffff65455a418308ca131bcdfd28378e8f8d0377dcc3a35beb1feb93",
+    "aakashg-pm-claude-skills/skills/prompt-engineer/references/techniques.md": "c36ea5cd54f3f0b6c56d60be78395065e6f7098ef52414a4ef527505cb962313",
+    "aakashg-pm-claude-skills/skills/status-update-writer/SKILL.md": "aa03ce1cd989f520ffed83f6f04d76e73a602f2080a6752291af56867f78c3e3",
+    "aakashg-pm-claude-skills/skills/status-update-writer/references/cadences.md": "d5358c1c2a5c2d1edcd354bc150dc281501b173d25e6ef368bd3294f2b115388"
+  },
+  "fingerprint": "1e26cceb1a567f0262bd078d1822a77ba316bad31ae84c37a187ebaaee2813dc"
+}

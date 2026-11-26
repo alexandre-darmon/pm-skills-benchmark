@@ -46,6 +46,29 @@ With 10 repos compared with the same Claude alone, 95% intervals leave a real ch
 
 <p align="center"><img src="results/2026-12/figures/4-trigger-vs-gain.svg" alt="Gain over Claude alone against the share of runs where a skill of the repo ran" width="100%"></p>
 
+**Skills forced: what the skills are worth when they run**
+
+A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1. On every task that `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each forced run loaded are in runs.csv (`skills_invoked`).
+
+| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-2, +19] | tie | +3 | +5 [-4, +16] | 2.3× | 0/30 |
+| `refoundai/lenny-skills` | 11 | 100% | +8 [+0.9, +15] | yes | -2 | +11 [+7, +15] | 1.6× | 0/33 |
+| `mohitagw15856/pm-claude-skills` | 11 | 100% | +5 [+0.7, +10] | yes | +10 | -5 [-12, +2] | 2.1× | 0/33 |
+| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1.0 | +4 [-3, +11] | 1.6× | 0/30 |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 10 | 100% | +3 [-5, +12] | tie | +2 | +1 [-8, +11] | 2.3× | 0/30 |
+| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-5, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
+| `anthropics/knowledge-work-plugins` | 9 | 100% | +0.7 [-5, +7] | tie | +2 | -1 [-10, +6] | 1.6× | 0/27 |
+| `phuryn/pm-skills` | 10 | 100% | -0.7 [-6, +4] | tie | +3 | -3 [-10, +3] | 1.7× | 0/30 |
+| `Digidai/product-manager-skills` | 10 | 100% | -1 [-8, +7] | tie | +5 | -6 [-11, -0.4] | 1.7× | 0/30 |
+| `aakashg/pm-claude-skills` | 2 | 100% | -7 [-23, +14] | n/a (pilot) | -3 | -3 | 1.6× | 0/6 |
+
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `refoundai/lenny-skills`, `mohitagw15856/pm-claude-skills`.
+
+A repo with fewer than 3 mapped tasks gets no verdict.
+
+<p align="center"><img src="results/2026-12/figures/5-skills-forced.svg" alt="Gain over Claude alone with each repo's mapped skills forced, next to the repo installed" width="100%"></p>
+
 Full results, per task and per criterion: [`results/2026-12/summary.md`](results/2026-12/summary.md). Every answer is in [`outputs/2026-12/`](outputs/2026-12/), every verdict with its quotes in [`results/2026-12/judges/`](results/2026-12/judges/).
 <!-- results:end -->
 

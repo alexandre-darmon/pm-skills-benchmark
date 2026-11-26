@@ -31,6 +31,27 @@ Costs and latencies are comparable (no repo above 3× the baseline); the differe
 
 With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), 1 of 1 still beats Claude alone: `mohitagw15856/pm-claude-skills` [+2, +18].
 
+## Skills forced: what the skills are worth when they run
+
+A diagnostic, not ranked with Table 1. Each repo is installed as in Table 1. On every task that `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone on the same tasks; "as installed" is the repo's own gain on those tasks in Table 1's runs. The skills each forced run loaded are in runs.csv (`skills_invoked`).
+
+| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `product-on-purpose/pm-skills` | 10 | 100% | +8 [-2, +19] | tie | +3 | +5 [-4, +16] | 2.3× | 0/30 |
+| `refoundai/lenny-skills` | 11 | 100% | +8 [+0.9, +15] | yes | -2 | +11 [+7, +15] | 1.6× | 0/33 |
+| `mohitagw15856/pm-claude-skills` | 11 | 100% | +5 [+0.7, +10] | yes | +10 | -5 [-12, +2] | 2.1× | 0/33 |
+| `alirezarezvani/claude-skills` | 10 | 100% | +5 [-4, +14] | tie | +1.0 | +4 [-3, +11] | 1.6× | 0/30 |
+| `Productfculty-aipm/PM-Copilot-by-Product-Faculty` | 10 | 100% | +3 [-5, +12] | tie | +2 | +1 [-8, +11] | 2.3× | 0/30 |
+| `deanpeters/Product-Manager-Skills` | 10 | 100% | +2 [-5, +9] | tie | +5 | -3 [-11, +5] | 2.2× | 0/30 |
+| `anthropics/knowledge-work-plugins` | 9 | 100% | +0.7 [-5, +7] | tie | +2 | -1 [-10, +6] | 1.6× | 0/27 |
+| `phuryn/pm-skills` | 10 | 100% | -0.7 [-6, +4] | tie | +3 | -3 [-10, +3] | 1.7× | 0/30 |
+| `Digidai/product-manager-skills` | 10 | 100% | -1 [-8, +7] | tie | +5 | -6 [-11, -0.4] | 1.7× | 0/30 |
+| `aakashg/pm-claude-skills` | 2 | 100% | -7 [-23, +14] | n/a (pilot) | -3 | -3 | 1.6× | 0/6 |
+
+With 10 repos compared with the same Claude alone, 95% intervals leave a real chance that one repo "beats" by luck. Held together (Bonferroni: 99.5% intervals), none of them still beats Claude alone. Not robust to this check: `refoundai/lenny-skills`, `mohitagw15856/pm-claude-skills`.
+
+A repo with fewer than 3 mapped tasks gets no verdict.
+
 ## Table 2: PM Index per task (gain vs Claude alone)
 
 | Repo | T01 | T02 | T03 | T04 | T05 | T06 | T07 | T08 | T09 | T10 | T11 | T12 |
@@ -276,16 +297,16 @@ Executor cost is Claude Code's API-equivalent estimate (runs are covered by a su
 
 | Task | Runs | Fresh tokens | Executor USD (API-equiv.) | Reruns | Reruns USD | Judge calls | Judge tokens | Judge USD (API-equiv.) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T01 | 33 | 914,970 | $7.13 | 3 | $0.00 | 44 | 515,347 | $4.84 |
-| T02 | 33 | 614,501 | $4.10 | 0 | $0.00 | 44 | 392,872 | $3.86 |
-| T03 | 33 | 555,322 | $3.62 | 0 | $0.00 | 44 | 317,945 | $2.95 |
-| T04 | 33 | 755,617 | $5.76 | 0 | $0.00 | 44 | 381,531 | $3.81 |
-| T05 | 33 | 766,078 | $5.88 | 3 | $0.00 | 44 | 416,273 | $3.96 |
-| T06 | 33 | 780,608 | $6.04 | 0 | $0.00 | 44 | 374,774 | $3.85 |
-| T07 | 33 | 802,032 | $6.12 | 0 | $0.00 | 44 | 436,913 | $4.35 |
-| T08 | 33 | 994,892 | $8.15 | 0 | $0.00 | 44 | 376,684 | $3.91 |
-| T09 | 33 | 411,956 | $2.24 | 0 | $0.00 | 44 | 273,172 | $2.90 |
-| T10 | 33 | 767,394 | $5.89 | 0 | $0.00 | 44 | 423,260 | $4.10 |
-| T11 | 33 | 600,359 | $4.07 | 0 | $0.00 | 44 | 410,719 | $3.94 |
-| T12 | 33 | 713,834 | $5.31 | 0 | $0.00 | 44 | 512,610 | $4.88 |
-| TOTAL | 396 | 8,677,563 | $64.32 | 6 | $0.00 | 528 | 4,832,100 | $47.33 |
+| T01 | 60 | 1,758,747 | $13.10 | 3 | $0.00 | 71 | 837,963 | $7.98 |
+| T02 | 60 | 1,334,344 | $8.74 | 3 | $0.00 | 71 | 666,575 | $6.60 |
+| T03 | 60 | 1,283,704 | $8.29 | 0 | $0.00 | 71 | 539,257 | $5.09 |
+| T04 | 48 | 1,188,412 | $8.81 | 0 | $0.00 | 60 | 530,675 | $5.28 |
+| T05 | 63 | 1,849,098 | $13.23 | 3 | $0.00 | 74 | 744,049 | $7.21 |
+| T06 | 57 | 1,443,732 | $10.54 | 0 | $0.00 | 68 | 592,485 | $6.16 |
+| T07 | 60 | 1,641,803 | $12.07 | 0 | $0.00 | 71 | 743,842 | $7.46 |
+| T08 | 54 | 1,689,368 | $13.42 | 0 | $0.00 | 65 | 575,172 | $6.02 |
+| T09 | 54 | 783,186 | $4.14 | 0 | $0.00 | 65 | 402,152 | $4.27 |
+| T10 | 51 | 1,383,312 | $10.10 | 0 | $0.00 | 62 | 629,808 | $6.15 |
+| T11 | 48 | 1,061,867 | $7.06 | 0 | $0.00 | 59 | 562,627 | $5.46 |
+| T12 | 60 | 1,624,137 | $11.32 | 3 | $0.00 | 72 | 877,167 | $8.36 |
+| TOTAL | 675 | 17,041,710 | $120.83 | 12 | $0.00 | 809 | 7,701,772 | $76.06 |

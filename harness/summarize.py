@@ -139,12 +139,13 @@ def _gain_pts(g) -> str:
     return text[1:] if float(text) == 0 else text
 
 
-def flat_criteria(criteria: list[dict], held: set[str], high: float = 0.9) -> list[dict]:
+def flat_criteria(criteria: list[dict], held: set[str], high: float = 0.9, arms: set[str] | None = None) -> list[dict]:
     """Criteria of public tasks that cannot separate the arms: met in at least ``high`` of the runs
-    of every arm (too easy, no room to gain), or met by no arm at all (too hard, or badly posed)."""
+    of every arm (too easy, no room to gain), or met by no arm at all (too hard, or badly posed).
+    ``arms`` limits the arms compared (Table 1's: diagnostic arms never decide what to revise)."""
     by_crit: dict = {}
     for c in criteria:
-        if c["task"] not in held:
+        if c["task"] not in held and (arms is None or c["arm"] in arms):
             by_crit.setdefault((c["task"], c["criterion"]), {})[c["arm"]] = c["rate"]
     out = []
     for (task, crit), rates in sorted(by_crit.items()):
@@ -567,7 +568,8 @@ def _forced_section(rows: list[dict], level_pct: int) -> list[str]:
         " `contestants.yaml` maps one of its skills to (a map fixed before any run), one sentence is put before"
         ' the brief: "Before you answer, use the Skill tool to load the `…` skill, and follow it for this'
         ' request." The judge reads the brief without that sentence, blind as always. Gains are over Claude alone'
-        " on the same tasks; \"as installed\" is the repo's own gain on those tasks in Table 1's runs.",
+        " on the same tasks; \"as installed\" is the repo's own gain on those tasks in Table 1's runs. The skills"
+        " each forced run loaded are in runs.csv (`skills_invoked`).",
         "",
         "| Repo | Tasks | Forced skill ran | Gain, skills forced [interval] | Beats Claude alone"
         " | Gain as installed, same tasks | Forced minus as installed [interval] | Fresh tokens × | Failed runs |",
@@ -819,7 +821,7 @@ def markdown(
         for h in hard:
             best = ", ".join(f"`{repo}` {rate:.0%}" for repo, rate in h["best"]) or "none higher"
             lines.append(f"| {h['task']} | {h['criterion']} | {h['baseline']:.0%} | {best} |")
-    flat = flat_criteria(criteria or [], held)
+    flat = flat_criteria(criteria or [], held, arms={BASELINE} | {r["arm"] for r in table1})
     if flat:
         lines += [
             "",
@@ -839,7 +841,8 @@ def markdown(
         "| Repo | Task | Runs with a skill | Skills and sub-agents called |",
         "| --- | --- | --- | --- |",
     ]
-    for arm in sorted({x["arm"] for x in runs} - {BASELINE}):
+    # Forced arms load their mapped skills by construction: their runs.csv rows list which ones.
+    for arm in sorted({x["arm"] for x in runs if not x["arm"].endswith(FORCED)} - {BASELINE}):
         for t in sorted({alias(x["task"]) for x in runs if x["arm"] == arm}):
             rr = [x for x in runs if x["arm"] == arm and alias(x["task"]) == t]
             counts: dict = {}

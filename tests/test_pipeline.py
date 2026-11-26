@@ -1451,6 +1451,7 @@ def test_skills_forced_arm_end_to_end(workspace, tmp_path, monkeypatch):
     assert "**Skills forced: what the skills are worth when they run**" in readme
     assert readme.index("4-trigger-vs-gain") < readme.index("**Skills forced") < readme.index("5-skills-forced")
     assert "| 0/3 |" in section  # failed forced runs are shown
+    assert "| `acme--forced` |" not in md  # Table 3 lists the arms as installed only
 
     # A task the map now covers but the forced arm never ran: the README waits.
     wider = dataclasses.replace(c, coverage={"T01": ["write-prd"], "T12": ["write-prd"]})
