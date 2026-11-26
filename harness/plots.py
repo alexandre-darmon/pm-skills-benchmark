@@ -823,7 +823,8 @@ def write_all(
 def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: list[str] | None = None) -> str:
     """Per repo, on the tasks it maps a skill to. Left: the gain over Claude alone when Claude decides
     (the repo as installed, gray) and when told to use its skills (violet), an arrow between them.
-    Right: what forcing changed (forced minus installed, paired by task) with its 95% range. A repo
+    In columns: the gain told to use its skills and what forcing changed (forced minus installed,
+    paired by task), each with its 95% range. A repo
     with under 3 mapped tasks gets no range and no verdict, below a rule. Rows in Table 1's order."""
     f = f or fonts()
     meta = meta or {}
@@ -832,15 +833,10 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: lis
     pilot = [r for r in rows if r.get("interval_unit") == "runs"]
     rows = sorted((r for r in rows if r not in pilot), key=lambda r: (rank.get(r["repo"], 99), -_num(r["gain"])))
     row_h, top, label_w = 34, 230, 300
-    a0, a1 = MARGIN + label_w + 20, MARGIN + label_w + 290  # left panel: gain over Claude alone
-    b0, b1 = a1 + 60, a1 + 290  # right panel: what forcing changed
-    cols = [b1 + 30, b1 + 190]  # told to use skills [95%], change [95%]
+    cols = [W - MARGIN - 330, W - MARGIN - 160]  # told to use skills [95%], change [95%]
+    a0, a1 = MARGIN + label_w + 20, cols[0] - 50  # the panel: gain over Claude alone
     lo, hi = _axis([10 * _num(r.get(k)) for r in rows + pilot for k in ("gain", "installed_gain")
                     if _num(r.get(k)) is not None])  # fmt: skip
-    dl, dh = _axis([10 * _num(r.get(k)) for r in rows for k in ("diff_low", "diff_high")
-                    if _num(r.get(k)) is not None], -10.0, 10.0)  # fmt: skip
-    span = max(-dl, dh)
-    dl, dh = -span, span
     n = len(rows) + len(pilot)
     body_h = n * row_h + (26 if pilot else 0)
     diffs = [10 * _num(r["forced_minus_installed"]) for r in rows if _num(r.get("forced_minus_installed")) is not None]
@@ -868,7 +864,8 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: lis
     notes = [
         "Scores cover only the tasks each repo maps a skill to (fixed before any run), so they differ from Table 1.",
         "Told to use its skills: one sentence before the brief asks Claude to load them; the judge never sees it.",
-        "Bar: likely range (95%) of the change. If it crosses 0, forcing can't be told apart from no change.",
+        "Change: told to use its skills minus as installed, with its likely range (95%);"
+        " a range across 0 means no clear change.",
     ]
     if beats and not jointly:
         notes.append(f"Forced, {', '.join(_short(r['repo'], 30) for r in beats)} beat{'s' if len(beats) == 1 else ''}"
@@ -880,26 +877,20 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: lis
     def sx(v):
         return a0 + (a1 - a0) * (max(lo, min(hi, v)) - lo) / (hi - lo)
 
-    def dx(v):
-        return b0 + (b1 - b0) * (max(dl, min(dh, v)) - dl) / (dh - dl)
-
     title = "Told to use their skills, do repos do better?"
     out = [f["mono"](_eyebrow(meta), MARGIN, 56, 18, FAINT), f["medium"](title, MARGIN, 100, 30, INK)]
     for i, line in enumerate(sub):
         out.append(f["sans"](line, MARGIN, 134 + 24 * i, 16, MUTED))
     out.append(f["mono"]("gain over Claude alone, same tasks", a0, top - 52, 12, FAINT))
-    out.append(f["mono"]("what forcing changed", b0, top - 52, 12, FAINT))
-    for scale, (s0, s1, step) in ((sx, (lo, hi, 10)), (dx, (dl, dh, 10 if dh > 10 else 5))):
-        v = s0
-        while v <= s1:
-            zero = v == 0
-            dash = ' stroke-dasharray="4 3"' if zero else ""
-            out.append(f'<path d="M{scale(v):.1f} {top - 18}V{top + body_h - 6}" stroke="{FAINT if zero else BORDER}"'
-                       f' stroke-width="{1.4 if zero else 1}"{dash}/>')  # fmt: skip
-            out.append(f["mono"](_pts(v, 0), scale(v), top - 26, 12, FAINT, "middle"))
-            v += step
+    v = lo
+    while v <= hi:
+        zero = v == 0
+        dash = ' stroke-dasharray="4 3"' if zero else ""
+        out.append(f'<path d="M{sx(v):.1f} {top - 18}V{top + body_h - 6}" stroke="{FAINT if zero else BORDER}"'
+                   f' stroke-width="{1.4 if zero else 1}"{dash}/>')  # fmt: skip
+        out.append(f["mono"](_pts(v, 0), sx(v), top - 26, 12, FAINT, "middle"))
+        v += 10
     out.append(f["mono"]("Claude alone", sx(0) + 5, top + body_h + 12, 12, FAINT))
-    out.append(f["mono"]("no change", dx(0) + 5, top + body_h + 12, 12, FAINT))
     for x, t in zip(cols, ("told to use [95%]", "change [95%]"), strict=True):
         out.append(f["mono"](t, x, top - 26, 12, FAINT))
 
@@ -925,12 +916,6 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: lis
                    f' stroke="{WHITE}" stroke-width="2"><title>{_esc(r["repo"])}, told to use its skills:'
                    f" {_pts(gain, None)}</title></circle>")  # fmt: skip
         diff, a, b = _num(r.get("forced_minus_installed")), _num(r.get("diff_low")), _num(r.get("diff_high"))
-        if diff is not None and not muted:
-            if a is not None and b is not None:
-                out.append(f'<path d="M{dx(10 * a):.1f} {y}H{dx(10 * b):.1f}" stroke="{INK}" stroke-opacity="0.3"'
-                           ' stroke-width="4" stroke-linecap="round"/>')  # fmt: skip
-            out.append(f'<circle cx="{dx(10 * diff):.1f}" cy="{y}" r="5.5" fill="{INK}"><title>change:'
-                       f" {_pts(10 * diff, None)}{iv(a, b)}</title></circle>")  # fmt: skip
         glo, ghi = (None, None) if muted else (_num(r.get("gain_low")), _num(r.get("gain_high")))
         out.append(f["mono"](f"{_pts(gain, None)}{iv(glo, ghi)}", cols[0], y + 5, 12.5, ink))
         change = "—" if diff is None else _pts(10 * diff, None) + ("" if muted else iv(a, b))
@@ -949,10 +934,6 @@ def skills_forced(rows: list[dict], meta: dict | None = None, f=None, order: lis
         f["sans"]("Claude decides (as installed)", MARGIN + 20, ly + 5, 14, MUTED),
         f'<circle cx="{MARGIN + 250}" cy="{ly}" r="7" fill="{VIOLET}"/>',
         f["sans"]("told to use its skills", MARGIN + 264, ly + 5, 14, MUTED),
-        f'<circle cx="{MARGIN + 440}" cy="{ly}" r="5.5" fill="{INK}"/>',
-        f'<path d="M{MARGIN + 424} {ly}H{MARGIN + 456}" stroke="{INK}" stroke-opacity="0.3" stroke-width="4"'
-        ' stroke-linecap="round"/>',
-        f["sans"]("change, with its likely range (95%)", MARGIN + 466, ly + 5, 14, MUTED),
     ]
     out += _notes(f, notes, ly + 40)
     return _card(h, "Gain over Claude alone when Claude decides and when told to use the mapped skills", out)
@@ -1122,7 +1103,11 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
                      + (f" on the {len(scored)} repos with 3+ mapped tasks ({aside})" if aside else "")
                      + f", {len(clear) or 'none'} clear of zero.")  # fmt: skip
         names = ", ".join(_short(r["repo"], 40) for r in only) if only else "none"
-        card(f"Better only when told to use their skills: {names}", body.strip(), WHITE, BORDER, INK)
+        rare = meta.get("repo_runs") and meta.get("fired_runs", 0) / meta["repo_runs"] < 0.25
+        title = ("Skills rarely fire on their own, so we forced them" if rare
+                 else "Told to use their skills")  # fmt: skip
+        body = body.strip() + f" Better only when told to use their skills: {names}."
+        card(title, body, WHITE, BORDER, INK)
     tasks, per = meta.get("tasks"), meta.get("runs")
     judge, executor = meta.get("judge"), meta.get("executor")
     lines = [" · ".join(p for p in (f"{tasks} PM tasks × {per} runs" if tasks and per else None,
