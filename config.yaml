@@ -47,7 +47,7 @@ judge:
   concurrency: 4
   env:                        # pinned environment for the Claude judge, as for the executor
     CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: "1"
-  max_tokens: 4000            # OpenRouter judges only
+  max_tokens: 16000           # OpenRouter chat judges only: reasoning models (Gemini) need room before their JSON
   allow_held_out_on_jev: false  # the Decisions API offers no no-retention routing
 
 guardrails:
