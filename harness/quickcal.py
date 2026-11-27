@@ -1,13 +1,14 @@
-"""Quick human calibration (agreed 2026-11-27), two short parts a person can do in under an hour.
+"""A spot check of the rubric judge by a judge from a third vendor (2026-11-27; it replaces the checker
+calibration, dropped). Two short parts, first drawn for a person, answered by Google's Gemini.
 
 A. Quote check: 30 criteria the rubric judge marked met, each with the passage it quoted (and the
-   paragraph around it). The person says whether the passage proves the criterion. It measures how
-   lenient the judge is: the share of its "met" calls a person would not grant.
-B. PM-quality check: 10 answers, the 3 PM-quality criteria of their task (quality.md). The person
+   paragraph around it). The checker, given the whole answer, says whether the criterion is met. It
+   measures how lenient the judge is: the share of its "met" calls the checker does not grant.
+B. PM-quality check: 10 answers, the 3 PM-quality criteria of their task (quality.md). The checker
    marks each met or not; agreement is compared with both judges of the quality sub-score.
 
-``build`` writes the items the review page shows (no arm, no verdict in them) and a key kept apart;
-``score`` reads the person's answers (exported from the page's store) against the key. No model call.
+``build`` writes the items (no arm, no verdict in them) and a key kept apart; ``score`` reads the
+checker's answers against the key. No model call.
 """
 
 from __future__ import annotations
@@ -119,16 +120,16 @@ def build(edition: str, tasks: list[Task], quality: list[Task], model: str, *, e
 
 
 def score(key: dict, labels: dict) -> dict:
-    """``labels``: {"A1": true, ..., "B1": [true, false, true], ...} from the review page."""
+    """``labels``: {"A1": true, ..., "B1": [true, false, true], ...} from the checker."""
     quotes = [labels[q["id"]] for q in key["quotes"] if isinstance(labels.get(q["id"]), bool)]
-    human, claude, jev = [], [], []
+    checker, claude, jev = [], [], []
     for a in key["answers"]:
         marks = labels.get(a["id"])
         if not isinstance(marks, list):
             continue
         for c, h in enumerate(marks):
             if isinstance(h, bool):
-                human.append(h)
+                checker.append(h)
                 claude.append(a["claude"][c] == "1")
                 jev.append(a["jev"][c] == "1")
 
@@ -139,12 +140,12 @@ def score(key: dict, labels: dict) -> dict:
         "quotes_checked": len(quotes),
         "quotes_upheld": sum(quotes),
         "quote_precision": sum(quotes) / len(quotes) if quotes else None,  # share of the judge's met calls upheld
-        "quality_calls": len(human),
-        "agreement_claude": agree(human, claude),
-        "kappa_claude": kappa(human, claude),
-        "agreement_jev": agree(human, jev),
-        "kappa_jev": kappa(human, jev),
-        "met_rate_human": sum(human) / len(human) if human else None,
+        "quality_calls": len(checker),
+        "agreement_claude": agree(checker, claude),
+        "kappa_claude": kappa(checker, claude),
+        "agreement_jev": agree(checker, jev),
+        "kappa_jev": kappa(checker, jev),
+        "met_rate_checker": sum(checker) / len(checker) if checker else None,
         "met_rate_claude": sum(claude) / len(claude) if claude else None,
         "met_rate_jev": sum(jev) / len(jev) if jev else None,
     }

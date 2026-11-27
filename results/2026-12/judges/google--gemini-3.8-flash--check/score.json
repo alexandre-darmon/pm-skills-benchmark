@@ -1,0 +1,16 @@
+{
+ "quotes_checked": 30,
+ "quotes_upheld": 28,
+ "quote_precision": 0.9333333333333333,
+ "quality_calls": 30,
+ "agreement_claude": 0.9333333333333333,
+ "kappa_claude": 0.8648648648648649,
+ "agreement_jev": 0.7666666666666667,
+ "kappa_jev": 0.5454545454545455,
+ "met_rate_claude": 0.4666666666666667,
+ "met_rate_jev": 0.5666666666666667,
+ "model": "google/gemini-3.8-flash",
+ "cost_usd": 0.34,
+ "note": "Part A: the full answer and one criterion the Claude judge marked met; Gemini says whether it is met. Part B: the 3 PM-quality criteria, compared with both quality judges.",
+ "met_rate_checker": 0.4
+}

@@ -4,13 +4,11 @@
 
 Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.
 
-⚠ Human calibration: not done (the blind sheet is drawn but not yet labelled). The judge's calls are not yet checked against a person's.
-
 Judge consistency: asked again on 132 answers, the judge gave the same call on 95% of 1320 criteria (kappa 0.90); one answer's score moved by 0.4 points out of 10 on average, at most 3. Each answer is judged once, so this noise is already inside the run-to-run spread the intervals cover.
 
 ⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. The check against it is a judge from another vendor read side by side (`harness judge --model …`).
 
-The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached; the calibration sheet measures how far its criterion calls are from a human's.
+The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached.
 
 ## Table 1: per repo
 

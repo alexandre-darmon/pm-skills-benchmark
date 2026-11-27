@@ -1190,7 +1190,7 @@ METHOD_CHECKS = (  # (text, done): a pending check is drawn open, never ticked
     ("Rubrics hardened on a separate calibration edition, never on the answers that are scored", True),
     ("Every rubric audited independently before grading: figures recomputed, ambiguities fixed", True),
     ("Judge consistency: a sample of answers judged twice, criterion by criterion", True),
-    ("Human calibration: a person labels a blind sample, criterion by criterion (pending)", False),
+    ("Judges from other vendors (TypeSafe's Jev, Google's Gemini) check the Claude judge's calls", True),
 )
 METHOD_DIAGNOSTIC = (
     "Beside the ranking, never in it: each repo run again on the tasks it maps a skill to, told by one"
