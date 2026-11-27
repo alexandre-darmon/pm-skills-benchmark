@@ -180,7 +180,7 @@ def cmd_judge(args) -> int:
     run.use_pinned_client(edition)  # the Claude judge runs on the edition's client too
     result = judge.judge_edition(
         edition, load_tasks(rubric_set=args.rubric), config, model=args.model, dry_run=args.dry_run,
-        retest=args.retest, first_runs=args.first_runs, rubric_set=args.rubric,
+        retest=args.retest, first_runs=args.first_runs, rubric_set=args.rubric, arms=args.arms,
     )  # fmt: skip
     print(json.dumps(result))
     return 1 if result.get("errors") else 0
@@ -271,6 +271,7 @@ def main(argv=None) -> int:
     )
     j.add_argument("--retest", type=int, metavar="K", help="ask the same judge again, into <model>--retestK/")
     j.add_argument("--first-runs", type=int, metavar="N", help="judge only runs 1..N of each arm and task")
+    j.add_argument("--arms", nargs="+", metavar="ID", help="judge only these arms (e.g. baseline and one repo)")
     j.add_argument("--rubric", choices=sorted(RUBRIC_SETS), default="main",
                    help="main: the 10-criterion rubric; quality: the 3 PM-quality criteria (quality.md)")  # fmt: skip
     j.set_defaults(func=cmd_judge)

@@ -1,0 +1,73 @@
+task,arm,run,kind,input_tokens,output_tokens,cost_usd,cached,no_call,long_context,held_out,error
+T01,baseline,1,rubric,7253,3996,0.02042475,False,False,,False,unusable reply: no JSON object in the reply
+T01,baseline,2,rubric,6809,3996,0.02009175,False,False,,False,unusable reply: no JSON object in the reply
+T01,baseline,3,rubric,7489,3996,0.02060175,False,False,,False,unusable reply: no JSON object in the reply
+T02,baseline,1,rubric,5051,3996,0.01877325,False,False,,False,unusable reply: no JSON object in the reply
+T02,baseline,2,rubric,4790,3774,0.017745,False,False,,False,
+T02,baseline,3,rubric,5090,2422,0.0129,False,False,,False,
+T03,baseline,1,rubric,4365,1806,0.01004625,False,False,,False,
+T03,baseline,2,rubric,4298,3996,0.0182085,False,False,,False,unusable reply: no JSON object in the reply
+T03,baseline,3,rubric,4360,1512,0.00894,False,False,,False,
+T04,baseline,1,rubric,4926,3996,0.0186795,False,False,,False,unusable reply: no JSON object in the reply
+T04,baseline,2,rubric,5200,3996,0.018885,False,False,,False,unusable reply: no JSON object in the reply
+T04,baseline,3,rubric,5047,3996,0.01877025,False,False,,False,unusable reply: no JSON object in the reply
+T05,baseline,1,rubric,5669,3996,0.01923675,False,False,,False,unusable reply: no JSON object in the reply
+T05,baseline,2,rubric,5656,3996,0.019227,False,False,,False,unusable reply: no JSON object in the reply
+T05,baseline,3,rubric,5705,3996,0.01926375,False,False,,False,unusable reply: no JSON object in the reply
+T06,baseline,1,rubric,5252,3996,0.018924,False,False,,False,unusable reply: no JSON object in the reply
+T06,baseline,2,rubric,4905,3996,0.01866375,False,False,,False,unusable reply: no JSON object in the reply
+T06,baseline,3,rubric,4846,3996,0.0186195,False,False,,False,unusable reply: no JSON object in the reply
+T07,baseline,1,rubric,5791,3996,0.01932825,False,False,,False,unusable reply: no JSON object in the reply
+T07,baseline,2,rubric,6351,3996,0.01974825,False,False,,False,unusable reply: no JSON object in the reply
+T07,baseline,3,rubric,5349,3996,0.01899675,False,False,,False,unusable reply: no JSON object in the reply
+T08,baseline,1,rubric,4408,3996,0.018291,False,False,,False,unusable reply: no JSON object in the reply
+T08,baseline,2,rubric,4339,3996,0.01823925,False,False,,False,unusable reply: no JSON object in the reply
+T08,baseline,3,rubric,4533,3996,0.01838475,False,False,,False,unusable reply: no JSON object in the reply
+T09,baseline,1,rubric,3311,3267,0.0147345,False,False,,False,
+T09,baseline,2,rubric,3136,2926,0.0133245,False,False,,False,
+T09,baseline,3,rubric,3333,3996,0.01748475,False,False,,False,unusable reply: no JSON object in the reply
+T10,baseline,1,rubric,5286,3996,0.0189495,False,False,,False,unusable reply: no JSON object in the reply
+T10,baseline,2,rubric,5422,3116,0.0157515,False,False,,False,
+T10,baseline,3,rubric,5705,3996,0.01926375,False,False,,False,unusable reply: no JSON object in the reply
+T11,baseline,1,rubric,5337,3996,0.01898775,False,False,,False,unusable reply: no JSON object in the reply
+T11,baseline,2,rubric,6017,3987,0.019464,False,False,,False,
+T11,baseline,3,rubric,5396,3996,0.019032,False,False,,False,unusable reply: no JSON object in the reply
+T12,baseline,1,rubric,6257,3996,0.01967775,False,False,,False,unusable reply: no JSON object in the reply
+T12,baseline,2,rubric,6202,3996,0.0196365,False,False,,False,unusable reply: no JSON object in the reply
+T12,baseline,3,rubric,6886,3996,0.0201495,False,False,,False,unusable reply: no JSON object in the reply
+T01,mohitagw15856-pm-claude-skills,1,rubric,8179,3996,0.02111925,False,False,,False,unusable reply: no JSON object in the reply
+T01,mohitagw15856-pm-claude-skills,2,rubric,9928,3996,0.022431,False,False,,False,unusable reply: no JSON object in the reply
+T01,mohitagw15856-pm-claude-skills,3,rubric,7328,3996,0.020481,False,False,,False,unusable reply: no JSON object in the reply
+T02,mohitagw15856-pm-claude-skills,1,rubric,5377,3996,0.01901775,False,False,,False,unusable reply: no JSON object in the reply
+T02,mohitagw15856-pm-claude-skills,2,rubric,5154,3996,0.0188505,False,False,,False,unusable reply: no JSON object in the reply
+T02,mohitagw15856-pm-claude-skills,3,rubric,5490,3996,0.0191025,False,False,,False,unusable reply: no JSON object in the reply
+T03,mohitagw15856-pm-claude-skills,1,rubric,4477,2757,0.0136965,False,False,,False,
+T03,mohitagw15856-pm-claude-skills,2,rubric,4568,3032,0.014796,False,False,,False,
+T03,mohitagw15856-pm-claude-skills,3,rubric,4420,3996,0.0183,False,False,,False,unusable reply: no JSON object in the reply
+T04,mohitagw15856-pm-claude-skills,1,rubric,4923,3996,0.01867725,False,False,,False,unusable reply: no JSON object in the reply
+T04,mohitagw15856-pm-claude-skills,2,rubric,5236,3996,0.018912,False,False,,False,unusable reply: no JSON object in the reply
+T04,mohitagw15856-pm-claude-skills,3,rubric,5375,3996,0.01901625,False,False,,False,unusable reply: no JSON object in the reply
+T05,mohitagw15856-pm-claude-skills,1,rubric,5479,3996,0.01909425,False,False,,False,unusable reply: no JSON object in the reply
+T05,mohitagw15856-pm-claude-skills,2,rubric,5253,3996,0.01892475,False,False,,False,unusable reply: no JSON object in the reply
+T05,mohitagw15856-pm-claude-skills,3,rubric,5358,3996,0.0190035,False,False,,False,unusable reply: no JSON object in the reply
+T06,mohitagw15856-pm-claude-skills,1,rubric,4343,3688,0.01708725,False,False,,False,
+T06,mohitagw15856-pm-claude-skills,2,rubric,4625,3996,0.01845375,False,False,,False,unusable reply: no JSON object in the reply
+T06,mohitagw15856-pm-claude-skills,3,rubric,4760,3996,0.018555,False,False,,False,unusable reply: no JSON object in the reply
+T07,mohitagw15856-pm-claude-skills,1,rubric,6214,3996,0.0196455,False,False,,False,unusable reply: no JSON object in the reply
+T07,mohitagw15856-pm-claude-skills,2,rubric,6637,3996,0.01996275,False,False,,False,unusable reply: no JSON object in the reply
+T07,mohitagw15856-pm-claude-skills,3,rubric,5534,3996,0.0191355,False,False,,False,unusable reply: no JSON object in the reply
+T08,mohitagw15856-pm-claude-skills,1,rubric,4691,2962,0.01462575,False,False,,False,
+T08,mohitagw15856-pm-claude-skills,2,rubric,4696,3993,0.01849575,False,False,,False,
+T08,mohitagw15856-pm-claude-skills,3,rubric,5337,3996,0.01898775,False,False,,False,unusable reply: no JSON object in the reply
+T09,mohitagw15856-pm-claude-skills,1,rubric,3097,2621,0.0121515,False,False,,False,
+T09,mohitagw15856-pm-claude-skills,2,rubric,3302,3653,0.01617525,False,False,,False,
+T09,mohitagw15856-pm-claude-skills,3,rubric,3304,3996,0.017463,False,False,,False,unusable reply: no JSON object in the reply
+T10,mohitagw15856-pm-claude-skills,1,rubric,5380,3915,0.01871625,False,False,,False,
+T10,mohitagw15856-pm-claude-skills,2,rubric,5768,3996,0.019311,False,False,,False,unusable reply: no JSON object in the reply
+T10,mohitagw15856-pm-claude-skills,3,rubric,5947,3996,0.01944525,False,False,,False,unusable reply: no JSON object in the reply
+T11,mohitagw15856-pm-claude-skills,1,rubric,5586,3996,0.0191745,False,False,,False,unusable reply: no JSON object in the reply
+T11,mohitagw15856-pm-claude-skills,2,rubric,5749,3996,0.01929675,False,False,,False,unusable reply: no JSON object in the reply
+T11,mohitagw15856-pm-claude-skills,3,rubric,5188,3996,0.018876,False,False,,False,unusable reply: no JSON object in the reply
+T12,mohitagw15856-pm-claude-skills,1,rubric,6685,3996,0.01999875,False,False,,False,unusable reply: no JSON object in the reply
+T12,mohitagw15856-pm-claude-skills,2,rubric,6603,3996,0.01993725,False,False,,False,unusable reply: no JSON object in the reply
+T12,mohitagw15856-pm-claude-skills,3,rubric,6433,3996,0.01980975,False,False,,False,unusable reply: no JSON object in the reply

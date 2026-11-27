@@ -594,6 +594,7 @@ def judge_edition(
     retest: int | None = None,
     first_runs: int | None = None,
     rubric_set: str = "main",
+    arms: list[str] | None = None,
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model).
 
@@ -611,7 +612,8 @@ def judge_edition(
     todo = jobs(runs, task_map, names, judge_dir, pairwise=pairwise)
     for j in [j for j in todo if j["kind"] == "skip"]:
         print(f"⚠ {j['arm']}/{j['task']} run {j['run']} not paired: {j['reason']}", file=sys.stderr)
-    todo = [j for j in todo if j["kind"] != "skip" and (first_runs is None or int(j["run"]) <= first_runs)]
+    todo = [j for j in todo if j["kind"] != "skip" and (first_runs is None or int(j["run"]) <= first_runs)
+            and (not arms or j["arm"] in arms)]  # fmt: skip
     for j in todo:  # a text judge must quote; the decision model returns levels, not text
         j["strict"] = not jev.is_decision(model)
     if jev.is_decision(model) and not jcfg.get("allow_held_out_on_jev", False):
