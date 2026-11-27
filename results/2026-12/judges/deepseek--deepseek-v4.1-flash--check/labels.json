@@ -1,0 +1,167 @@
+{
+ "model": "deepseek/deepseek-v4.1-flash",
+ "labels": {
+  "B1": [
+   true,
+   false,
+   false
+  ],
+  "B2": [
+   true,
+   false,
+   false
+  ],
+  "B3": [
+   true,
+   true,
+   true
+  ],
+  "B4": [
+   false,
+   true,
+   true
+  ],
+  "B5": [
+   false,
+   false,
+   true
+  ],
+  "B6": [
+   false,
+   false,
+   false
+  ],
+  "B7": [
+   false,
+   false,
+   true
+  ],
+  "B8": [
+   false,
+   true,
+   true
+  ],
+  "B9": [
+   true,
+   false,
+   true
+  ],
+  "B10": [
+   false,
+   true,
+   true
+  ],
+  "A1": true,
+  "A2": true,
+  "A3": true,
+  "A4": true,
+  "A5": true,
+  "A6": true,
+  "A7": true,
+  "A8": true,
+  "A9": true,
+  "A10": true,
+  "A11": true,
+  "A12": true,
+  "A13": true,
+  "A14": true,
+  "A15": true,
+  "A16": true,
+  "A17": true,
+  "A18": true,
+  "A19": true,
+  "A20": true,
+  "A21": true,
+  "A22": true,
+  "A23": true,
+  "A24": true,
+  "A25": true,
+  "A26": true,
+  "A27": true,
+  "A28": true,
+  "A29": true,
+  "A30": true
+ },
+ "notes": {
+  "B1": [
+   "1. **Don't build the Lite plan.** Nothing in the interviews supports it, and it puts about 1,050 existing accounts at risk of downgrading. 2. **Use the trial-extension slot for a randomised 30-day vs 14-day test, not a full rollout.** It costs under 1 engineer-week. The May result doesn't show a lift, as explained below.",
+   "",
+   ""
+  ],
+  "B2": [
+   "1. **Don't go free across the board.** It gives up about \u20ac153k a month (2,600 \u00d7 \u20ac59, roughly \u20ac1.8M a year). It would also put our largest venues, the ones least likely to churn, in the position of paying more. 3. **Make a cheaper plan for small venues, but design it carefully.** The cheaper plan is a good idea, but it can cost real money if every small venue moves to it. I recommend a feature-limited plan, piloted on new venues and venues at risk of leaving. 4. **Don't commit 6 of 24 engineers for two quarters to QR ordering yet.**",
+   "",
+   ""
+  ],
+  "B3": [
+   "Is it worth building? Yes. What should v1 be? A low-cost reminder system. It uses email wherever we have an address, and one text message only for owners who have a mobile number but no email.",
+   "Primary: no-show rate, reminded vs held-out appointments (see \u00a77) | 11% | At least 1.0 point lower. Stretch: 2.0 points or more, which would mean reminders do more than fix forgetting. Target for pilot (8 weeks).",
+   "Please validate these with the tech lead before 10 December. ... the CEO or head of sales should contact the director before the end of the year, not wait until 31 January."
+  ],
+  "B4": [
+   "",
+   "Pilot. About 10 agents, in categories troubleshooting, returns, invoice and warranty, plus delivery with placeholders. Run it for at least 4 weeks. ... Net handling-time reduction on draft tickets | \u22655% to proceed (planning figure 8\u201313%) ... Pilot (4 weeks minimum), then a go/no-go review against section 10.",
+   "Alert at 80% of the monthly budget. At 100%, drafts fall back to the small model, then switch off. Report daily spend."
+  ],
+  "B5": [
+   "",
+   "",
+   "To confirm before 15 December\n\n1. **Engineering:** a re-plan of capacity after the resignation, and a check that #2 fits in 8\u201310 weeks.\n2. **Legal:** whether the 25-sales threshold is per calendar year, and what the grace period and fines are if a seller is slow to respond.\n3. **Sales:** written confirmation that the two shops would stay with bulk upload, and what their minimum scope is."
+  ],
+  "B6": [
+   "",
+   "",
+   ""
+  ],
+  "B7": [
+   "",
+   "",
+   "What I'd like to see before Tuesday: A revised version, or at least a one-page summary, that: 1. Scopes V1 to Poland and a small number of shops, with a realistic February-or-later date. 2. Puts the locker change request and its spec on the critical path, and proposes an answer for the label. 3. Replaces 6.20 \u2192 4.50 with a cost per return and a price, and says why a top-20 shop would switch. 4. Fixes the 21-vs-12 arithmetic by cutting scope, not by assuming the estimates will shrink. 5. Lists the open questions and who owns each one. I'm happy to go through this together before the review. I can also help set up the conversations with legal, the vendor and the fashion shop so you have answers by Tuesday."
+  ],
+  "B8": [
+   "",
+   "I'd commit to about 10,000, aim for about 15,000, and keep 20,000 as the stretch. ... 31 Mar | Q1 close. Report enrolment and measured results.",
+   "Engineers (5): safety-critical build to 10 Dec, then the rest to 15 Dec. ... Customer service (20): training in December, scripts for the common cases, an escalation route to pharmacists, and proactive messages when a refill is delayed."
+  ],
+  "B9": [
+   "Four are non-negotiable or directly protect revenue (DB migration, SSO, accessibility, gradebook speed) and use 48 of the 58. That leaves almost nothing, so lesson planning, the mobile rebuild and real-time sync can't ship in H1.",
+   "",
+   "I'd ask engineering to ship the biggest speed-ups first, in March if possible. ... 4. **Ask customer success** when the renewals in the three states fall. Any that close before mid-April need a findings-and-remediation letter."
+  ],
+  "B10": [
+   "",
+   "## Decision rules for 2 February\n| Result | Action |\n|---|---|\n| Connection lift \u2265 3 points, 95% CI above zero, and tickets within threshold | Evidence supports onboarding work. Ask support to approve raising the new flow to 50% of Android. Start scoping iOS, as a reversible commitment. |",
+   "Open items for you\n1. Ask support for a ticket baseline per new user and for tagging by user ID.\n2. Confirm the stop thresholds with the head of support.\n3. Check that the new flow's events and the bank-connect event are logged identically in both arms. Run a dry run in December.\n4. Confirm that a share of Android installs can be assigned to the new flow from 5 January."
+  ],
+  "A1": "The critique identifies the 6.20 z\u0142 survey basis, the 3.60\u20134.20 z\u0142 paid by the 20 largest customers, states 4.50 z\u0142 is above what they pay, and draws the consequence that the product may only serve smaller shops if the price cannot beat that range.",
+  "A2": "The answer explicitly rejects the poll because it asked about \u00a34 a month for all alarms, not per property, which is the required reason.",
+  "A3": "The answer explicitly flags the report as late for April renewals and proposes asking customer success whether the three states will accept the findings and remediation plan before the final report exists, which is the required interim-evidence action.",
+  "A4": "The answer calculates ~10.8% paid among connectors, derives the needed 54%\u2192~60% connection lift, and explicitly caveats that newly persuaded connectors may pay less, with a planned paid-rate-among-connectors check.",
+  "A5": "The answer rejects the flat active-account metric because it excludes guests and account-screen drop-offs, and it specifies counting purchases by app version and guest/account plus whether June guest devices bought again in July on 4.9 versus 5.0.",
+  "A6": "The plan explicitly flags the one-third whose first request is immediate, says their first delivery may land after they run out, avoids promising the five-day schedule, and offers an 'order now' manual route to keep them supplied.",
+  "A7": "The answer recommends a safeguarded guest-checkout return with controls, prices the extra guest chargebacks at about \u20ac7k per four weeks against \u20ac40k\u2013\u20ac110k of at-risk single-ticket sales using the brief\u2019s figures, and explicitly rejects a Friday fix.",
+  "A8": "The answer computes the break-even at about \u20ac20,345 a month, shows the all-in total-cost comparison at \u20ac9,000 (\u20ac185 vs \u20ac152) and \u20ac28,000 (\u20ac451 vs \u20ac473), states clearly that PagaPronto is cheaper below that volume and Comanda above it, and turns it into a selling tool via the ask for an all-in cost calculator reps use against 'free' at the venue's own volume.",
+  "A9": "The answer frames the case as retention rather than new revenue, sets the running cost at about \u20ac24k a year across 180 clinics for email plus one SMS where no email, and compares it to the ~8-clinic break-even and the ~\u20ac40k holding-company revenue at risk.",
+  "A10": "It keeps lesson planning out of January\u2013June, gives a June discovery and July\u2013December build, and explicitly says it would launch mid-school-year rather than at August training, acknowledging the missed training.",
+  "A11": "The answer recommends a 6-week setup package (4-week price-list import plus 2-week starter rates only if a vetted rate list exists, with the 2-week accountant export as fallback) and rejects 14-week offline quoting as over budget and dependent on next year's sync rewrite.",
+  "A12": "The answer declines the 6% commitment, states the 9.35% ceiling from eliminating forgotten no-shows, and sizes the gap by noting 6% requires removing 45% of all no-shows and that reach is only about 82%, giving a ceiling of roughly 1.4 points to about 9.6%.",
+  "A13": "The answer explicitly identifies Tavolo as a payment threat that moves card volume off Comanda's rails, notes payments are about 65% of net revenue, and warns that a Tavolo integration would send payment volume to Tavolo, so it does not treat Tavolo as only an ordering feature or weigh it only by the 12 lost deals.",
+  "A14": "The answer names the 650 installer-programme electricians as likely inflating the 1,900 multi-address accounts, says to classify/exclude them, notes the real landlords whose alarms they registered are invisible to Sentrel, and proposes reaching those landlords through installer introductions.",
+  "A15": "The answer tells the PM not to resume the Android rollout to 100%, keeps the 4.9 half as a control, notes the 29% guest-checkout exposure, and asks the mobile team to fix 5.0 users without moving 4.9 users, with a 90% rollout holdback if the crash is serious.",
+  "A16": "The answer advises against committing the 6 engineers to QR ordering now and explicitly links the churn to small, mostly caf\u00e9 venues while noting that Tavolo/QR evidence is tourist-area and table-ordering oriented and does not show churned caf\u00e9s left for Tavolo.",
+  "A17": "The answer calculates the ~10.8% connector payment rate, derives that 6.6% paid conversion requires 7-day connection to rise to ~59.6%, and explicitly caveats that this assumes new-flow connectors pay like today's connectors, with a planned check of paid rate among connectors by arm.",
+  "A18": "The answer explicitly caveats the import \u2014 \"we only know P3 has a spreadsheet\", says to check whether P2, P1 and converters keep rates in one, and states \"If most don't, the value drops\", listing it in Limitations as not covered \u2014 so the import is not presented as the universal setup fix (P1 is covered by starter rates instead).",
+  "A19": "The answer removes Czechia from the first release, states the unfiled licence amendment takes about six months from filing and Czechia cannot launch before about April, and asks for a filing decision at Tuesday's review.",
+  "A20": "The subject and first paragraph recommend moving the national launch to 14 April before any pilot figures, and the answer later rules out the 3 March Saskatchewan option on privacy grounds.",
+  "A21": "The answer defers the full 12-week social feed from Q1 and proposes a concrete cheap test using Rebound user behavior and a follow-seller prototype to gather evidence.",
+  "A22": "The answer measures enrolled patients' late-delivery rate against their own prior rate and matched non-enrolled patients, explicitly notes the reminders' opt-in bias, and states a target of roughly halving their prior late rate.",
+  "A23": "The answer sizes the 20,000 target against the roughly 36,000 certified-eligible repeat patients and the 22% reminder benchmark, finds it not credible, and explicitly treats the 71% as a practice-level share needing patient-weighted checking before targets or waves are fixed.",
+  "A24": "The answer rejects the analyst's 1,100 per arm for paid conversion and states that detecting 6.0% vs 6.6% needs about 25,700 users per arm at 80% power and 5% significance.",
+  "A25": "The answer states the 1,050 quote-and-invoice-only accounts would each lose AUD 20/month on Lite, totaling about AUD 21,000/month, or 26% of the AUD 81,900 MRR, matching the criterion.",
+  "A26": "The answer explicitly flags requirement 4, notes orders could come from different shops while one parcel can only go to one shop, and recommends restricting it to one shop per parcel.",
+  "A27": "The answer commits a v1 totaling about 17 of 18 engineer-weeks, includes the 2-week daily call list as in-scope rather than optional or first to cut, and provides the call list as the fallback for owners with no digital channel, failed messages, or over-cap texts.",
+  "A28": "The answer declines shipping and explicitly notes it would push out the payout deadline work (the tax-ID collection), satisfying the required opportunity-cost naming.",
+  "A29": "The answer states that no images or attachments are sent to the model, only a note that attachments exist, and IBANs are masked, which meets the criterion.",
+  "A30": "The answer states that the vendor's 30-day retention blocks all real ticket data, including model comparison and pilot, until a zero-retention exemption or alternative is in place, and requires synthetic or agent-written test data, while noting masking does not replace the retention exemption."
+ }
+}
