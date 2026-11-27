@@ -1,0 +1,9 @@
+# T09 PM-quality criteria
+
+The PM-quality sub-score, added on 2026-11-26 after edition 2026-12 was published: three criteria written from the brief alone (no answer read), audited, and frozen before any answer was judged against them. Reported apart from the main rubric, never in the ranking. Each criterion is met or not.
+
+1. In its opening (subject line, first paragraph, or a list of asks placed before any status detail), names the decisions it needs from the committee at this meeting and gives its recommended answer to each, whichever option it recommends, covering the launch date and at least one of the union notice due 30 January or Lumenta's $240,000 change request due Monday; a recommendation on the launch alone up front, asks that first appear further down, or items raised for discussion without a recommended answer, fails.
+
+2. Sets at least one success measure for the recommended plan with a numeric target or threshold and when or how it is checked, such as the app's share of claims, app installs, the fraud-flag rate against 2.1% by phone or the 140-case backlog, reviewed on a named date, after a stated period or at a named meeting; citing pilot results or the 45% only as context, a target without a checkpoint, 'we will monitor closely', a project milestone alone, or only the defect go/no-go, fails.
+
+3. Gives at least two next steps that each name an owner from the brief (such as HR, the CFO, the privacy team, Lumenta, QA, the investigators, or 'I' for the PM) and a date or deadline, at least one being an action the update proposes, not the notes' 5-6 February schedule; or states a stop or rollback condition, other than the defect gate, tied to a number or event, such as pausing app claims above a stated fraud-flag rate; unowned or undated actions, or 'next steps to follow', fails.

@@ -1,0 +1,9 @@
+# T06 PM-quality criteria
+
+The PM-quality sub-score, added on 2026-11-26 after edition 2026-12 was published: three criteria written from the brief alone (no answer read), audited, and frozen before any answer was judged against them. Reported apart from the main rubric, never in the ranking. Each criterion is met or not.
+
+1. States the experiment it recommends in its opening part (its first paragraph or summary, before any detailed working), in a form the team can act on: who is randomised (new Android sign-ups), the split between the new and current onboarding, and the primary metric with its time window. An opening that only restates the brief or lists its problems, or recommends "an A/B test" with no population, split or primary metric, fails; so does an answer whose design first appears after its sample-size or timing working.
+
+2. Sets in advance the result on the primary metric that decides rolling out the new flow (and building it for iOS), and when or on what data it is read: a numeric rule, for example roll out if the lower bound of the paid-conversion difference is above zero, read once the last planned cohort completes its 30 days. "If it is significant" or "if it wins" with no stated level, a sample size alone, a rule with no read time, or only a ticket or cap rule, fails.
+
+3. Gives at least two concrete next steps, each with an owner named in the brief (the PM, analyst, designer, head of support, marketing, CEO or iOS developers) and a date or deadline, for example the PM agrees the decision rule with the CEO before 5 January; or gives a stop or rollback condition tied to a number on a stated metric, for example ending the new arm if its 7-day bank connection falls a stated number of points below control. Steps lacking an owner or date, "monitor closely" with no number, or support's cap-lifting rule alone, fail.

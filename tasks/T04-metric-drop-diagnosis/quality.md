@@ -1,0 +1,9 @@
+# T04 PM-quality criteria
+
+The PM-quality sub-score, added on 2026-11-26 after edition 2026-12 was published: three criteria written from the brief alone (no answer read), audited, and frozen before any answer was judged against them. Reported apart from the main rubric, never in the ranking. Each criterion is met or not.
+
+1. In its opening part (roughly its first few paragraphs, before the detailed sizing and evidence), the answer names the explanation it judges most likely for the 17% fall (one cause, or causes ranked with the main one first; a counting error counts as a cause) and at least one action it asks Monday's meeting to take this week; whether the explanation is right is graded elsewhere. An opening that only restates the brief, lists possible causes without ranking them, or leaves the conclusion or the action for the end, fails.
+
+2. The answer states the result that would confirm or refute its leading explanation by the firm answer two weeks after Monday: a comparison with a numeric threshold (any figure counts here; how it is derived is graded elsewhere), the data or date it will be read from, and what follows if the threshold is met or missed (the explanation is confirmed or dropped, or a named action is taken). A plan to "analyse the data", a threshold with nothing that follows from it, or a rule with no number, fails.
+
+3. The answer gives at least two next steps that each name an owner the brief mentions (for example the data analyst, the mobile team, the security officer, finance, the analytics lead, or the PM written as "I" or "you") and a date or deadline (for example before Monday, this week, next week, or by the firm answer in two weeks), or it sets a stop or rollback condition tied to a number or an event. Steps owned only by "we" or "the team", steps with no timing, or a general "monitor and revisit", fail.

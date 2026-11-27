@@ -1084,8 +1084,10 @@ def summarize(
     judge_model: str | None = None,
     root: Path = ROOT,
     readme: bool = False,
+    rubric_set: str = "main",
 ) -> dict:
-    """Tables for one judge's scores. The config's judge is the headline one: its summary is
+    """Tables for one judge's scores (``rubric_set`` "quality": the PM-quality sub-score, in its
+    own folder, never the headline). The config's judge is the headline one: its summary is
     also written to results/<edition>/summary.md (and to the README with ``readme``).
 
     Held-out tasks (PRD §5.1) never appear by id in a public file: their rows go to the
@@ -1094,7 +1096,7 @@ def summarize(
     out = root / "results" / edition
     out.mkdir(parents=True, exist_ok=True)
     judge_model = judge_model or config["judge"]["model"]
-    jdir = judge_folder(edition, judge_model, root)
+    jdir = judge_folder(edition, judge_model, root, rubric_set=rubric_set)
     held = {t.id for t in tasks or [] if t.held_out}
     collected = collect_runs(edition, config, root, tasks)
     write_csv(out / "runs.csv", [r for r in collected if r["task"] not in held])
@@ -1230,7 +1232,7 @@ def summarize(
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")
     (jdir / "summary.md").write_text(md, encoding="utf-8")
-    headline = judge_model == config["judge"]["model"]
+    headline = judge_model == config["judge"]["model"] and rubric_set == "main"
     if headline:
         (out / "summary.md").write_text(md, encoding="utf-8")
         for old in plots.OLD_FIGURES:

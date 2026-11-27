@@ -901,3 +901,22 @@ def test_joint_note_holds_the_repos_together():
     assert "Held together (Bonferroni: 99.5% intervals)" in text
     assert "1 of 2 still beats Claude alone: `a/a` [+2, +18]" in text and "Not robust to this check: `b/b`" in text
     assert _joint_note(rows[2:], 95) == []  # nothing beats: nothing to check
+
+
+def test_quality_rubric_set_loads_three_criteria_into_its_own_folder(tmp_path):
+    from harness import judge
+    from harness.data import DataError, load_tasks
+
+    d = tmp_path / "T01-x"
+    d.mkdir()
+    (d / "prompt.md").write_text("Brief.\n")
+    (d / "rubric.md").write_text("".join(f"{i}. c{i}\n" for i in range(1, 11)))
+    (d / "quality.md").write_text("1. Decision up front.\n2. Success measure.\n3. Owners and dates.\n")
+    assert len(load_tasks(tmp_path)[0].rubric) == 10
+    assert load_tasks(tmp_path, rubric_set="quality")[0].rubric == ["Decision up front.", "Success measure.",
+                                                                     "Owners and dates."]  # fmt: skip
+    (d / "quality.md").write_text("1. Only one.\n")
+    with pytest.raises(DataError, match=r"quality\.md: needs 3"):
+        load_tasks(tmp_path, rubric_set="quality")
+    assert judge.judge_folder("e", "vendor/m", tmp_path, rubric_set="quality").name == "vendor--m--quality"
+    assert judge.judge_folder("e", "vendor/m", tmp_path).name == "vendor--m"

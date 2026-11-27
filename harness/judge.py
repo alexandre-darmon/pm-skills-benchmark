@@ -40,10 +40,14 @@ def provider(model: str) -> str:
     return "openrouter" if "/" in model else "claude"
 
 
-def judge_folder(edition: str, model: str, root: Path = ROOT, retest: int | None = None) -> Path:
+def judge_folder(
+    edition: str, model: str, root: Path = ROOT, retest: int | None = None, rubric_set: str = "main"
+) -> Path:
     """results/<edition>/judges/<model with / as -->/: one folder per judge. A test-retest pass
-    (the same judge asked again, to measure its consistency) goes to <model>--retest<k>/."""
+    (the same judge asked again, to measure its consistency) goes to <model>--retest<k>/, the
+    PM-quality sub-score to <model>--quality/."""
     name = model.replace("/", "--") + (f"--retest{retest}" if retest else "")
+    name += "" if rubric_set == "main" else f"--{rubric_set}"
     return root / "results" / edition / "judges" / name
 
 
@@ -589,6 +593,7 @@ def judge_edition(
     judge_dir: Path = JUDGE_DIR,
     retest: int | None = None,
     first_runs: int | None = None,
+    rubric_set: str = "main",
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model).
 
@@ -623,7 +628,7 @@ def judge_edition(
     for j in todo:
         if "fingerprint" in j:
             j["fingerprint"] = {**j["fingerprint"], "judge_hash": jh}
-    out = judge_folder(edition, model, root, retest)
+    out = judge_folder(edition, model, root, retest, rubric_set)
     todo_calls = [j for j in todo if "decided" not in j]
     cached = sum(
         1
