@@ -933,3 +933,22 @@ def test_quick_calibration_scores_quotes_and_quality_calls():
     assert s["quotes_checked"] == 2 and s["quote_precision"] == 0.5  # A3 not answered yet
     assert s["quality_calls"] == 5  # an unanswered criterion (None) is left out
     assert s["agreement_claude"] == 0.8 and s["agreement_jev"] == 0.6
+
+
+def test_verdict_card_says_likely_when_another_judge_disagrees(tmp_path, monkeypatch):
+    from harness import plots
+
+    monkeypatch.setenv(plots.FONT_DIR_ENV, str(tmp_path / "no-fonts"))
+    win = {**FIGURE_REPOS[0], "beats_jointly": "yes"}
+    agree = {"a": [{"vendor": "Google", "gain": 1.0, "low": 0.2, "high": 1.6, "beats": "yes"}]}
+    split = {"a": agree["a"] + [{"vendor": "TypeSafe", "gain": 0.5, "low": -0.1, "high": 1.1, "beats": "tie"}]}
+
+    def words(svg):  # the drawn text, lines joined: the headline wraps
+        import re
+
+        return " ".join(re.findall(r">([^<>]+)</text>", svg))
+
+    assert "1 made Claude measurably better" in words(plots.verdict_card([win], None, {"other_judges": agree}))
+    text = words(plots.verdict_card([win], None, {"other_judges": split}))
+    assert "1 likely made Claude better" in text and "TypeSafe judge: +5 [-1, +11], a tie" in text
+    assert "(Claude judge)" in text

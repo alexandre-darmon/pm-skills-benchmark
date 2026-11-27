@@ -191,6 +191,49 @@ def scores_by_task(rubric: list[dict], arm: str, only: set | None = None) -> dic
     return out
 
 
+VENDORS = {
+    "google": "Google",
+    "typesafe": "TypeSafe",
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "deepseek": "DeepSeek",
+    "mistralai": "Mistral",
+    "x-ai": "xAI",
+    "qwen": "Qwen",
+}
+
+
+def other_judges(edition: str, root: Path, judge_model: str, arms: list[str], config: dict) -> dict:
+    """For each arm, its gain over Claude alone under every other judge of the edition's main rubric
+    (one folder per judge; retests, quality and spot-check folders left out), on that judge's
+    current verdicts. Shown on the verdict card so a shared figure says when the judges differ."""
+    out: dict = {}
+    folder = root / "results" / edition / "judges"
+    draws = config.get("stats", {}).get("bootstrap_draws", 10_000)
+    level = config.get("stats", {}).get("level", 0.95)
+    for d in sorted(folder.iterdir()) if folder.is_dir() else []:
+        meta = d / "judge.json"
+        if not meta.is_file() or "--retest" in d.name or d.name.endswith(("--quality", "--check")):
+            continue
+        model = json.loads(meta.read_text()).get("model")
+        if not model or model == judge_model or "/" not in model:
+            continue
+        jh = judge_hash(model, config["judge"], JUDGE_DIR) if (JUDGE_DIR / "system.md").is_file() else None
+        rows = [
+            r for r in read_rows(d, "rubric.csv") if r.get("criteria") and (jh is None or r.get("judge_hash") == jh)
+        ]
+        base = scores_by_task(rows, BASELINE)
+        for arm in arms:
+            mine = scores_by_task(rows, arm)
+            if not base or not mine:
+                continue
+            g = stats.gain(mine, base, draws=draws, level=level)
+            out.setdefault(arm, []).append({"vendor": VENDORS.get(model.split("/")[0], model.split("/")[0]),
+                                            "gain": g["gain"], "low": g["gain_low"], "high": g["gain_high"],
+                                            "beats": g["beats_baseline"]})  # fmt: skip
+    return out
+
+
 ACRONYMS = {"prd": "PRD", "genai": "GenAI", "ai": "AI", "q1": "Q1"}
 
 
@@ -1201,7 +1244,9 @@ def summarize(
               "runs": config["executor"].get("runs_per_task"), "judge": judge_model,
               "human": (human or {}).get("status"), "tasks": len(expected_tasks),
               "repo_runs": len(repo_runs), "fired_runs": sum(fired.values()),
-              "task_names": {t.id: task_name(t.slug) for t in tasks or [] if t.id not in held}},
+              "task_names": {t.id: task_name(t.slug) for t in tasks or [] if t.id not in held},
+              "other_judges": other_judges(edition, root, judge_model,
+                                           [r["arm"] for r in table1 if r["beats_baseline"] == "yes"], config)},
         forced=forced,
         forced_per_task=[g for g in per_task if g["arm"].endswith(FORCED)],
         fired=fired,

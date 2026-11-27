@@ -967,8 +967,11 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
     base = next((10 * _num(r["baseline_score"]) for r in rows if _num(r.get("baseline_score")) is not None), None)
     out = [f["mono"](f"pm-skills-benchmark · edition {meta.get('edition', '')}".strip(" ·"), m, 74, 20, FAINT)]
     k = len(better)
-    head = (f"I tested {len(rows)} popular PM skill repos for Claude Code. "
-            f"{k if k else 'None'} made Claude measurably better.")  # fmt: skip
+    others = meta.get("other_judges") or {}
+    # "Measurably" only when every other judge finds each winner better too; else "likely".
+    sure = all(o.get("beats") == "yes" for r in better for o in others.get(r["arm"], []))
+    claim = f"{k if k else 'None'} made Claude measurably better." if sure else f"{k} likely made Claude better."
+    head = f"I tested {len(rows)} popular PM skill repos for Claude Code. {claim}"
     y = 140
     for line in _wrap(f["medium"], head, 46, width - 2 * m):
         out.append(f["medium"](line, m, y, 46, INK))
@@ -1051,6 +1054,11 @@ def verdict_card(repos: list[dict], forced: list[dict] | None = None, meta: dict
                 text += f" · better on {r['tasks_better']} of {r.get('tasks_scored')} tasks"
             if r.get("beats_jointly") == "yes":
                 text += f" · holds with all {len(rows)} repos tested together"
+                text += " (Claude judge)" if others.get(r["arm"]) else ""
+            for o in others.get(r["arm"], []):
+                verdict = {"yes": "better", "no": "worse"}.get(o["beats"], "a tie")
+                text += (f". {o['vendor']} judge: {_pts(10 * o['gain'], None)} [{_pts(10 * o['low'], None)},"
+                         f" {_pts(10 * o['high'], None)}], {verdict}")  # fmt: skip
             parts.append(text)
         card(f"Better than Claude alone, as installed: {len(better)}", ". ".join(parts) + ".", "#EFE7FD", VIOLET,
              INK)  # fmt: skip
