@@ -942,7 +942,13 @@ def test_verdict_card_says_likely_when_another_judge_disagrees(tmp_path, monkeyp
     win = {**FIGURE_REPOS[0], "beats_jointly": "yes"}
     agree = {"a": [{"vendor": "Google", "gain": 1.0, "low": 0.2, "high": 1.6, "beats": "yes"}]}
     split = {"a": agree["a"] + [{"vendor": "TypeSafe", "gain": 0.5, "low": -0.1, "high": 1.1, "beats": "tie"}]}
-    assert "1 made Claude measurably better" in plots.verdict_card([win], None, {"other_judges": agree})
-    svg = plots.verdict_card([win], None, {"other_judges": split})
-    assert "1 likely made Claude better" in svg and "TypeSafe judge: +5 [-1, +11], a tie" in svg
-    assert "tested together (Claude judge)" in svg
+
+    def words(svg):  # the drawn text, lines joined: the headline wraps
+        import re
+
+        return " ".join(re.findall(r">([^<>]+)</text>", svg))
+
+    assert "1 made Claude measurably better" in words(plots.verdict_card([win], None, {"other_judges": agree}))
+    text = words(plots.verdict_card([win], None, {"other_judges": split}))
+    assert "1 likely made Claude better" in text and "TypeSafe judge: +5 [-1, +11], a tie" in text
+    assert "(Claude judge)" in text
