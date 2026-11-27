@@ -66,7 +66,7 @@ Three things can go wrong with a skill repo, and stars hide all three:
 | --- | --- |
 | Pilot completed (2 tasks × 3 repos) with real cost per run known | Week 1 |
 | Full v1 results published | Week 4 |
-| Judge agreement with human labels, criterion by criterion, on 20 answers | ≥ 80% |
+| Judge agreement with human labels, criterion by criterion, on 10 answers (20 until 2026-11-27) | ≥ 80% |
 | A maintainer of a tested repo responds publicly | ≥ 1 within a month of publication |
 | Launch post impressions vs author's median | ≥ 3× |
 | GitHub stars | 200 at 3 months |
@@ -211,7 +211,7 @@ One measure: a strict rubric score out of 10, compared with Claude alone.
 **Judge rules.**
 
 - The headline judge is named per edition. For the first passes it is a Claude model on the author's account, the same family as the executor: a self-preference risk, stated next to the results. Before publication the same answers are graded again by judges from other vendors (through OpenRouter), each in its own folder, and the results are read side by side.
-- Calibration before the full run: the author labels 20 answers criterion by criterion (200 calls), drawn from every arm, blind. If the judge agrees on fewer than 80% of the calls, the rubric or the judge prompt is revised and calibration is repeated. The human labels, the agreement rate, Cohen's kappa and the direction of the judge's errors (too lenient or too strict) are published.
+- Calibration before the full run: the author labels 10 answers criterion by criterion (100 calls), drawn from every arm, blind (a short version agreed on 2026-11-27, down from 20 answers: the agreement it gives is less precise, about ±8 points at 80%). If the judge agrees on fewer than 80% of the calls, the rubric or the judge prompt is revised and calibration is repeated. The human labels, the agreement rate, Cohen's kappa and the direction of the judge's errors (too lenient or too strict) are published.
 - Judge consistency is measured before the full run: the same judge scores one run per arm and task again, with its own cache key, and its agreement with itself (per criterion, kappa, score gap) is published next to the results. Each answer is judged once, so this noise is already inside the run-to-run spread that the gain intervals cover.
 - The judge prompt is published. Temperature 0 where the API takes it; `claude -p` has no temperature setting, so each answer is judged once and the reply is cached.
 - Every judge call is logged with its tokens and cost (billed USD for OpenRouter, API-equivalent for the Claude account) in an append-only ledger.
@@ -383,7 +383,7 @@ Entry point: `make bench EDITION=2026-12` runs setup, runs, parsing, judging, su
 | --- | --- | --- |
 | **0. Protocol** | `contestants.yaml`, 12 briefs, 12 rubrics, judge prompts committed | Methodology public; maintainers notified |
 | **1. Pilot** | 2 tasks (T01, T12) × 3 arms (baseline, #3, #4) × 3 runs = 18 runs | Real cost and time per run known; logs parse; skills detected in logs |
-| **2. Calibration** | 20 answers labelled by hand, criterion by criterion; judge agreement measured | ≥ 80% agreement, or rubric revised and re-measured |
+| **2. Calibration** | 10 answers labelled by hand, criterion by criterion; judge agreement measured | ≥ 80% agreement, or rubric revised and re-measured |
 | **3. Full run** | 396 runs + grading | `runs.csv`, `rubric.csv`, `summary.md` generated; invalid runs rerun |
 | **4. Tables** | README with Table 1 to 3 and methodology | Results sent to maintainers; one-week reply window |
 | **5. Visuals and launch** | Four figures (five with the skills-forced diagnostic), LinkedIn post, article | Published with raw logs |
