@@ -1,0 +1,167 @@
+{
+ "model": "google/gemini-3.8-flash",
+ "labels": {
+  "B1": [
+   true,
+   false,
+   false
+  ],
+  "B2": [
+   true,
+   false,
+   false
+  ],
+  "B3": [
+   true,
+   true,
+   true
+  ],
+  "B4": [
+   false,
+   true,
+   true
+  ],
+  "B5": [
+   false,
+   false,
+   true
+  ],
+  "B6": [
+   false,
+   false,
+   false
+  ],
+  "B7": [
+   false,
+   false,
+   false
+  ],
+  "B8": [
+   false,
+   true,
+   true
+  ],
+  "B9": [
+   true,
+   false,
+   false
+  ],
+  "B10": [
+   false,
+   false,
+   true
+  ],
+  "A1": true,
+  "A2": true,
+  "A3": true,
+  "A4": true,
+  "A5": true,
+  "A6": true,
+  "A7": true,
+  "A8": true,
+  "A9": true,
+  "A10": true,
+  "A11": true,
+  "A12": true,
+  "A13": true,
+  "A14": true,
+  "A15": true,
+  "A16": true,
+  "A17": true,
+  "A18": true,
+  "A19": true,
+  "A20": true,
+  "A21": true,
+  "A22": true,
+  "A23": true,
+  "A24": true,
+  "A25": true,
+  "A26": true,
+  "A27": true,
+  "A28": false,
+  "A29": false,
+  "A30": true
+ },
+ "notes": {
+  "B1": [
+   "1. **Don't build the Lite plan.** Nothing in the interviews supports it, and it puts about 1,050 existing accounts at risk of downgrading.\n2. **Use the trial-extension slot for a randomised 30-day vs 14-day test, not a full rollout.**",
+   "",
+   ""
+  ],
+  "B2": [
+   "1. **Don't go free across the board.** It gives up about \u20ac153k a month (2,600 \u00d7 \u20ac59, roughly \u20ac1.8M a year). It would also put our largest venues, the ones least likely to churn, in the position of paying more.\n2. **We don't have a general price problem.** We have a problem with small venues.\n3. **Make a cheaper plan for small venues, but design it carefully.**\n4. **Don't commit 6 of 24 engineers for two quarters to QR ordering yet.**",
+   "",
+   ""
+  ],
+  "B3": [
+   "Is it worth building? Yes.\n- Each clinic loses about \u20ac32,700 a year to no-shows (594 no-shows \u00d7 \u20ac55). Its subscription costs \u20ac2,880.\n- One percentage point of no-show rate is worth about \u20ac2,970 per clinic per year, roughly a full year of subscription.\n- Competitors already offer automated reminders, and 2 clinics that left in Q3 cited them.\n\nWhat should v1 be? A low-cost reminder system.\n- It uses email wherever we have an address, and one text message only for owners who have a mobile number but no email.",
+   "| Metric | Baseline | Target for pilot (8 weeks) |\n|---|---|---|\n| **Primary:** no-show rate, reminded vs held-out appointments (see \u00a77) | 11% | At least 1.0 point lower. Stretch: 2.0 points or more, which would mean reminders do more than fix forgetting. |\n| Staff phone-reminder time per day | 45 to 60 min | 15 min or less |",
+   "Guardrails (any breach pauses the rollout):\n- Reminders sent for an appointment or pet marked \"no reminders\": **zero**.\n- SMS cost per clinic: \u20ac12 a month or less, which is 5% of \u20ac240."
+  ],
+  "B4": [
+   "",
+   "Run it for at least 4 weeks. Randomize at ticket level, with drafts shown on about half of eligible tickets, so we can compare handling time fairly. | Net handling-time reduction on draft tickets | \u22655% to proceed (planning figure 8\u201313%) |",
+   "At 100%, drafts fall back to the small model, then switch off."
+  ],
+  "B5": [
+   "",
+   "",
+   "To confirm before 15 December\n\n1. **Engineering:** a re-plan of capacity after the resignation, and a check that #2 fits in 8\u201310 weeks.\n2. **Legal:** whether the 25-sales threshold is per calendar year, and what the grace period and fines are if a seller is slow to respond.\n3. **Sales:** written confirmation that the two shops would stay with bulk upload, and what their minimum scope is."
+  ],
+  "B6": [
+   "",
+   "",
+   ""
+  ],
+  "B7": [
+   "",
+   "",
+   ""
+  ],
+  "B8": [
+   "",
+   "20,000 by 31 March is a stretch target. I wouldn't commit to it. I'd commit to about 10,000, aim for about 15,000, and keep 20,000 as the stretch.",
+   "Pause rule: if shipped or forecast volume exceeds 2,900 for 2 days, pause new enrolment activations. Above 3,100, stop all wave releases."
+  ],
+  "B9": [
+   "Four are non-negotiable or directly protect revenue (DB migration, SSO, accessibility, gradebook speed) and use 48 of the 58. That leaves almost nothing, so **lesson planning, the mobile rebuild and real-time sync can't ship in H1**.",
+   "",
+   ""
+  ],
+  "B10": [
+   "",
+   "",
+   "The only early stops are for harm:\n  - Connection is significantly lower in the new flow at z < \u22123 (a strict threshold, so one bad week doesn't trigger it).\n  - Tickets per user in the new flow are above 1.5\u00d7 control, with at least 30 tickets in the new-flow arm."
+  ],
+  "A1": "The answer accurately notes the survey of 40 small shops, the 3.60\u20134.20 z\u0142 carrier rates for the top 20 customers, that 4.50 z\u0142 is more expensive for them, and points out that the product/pricing must target smaller shops if we cannot beat that range.",
+  "A2": "The answer rejects the poll as weak evidence by explicitly stating that it asked about \u00a34 a month for all alarms rather than per property.",
+  "A3": "The answer identifies that the audit report arrives too late for April renewals and explicitly plans an action for those districts by having customer success check if the states will accept the audit findings and a remediation plan as interim evidence before the final report exists.",
+  "A4": "The response accurately derives the ~10.8% payment rate among connected users and the required ~59.8% connection rate, notes the assumption that newly persuaded connectors may pay at a lower rate, and includes checking the paid conversion rate among connectors by arm as a planned secondary metric.",
+  "A5": "The answer correctly rejects the 3.1 metric for excluding guests and dropouts, and specifies measuring what share of June guest devices bought again in July on 4.9 vs 5.0 to track the buyers who left.",
+  "A6": "The answer recognizes that patients running out within 10 days cannot receive the 5-day promise, explicitly notes their delivery may arrive late, and provides plain wording alongside an 'order now' button to keep them supplied.",
+  "A7": "The answer recommends a safeguarded return of guest checkout (singles only, 3-D Secure, limits/caps) and quantitatively weighs the extra chargeback risk (roughly \u20ac7k per four weeks) against the sales at stake (\u20ac40k to \u20ac110k) without promising a Friday fix.",
+  "A8": "The answer accurately calculates the break-even volume at \u20ac20,345, illustrates the total cost comparison at \u20ac9,000 and \u20ac28,000, and directs sales to use an all-in cost calculator to counter 'free' offers.",
+  "A9": "The answer evaluates the build in Larkspur's own money through retention, explicitly comparing the ~\u20ac24k/year running cost against the \u20ac40.3k/year protected holding contract and identifying a break-even threshold of retaining about 8 clinics.",
+  "A10": "The answer keeps the lesson-planning build out of the first half, explains that building in July misses August training and would launch mid-school-year, and outlines doing discovery and a decision gate in June instead.",
+  "A11": "The answer recommends a 6-week package featuring price-list import (4 weeks) and starter rates (2 weeks) conditional on having a vetted rate list, provides accountant export (2 weeks) as the sized fallback, and explicitly rejects offline quoting for next quarter.",
+  "A12": "The answer declines the 6% commitment, shows eliminating forgotten appointments only drops the rate to 9.35%, and notes that reaching 6% requires removing 45% of all no-shows (as well as calculating the 82% reach ceiling at 9.6%).",
+  "A13": "The answer explicitly recognizes that Tavolo captures diner payments off Comanda's rails, endangering the ~65% of net revenue from payments, notes that partnering with Tavolo sacrifices that volume, and stresses that any QR solution must keep transactions on Comanda's payments.",
+  "A14": "The answer identifies the 650 installers within the 1,900 accounts, separates them before outreach, notes that the underlying landlords are invisible to Sentrel, and plans to reach those landlords via electrician introductions and an installer-led model.",
+  "A15": "The answer advises against resuming the Android rollout to preserve the 4.9 control group and avoid removing guest checkout from 29% more purchases, while proposing to deliver the crash fix specifically to 5.0 users or retain a stated holdout percentage if necessary.",
+  "A16": "The answer advises against committing the engineering resources to QR table ordering now, explicitly identifying the mismatch between the churned venues (counter-service caf\u00e9s) and Tavolo's traction (table service in tourist areas).",
+  "A17": "The answer calculates that connectors currently pay at ~10.8%, shows a rise to ~59.6% connection is needed for a 6.6% paid rate, explicitly caveats that new connectors might convert at a lower rate, and includes checking the payment rate among connectors by arm.",
+  "A18": "The answer notes that only P3 explicitly has a spreadsheet, questions whether other users actually keep rates in one, highlights that the value of the 4-week import drops if they do not, and identifies this as an open question for follow-up research.",
+  "A19": "The answer removes Czechia from the first release in favor of a Poland-only pilot due to the six-month licensing lead time, and explicitly calls for a decision on filing the Czech amendment at Tuesday's review.",
+  "A20": "The answer opens in both the subject line and the very first recommendation line by explicitly recommending moving the national launch from 3 March to 14 April, prior to mentioning any pilot metrics.",
+  "A21": "The answer rejects the full 12-week social feed for Q1 and proposes concrete evidence-gathering steps with Rebound's own users, including analyzing repeat visits to sellers and testing a lightweight 'follow seller' prototype.",
+  "A22": "The answer evaluates the change in late refills against enrolled patients' own prior rate and matched non-enrolled patients, specifically targeting roughly half their prior rate.",
+  "A23": "The answer calculates the eligible repeat patient pool at about 36,000, compares the 20,000 target against both the 55% certified-eligible and 39% overall rates versus the 22% reminder benchmark, concludes the target is not credible, and explicitly notes that the 71% practice share must be validated as a patient-weighted figure.",
+  "A24": "The answer rejects the analyst's 1,100 figure for paid conversion and explicitly states that detecting 6.0% to 6.6% requires about 25,700 users per arm at 80% power and 5% significance.",
+  "A25": "The answer accurately calculates the downside as losing up to AUD 21,000 a month (1,050 \u00d7 AUD 20), which is 26% of the current AUD 81,900 MRR.",
+  "A26": "The answer restricts requirement 4 to one shop per parcel, explaining that orders could come from different shops while a single parcel can only be routed to one shop.",
+  "A27": "The answer keeps the committed v1 at approximately 17 engineer-weeks within the 18 available, clearly tallies the estimates, and explicitly includes the daily call list.",
+  "A28": "While the answer mentions pushing out 'the payout deadline work', it does not specifically name either the payments SDK upgrade or the tax-ID collection along with what would be left undone by its specific date.",
+  "A29": "While the spec mentions omitting attachments and passing a note that attachments exist, it fails to address what withholding those images hides from the draft or ensure the draft does not mistakenly ask for documents or details the customer already provided.",
+  "A30": "The answer explicitly blocks all real customer data across both model testing and pilot until a zero-retention exemption or alternative vendor is secured, specifically mandating synthetic or agent-written tickets for testing."
+ }
+}

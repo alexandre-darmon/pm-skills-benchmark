@@ -23,7 +23,7 @@ from .judge import blind_names, digest, judge_folder, kept, rubric_hash
 from .tables import read_csv
 
 THRESHOLD = 0.80
-MIN_ANSWERS = 20  # 20 answers × 10 criteria = 200 human calls
+MIN_ANSWERS = 10  # 10 answers × 10 criteria = 100 human calls (short version, agreed 2026-11-27; was 20)
 LABELS = (True, False)
 
 

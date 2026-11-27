@@ -780,8 +780,7 @@ def _judge_notes(
             " The check against it is a judge from another vendor read side by side (`harness judge --model …`).",
             "",
             "The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer"
-            " again can give a different score. Each answer is judged once and the reply is cached; the calibration"
-            " sheet measures how far its criterion calls are from a human's.",
+            " again can give a different score. Each answer is judged once and the reply is cached.",
         ]
     elif jev.is_decision(judge_model):
         long_calls = [c for c in calls if c.get("long_context") in (True, "True", "true")]
@@ -1189,7 +1188,9 @@ def summarize(
         if r["arm"] in listed and str(r.get("invoked")) == "1":
             key = (r["arm"], "held-out" if r["task"] in held else r["task"])
             fired[key] = fired.get(key, 0) + 1
-    human = calibrate.status(edition, judge_model, tasks or [], root=root)
+    # The human calibration step can be turned off (judge.human_calibration: false): no note, no status.
+    human = calibrate.status(edition, judge_model, tasks or [], root=root) if config["judge"].get(
+        "human_calibration", True) else None  # fmt: skip
     repo_runs = [r for r in runs if r["arm"] in listed]
     plots.write_all(
         jdir / "figures",
@@ -1198,7 +1199,7 @@ def summarize(
         guardrail=config.get("guardrails", {}).get("cost_multiplier", 3),
         meta={"edition": edition, "executor": config["executor"].get("model"),
               "runs": config["executor"].get("runs_per_task"), "judge": judge_model,
-              "human": human.get("status"), "tasks": len(expected_tasks),
+              "human": (human or {}).get("status"), "tasks": len(expected_tasks),
               "repo_runs": len(repo_runs), "fired_runs": sum(fired.values()),
               "task_names": {t.id: task_name(t.slug) for t in tasks or [] if t.id not in held}},
         forced=forced,

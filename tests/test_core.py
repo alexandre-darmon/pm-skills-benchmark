@@ -920,3 +920,16 @@ def test_quality_rubric_set_loads_three_criteria_into_its_own_folder(tmp_path):
         load_tasks(tmp_path, rubric_set="quality")
     assert judge.judge_folder("e", "vendor/m", tmp_path, rubric_set="quality").name == "vendor--m--quality"
     assert judge.judge_folder("e", "vendor/m", tmp_path).name == "vendor--m"
+
+
+def test_quick_calibration_scores_quotes_and_quality_calls():
+    from harness import quickcal
+
+    key = {"quotes": [{"id": "A1"}, {"id": "A2"}, {"id": "A3"}],
+           "answers": [{"id": "B1", "claude": "110", "jev": "111"},
+                       {"id": "B2", "claude": "001", "jev": "001"}]}  # fmt: skip
+    labels = {"A1": True, "A2": False, "B1": [True, False, False], "B2": [False, None, True]}
+    s = quickcal.score(key, labels)
+    assert s["quotes_checked"] == 2 and s["quote_precision"] == 0.5  # A3 not answered yet
+    assert s["quality_calls"] == 5  # an unanswered criterion (None) is left out
+    assert s["agreement_claude"] == 0.8 and s["agreement_jev"] == 0.6

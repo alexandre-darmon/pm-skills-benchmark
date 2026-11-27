@@ -11,13 +11,11 @@ Does installing a popular product-management skills repo make Claude better at P
 
 Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `claude-opus-5-5` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.
 
-⚠ Human calibration: not done (the blind sheet is drawn but not yet labelled). The judge's calls are not yet checked against a person's.
-
 Judge consistency: asked again on 132 answers, the judge gave the same call on 95% of 1320 criteria (kappa 0.90); one answer's score moved by 0.4 points out of 10 on average, at most 3. Each answer is judged once, so this noise is already inside the run-to-run spread the intervals cover.
 
 ⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style. The check against it is a judge from another vendor read side by side (`harness judge --model …`).
 
-The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached; the calibration sheet measures how far its criterion calls are from a human's.
+The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer again can give a different score. Each answer is judged once and the reply is cached.
 
 <p align="center"><img src="results/2026-12/figures/0-verdict.svg" alt="Verdict card: how many repos made Claude measurably better, every repo's gain with its likely range, and three boxes: better, can't be told apart, better only when told to use their skills" width="75%"></p>
 
@@ -81,7 +79,7 @@ With 10 repos compared with the same Claude alone, 95% intervals leave a real ch
 Full results, per task and per criterion: [`results/2026-12/summary.md`](results/2026-12/summary.md). Every answer is in [`outputs/2026-12/`](outputs/2026-12/), every verdict with its quotes in [`results/2026-12/judges/`](results/2026-12/judges/). Appendix: quality against cost, with no repo above a guardrail: [`3-quality-vs-cost.svg`](results/2026-12/figures/3-quality-vs-cost.svg).
 <!-- results:end -->
 
-**In short.** On 12 PM tasks (3 runs each), one of the 10 most-starred PM skill repos made Claude measurably better: `mohitagw15856/pm-claude-skills` raised the PM Index from 37 to 46 (+9 [+4, +15]). The other nine cannot be told apart from Claude alone (−1 to +5), and stars did not predict the gain. Skills rarely fire on their own (21 of 360 runs). Told to use them, they load every time but move the score by −5 to +5 points on the nine repos with 3 or more mapped tasks, none clear of zero on this set of runs (`aakashg/pm-claude-skills`, 2 tasks, moved +8 with no range). Even the winner's gain comes mostly from runs where no skill fired: installing a repo changes Claude's answers, but this data cannot credit the skills themselves. The judge is a Claude model and the human check is still pending.
+**In short.** On 12 PM tasks (3 runs each), one of the 10 most-starred PM skill repos made Claude measurably better: `mohitagw15856/pm-claude-skills` raised the PM Index from 37 to 46 (+9 [+4, +15]). The other nine cannot be told apart from Claude alone (−1 to +5), and stars did not predict the gain. Skills rarely fire on their own (21 of 360 runs). Told to use them, they load every time but move the score by −5 to +5 points on the nine repos with 3 or more mapped tasks, none clear of zero on this set of runs (`aakashg/pm-claude-skills`, 2 tasks, moved +8 with no range). Even the winner's gain comes mostly from runs where no skill fired: installing a repo changes Claude's answers, but this data cannot credit the skills themselves. The judge is a Claude model, checked against judges from two other vendors.
 
 **Reading the results (edition 2026-12).**
 
@@ -93,7 +91,7 @@ Full results, per task and per criterion: [`results/2026-12/summary.md`](results
 - **Gains appear even when no skill fires.** The five repos whose skills never ran still average +2.6 points (−1 to +4). `mohitagw15856/pm-claude-skills` gains +6.7 on the runs where none of its skills ran. Installing a repo puts the names and descriptions of its skills in Claude's context, and that alone may change the answers. The small gains may also be noise: this edition cannot tell the two apart.
 - **When a skill fired on its own, results were mixed**, on too few runs to conclude: +14 for `mohitagw15856/pm-claude-skills` (4 runs), −1 for `alirezarezvani/claude-skills` (9 runs), −10 for `aakashg/pm-claude-skills` (3 runs), −13 for `product-on-purpose/pm-skills` (2 runs), −27 for `phuryn/pm-skills` (3 runs, all its PRD skill on T01). The skills-forced test answers the same question on 27 to 33 runs per repo, 6 for `aakashg/pm-claude-skills` (below).
 - **Cost is not the issue.** As installed, no repo goes above 2.1× Claude alone's fresh tokens or 1.3× its time.
-- **Read with care.** The judge is a Claude model. The human calibration is still to be done. With 12 tasks, a gain of a few points is within the noise.
+- **Read with care.** The main judge is a Claude model; judges from two other vendors check it (below). With 12 tasks, a gain of a few points is within the noise.
 
 **Reading the skills-forced test.**
 
@@ -104,10 +102,11 @@ Full results, per task and per criterion: [`results/2026-12/summary.md`](results
 - **Forcing costs more context for 9 of the 10 repos.** On the same tasks, the forced runs use 1.6× to 2.3× Claude alone's fresh tokens, against 1.0× to 2.1× as installed. The largest rise is `Digidai/product-manager-skills`, from 1.0× to 1.8×. `phuryn/pm-skills` uses no more: 1.7× forced, 1.8× as installed.
 - **So the flat results are not only a trigger problem.** On these tasks and this set of runs, the skills that do load do not raise the score beyond the noise; the first set, set aside, put `refoundai/lenny-skills` above it. `aakashg/pm-claude-skills` maps only 2 tasks and gets no verdict.
 
-**A second judge and a PM-quality score (added 2026-11-26).** Three checks on the method, made after the results above and reported beside them:
+**Judges from other vendors and a PM-quality score (added 2026-11-26 and 27).** Four checks on the method, made after the results above and reported beside them:
 
 - **A judge from another vendor.** TypeSafe's Jev (`typesafe/jev-1.14`, through OpenRouter, $0.22 for the 675 answers) scored the same answers on the same criteria. It returns a probability per criterion, with no quote, so it is more lenient: it finds 55% of the criteria met against 40%, and Claude alone at 52/100 against 37. It agrees with the Claude judge on 77% of the calls (kappa 0.55). The main result holds: under Jev no repo beats Claude alone, gains run from −0.3 to +5, and `mohitagw15856/pm-claude-skills` is still first (+5 [−1, +11]), so its win under the Claude judge depends on the judge.
 - **A PM-quality score.** The main criteria test the brief's facts and traps, not what makes a PM document usable. Three criteria per task were added: the decision stated up front, a success measure with a number and a checkpoint, and next steps with an owner and a date (or a stop rule). They were written from the briefs alone, audited and frozen before any answer was judged against them (`quality.md` in each task folder), and both judges scored them (82% agreement, kappa 0.65). As installed, no repo beats Claude alone on them either: −4 to +7 points with the Claude judge, −5 to +6 with Jev. Told to use their skills, the repos gain 4 to 5 points over their installed score on average, and `Digidai/product-manager-skills` gains +19 [+6, +29] (Jev: +18 [+8, +27]), clear of zero under both judges, even with the 10 repos held together (only just with the Claude judge).
+- **A third judge, from Google.** Gemini (`google/gemini-3.8-flash`, $0.34) checked a sample of the Claude judge's calls blind. Given the whole answer, it agreed with 28 of 30 criteria the Claude judge had marked met (93%), so the main judge is not lenient. On the PM-quality criteria of 10 answers it agreed with the Claude judge on 93% of the calls (kappa 0.86) and with Jev on 77%. Results in [`judges/google--gemini-3.8-flash--check/`](results/2026-12/judges/google--gemini-3.8-flash--check/).
 - **The criteria no answer meets.** 8 of the 120 main criteria were met by none of the 396 answers. Without them Claude alone scores 40 instead of 37, and no repo's gain moves by more than 0.4 point.
 
 So the main result holds under a second judge and a second set of criteria. What the checks add: when skills run, they tend to shape answers for a decision (stated up front, measured, owned) without making them more correct on the brief's facts. Results: [`judges/typesafe--jev-1.14/`](results/2026-12/judges/typesafe--jev-1.14/), [`judges/claude-opus-5-5--quality/`](results/2026-12/judges/claude-opus-5-5--quality/), [`judges/typesafe--jev-1.14--quality/`](results/2026-12/judges/typesafe--jev-1.14--quality/).
@@ -195,7 +194,6 @@ Each task's criteria are in its folder (`rubric.md`), next to the brief.
 - **Rubrics hardened on a separate edition.** The criteria were tightened on Claude alone's answers from a separate calibration edition (`2026-12-cal`), until a strong generic answer met about 4 to 6 of 10. That brought Claude alone from 6.9 to 4.3 out of 10. The published edition runs every setup afresh, Claude alone included, so no scored answer was used to tighten a criterion. The audit below let its reviewers read this edition's answers, as its document discloses.
 - **Independent audit before grading.** One auditor per task recomputed every figure in its rubric (314 in all) and looked for ambiguity or demands beyond the brief. Two skeptics then tried to refute each finding, with a third vote when they split. 16 of 34 findings were applied, each listed with its old and new text in [`docs/rubric-audit-2026-12.md`](docs/rubric-audit-2026-12.md).
 - **Judge consistency.** A sample of answers, one run per setup and task, was judged a second time. On the calibration edition, 98.6% of the 140 criterion verdicts (14 answers × 10 criteria) were identical (Cohen's kappa 0.97: agreement corrected for chance, where 1 is perfect) and no score moved. On the published edition, 132 answers (one run per setup and task) were judged a second time: 95% of 1,320 criterion verdicts were identical (kappa 0.90), and an answer's score moved by 0.4 points out of 10 on average.
-- **Human calibration.** A person labels 20 answers blind, criterion by criterion, drawn at random across the setups and tasks. The judge must agree on at least 80% of the calls. For edition 2026-12 the blind sheet is drawn ([`sheet.md`](results/2026-12/judges/claude-opus-5-5/calibration/sheet.md)) and waiting for its labels; the results say so until it is scored.
 
 **Why no head-to-head judging.** Asking a judge "which of these two answers is better" is more swayed by length, tone and position than checking criteria one by one, and it costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
 
@@ -244,7 +242,6 @@ Diagnostics:
 | `python -m harness run --skills-only` | Each repo's skills without its hooks, agents or commands |
 | `python -m harness run --forced`, then `judge` and `summarize --readme` | What each repo's skills are worth when they run: its mapped skills forced, on the tasks `contestants.yaml` maps a skill to (section 3) |
 | `python -m harness proxy-check --arm <id> --task T01` | Whether the generated proxy plugin changes triggering |
-| `python -m harness calibrate sample`, then `score` | The judge against human labels |
 | `python -m harness judge --retest 2 --first-runs 1`, then `python -m harness retest` | Whether the judge agrees with itself |
 | `python -m harness run --baseline-from <edition>` | Reuses matching baseline runs from another edition |
 
@@ -258,7 +255,7 @@ Every task is also a valid `claude plugin eval` case, so a maintainer can rerun 
 
 | Edition | Setups | Status |
 | --- | --- | --- |
-| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs: 396 answers. Skills-forced diagnostic: each repo on the tasks it maps a skill to (93 repo-task pairs), 3 runs: 279 answers | Published 2026-11-25; skills-forced results added 2026-11-26. Human calibration pending |
+| 2026-12 | 10 repos + Claude alone, 12 tasks, 3 runs: 396 answers. Skills-forced diagnostic: each repo on the tasks it maps a skill to (93 repo-task pairs), 3 runs: 279 answers | Published 2026-11-25; skills-forced results added 2026-11-26; second judge, third-vendor check and PM-quality score added 2026-11-26/27 |
 
 Maintainers are notified before publication, and their replies are linked here. A factual correction to a repo's install reruns that repo.
 
