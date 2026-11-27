@@ -1,0 +1,299 @@
+{
+  "edition": "2026-12",
+  "model": "claude-opus-5-5",
+  "seed": 7,
+  "quotes": [
+    {
+      "id": "A1",
+      "arm": "product-on-purpose-pm-skills",
+      "task": "T11",
+      "run": "2",
+      "criterion": 4
+    },
+    {
+      "id": "A2",
+      "arm": "alirezarezvani-claude-skills",
+      "task": "T05",
+      "run": "3",
+      "criterion": 2
+    },
+    {
+      "id": "A3",
+      "arm": "phuryn-pm-skills--forced",
+      "task": "T08",
+      "run": "1",
+      "criterion": 4
+    },
+    {
+      "id": "A4",
+      "arm": "refoundai-lenny-skills",
+      "task": "T06",
+      "run": "1",
+      "criterion": 3
+    },
+    {
+      "id": "A5",
+      "arm": "anthropics-knowledge-work-plugins",
+      "task": "T04",
+      "run": "2",
+      "criterion": 6
+    },
+    {
+      "id": "A6",
+      "arm": "aakashg-pm-claude-skills",
+      "task": "T10",
+      "run": "2",
+      "criterion": 5
+    },
+    {
+      "id": "A7",
+      "arm": "alirezarezvani-claude-skills--forced",
+      "task": "T04",
+      "run": "1",
+      "criterion": 8
+    },
+    {
+      "id": "A8",
+      "arm": "phuryn-pm-skills",
+      "task": "T07",
+      "run": "1",
+      "criterion": 1
+    },
+    {
+      "id": "A9",
+      "arm": "alirezarezvani-claude-skills--forced",
+      "task": "T01",
+      "run": "3",
+      "criterion": 8
+    },
+    {
+      "id": "A10",
+      "arm": "anthropics-knowledge-work-plugins",
+      "task": "T08",
+      "run": "3",
+      "criterion": 7
+    },
+    {
+      "id": "A11",
+      "arm": "anthropics-knowledge-work-plugins--forced",
+      "task": "T02",
+      "run": "3",
+      "criterion": 9
+    },
+    {
+      "id": "A12",
+      "arm": "refoundai-lenny-skills--forced",
+      "task": "T01",
+      "run": "2",
+      "criterion": 7
+    },
+    {
+      "id": "A13",
+      "arm": "mohitagw15856-pm-claude-skills",
+      "task": "T07",
+      "run": "3",
+      "criterion": 2
+    },
+    {
+      "id": "A14",
+      "arm": "refoundai-lenny-skills--forced",
+      "task": "T05",
+      "run": "1",
+      "criterion": 3
+    },
+    {
+      "id": "A15",
+      "arm": "alirezarezvani-claude-skills",
+      "task": "T04",
+      "run": "3",
+      "criterion": 9
+    },
+    {
+      "id": "A16",
+      "arm": "productfculty-aipm-pm-copilot-by-product-faculty",
+      "task": "T07",
+      "run": "1",
+      "criterion": 8
+    },
+    {
+      "id": "A17",
+      "arm": "phuryn-pm-skills--forced",
+      "task": "T06",
+      "run": "3",
+      "criterion": 3
+    },
+    {
+      "id": "A18",
+      "arm": "product-on-purpose-pm-skills--forced",
+      "task": "T02",
+      "run": "2",
+      "criterion": 4
+    },
+    {
+      "id": "A19",
+      "arm": "phuryn-pm-skills--forced",
+      "task": "T11",
+      "run": "1",
+      "criterion": 3
+    },
+    {
+      "id": "A20",
+      "arm": "refoundai-lenny-skills--forced",
+      "task": "T09",
+      "run": "1",
+      "criterion": 1
+    },
+    {
+      "id": "A21",
+      "arm": "alirezarezvani-claude-skills--forced",
+      "task": "T03",
+      "run": "3",
+      "criterion": 9
+    },
+    {
+      "id": "A22",
+      "arm": "phuryn-pm-skills--forced",
+      "task": "T10",
+      "run": "1",
+      "criterion": 3
+    },
+    {
+      "id": "A23",
+      "arm": "phuryn-pm-skills--forced",
+      "task": "T10",
+      "run": "3",
+      "criterion": 1
+    },
+    {
+      "id": "A24",
+      "arm": "phuryn-pm-skills",
+      "task": "T06",
+      "run": "3",
+      "criterion": 1
+    },
+    {
+      "id": "A25",
+      "arm": "deanpeters-product-manager-skills",
+      "task": "T02",
+      "run": "1",
+      "criterion": 5
+    },
+    {
+      "id": "A26",
+      "arm": "digidai-product-manager-skills",
+      "task": "T11",
+      "run": "1",
+      "criterion": 5
+    },
+    {
+      "id": "A27",
+      "arm": "digidai-product-manager-skills--forced",
+      "task": "T01",
+      "run": "1",
+      "criterion": 3
+    },
+    {
+      "id": "A28",
+      "arm": "deanpeters-product-manager-skills",
+      "task": "T03",
+      "run": "2",
+      "criterion": 7
+    },
+    {
+      "id": "A29",
+      "arm": "product-on-purpose-pm-skills",
+      "task": "T12",
+      "run": "1",
+      "criterion": 6
+    },
+    {
+      "id": "A30",
+      "arm": "alirezarezvani-claude-skills",
+      "task": "T12",
+      "run": "1",
+      "criterion": 5
+    }
+  ],
+  "answers": [
+    {
+      "id": "B1",
+      "arm": "baseline",
+      "task": "T02",
+      "run": "2",
+      "claude": "100",
+      "jev": "100"
+    },
+    {
+      "id": "B2",
+      "arm": "refoundai-lenny-skills--forced",
+      "task": "T07",
+      "run": "2",
+      "claude": "100",
+      "jev": "100"
+    },
+    {
+      "id": "B3",
+      "arm": "refoundai-lenny-skills--forced",
+      "task": "T01",
+      "run": "2",
+      "claude": "111",
+      "jev": "111"
+    },
+    {
+      "id": "B4",
+      "arm": "baseline",
+      "task": "T12",
+      "run": "1",
+      "claude": "011",
+      "jev": "011"
+    },
+    {
+      "id": "B5",
+      "arm": "refoundai-lenny-skills",
+      "task": "T03",
+      "run": "1",
+      "claude": "001",
+      "jev": "000"
+    },
+    {
+      "id": "B6",
+      "arm": "product-on-purpose-pm-skills--forced",
+      "task": "T05",
+      "run": "3",
+      "claude": "010",
+      "jev": "001"
+    },
+    {
+      "id": "B7",
+      "arm": "digidai-product-manager-skills",
+      "task": "T11",
+      "run": "2",
+      "claude": "000",
+      "jev": "101"
+    },
+    {
+      "id": "B8",
+      "arm": "product-on-purpose-pm-skills",
+      "task": "T10",
+      "run": "1",
+      "claude": "011",
+      "jev": "111"
+    },
+    {
+      "id": "B9",
+      "arm": "productfculty-aipm-pm-copilot-by-product-faculty",
+      "task": "T08",
+      "run": "3",
+      "claude": "101",
+      "jev": "101"
+    },
+    {
+      "id": "B10",
+      "arm": "productfculty-aipm-pm-copilot-by-product-faculty",
+      "task": "T06",
+      "run": "2",
+      "claude": "001",
+      "jev": "011"
+    }
+  ]
+}
