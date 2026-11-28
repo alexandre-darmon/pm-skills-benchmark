@@ -21,11 +21,12 @@ A sourdough starter is a living culture of wild yeasts and lactic acid bacteria 
 2. Discard down to a small seed of 20 to 50 g. A large mass of old starter dilutes each feed and keeps the culture sour and slow.
 3. Choose a ratio by temperature. Below 20°C use 1:2:2 (starter to flour to water, by weight). Between 20 and 25°C use 1:3:3. Above 25°C use 1:5:5, so the culture does not peak and collapse before you need it.
 4. Feed with water at about 26°C and mix until no dry flour remains. Scrape down the sides and mark the level with a rubber band.
-5. Watch the peak. A healthy starter doubles or triples within 4 to 8 hours at room temperature, domes, then begins to sink. The time to peak is the most useful number for timing a bake.
-6. Strengthen a weak rise with a spoonful of wholemeal rye in each feed; its minerals and wild yeasts usually wake a slow culture within three feeds.
-7. Judge readiness. Use the leaven when it has at least doubled, smells tangy like yoghurt rather than like nail varnish, and is bubbly all the way through. The float check is a hint, not proof; rye starters often sink when ready.
-8. Store for breaks. For up to two weeks, feed, leave an hour, then refrigerate. For longer, stiffen it to 50% hydration, or dry a thin layer on baking paper and keep the flakes in a sealed jar.
-9. Revive after storage with two or three feeds at room temperature, twelve hours apart, and bake only once it peaks on schedule again.
+5. Find warmth in a cold kitchen. The oven with only the light on, the top of the fridge, or a cool box with a jar of hot water all give a steady 24 to 27°C, which halves the time to peak compared with a chilly worktop.
+6. Watch the peak. A healthy starter doubles or triples within 4 to 8 hours at room temperature, domes, then begins to sink. The time to peak is the most useful number for timing a bake.
+7. Strengthen a weak rise with a spoonful of wholemeal rye in each feed; its minerals and wild yeasts usually wake a slow culture within three feeds.
+8. Judge readiness. Use the leaven when it has at least doubled, smells tangy like yoghurt rather than like nail varnish, and is bubbly all the way through. The float check is a hint, not proof; rye starters often sink when ready.
+9. Store for breaks. For up to two weeks, feed, leave an hour, then refrigerate. For longer, stiffen it to 50% hydration, or dry a thin layer on baking paper and keep the flakes in a sealed jar.
+10. Revive after storage with two or three feeds at room temperature, twelve hours apart, and bake only once it peaks on schedule again.
 
 ## Output Structure
 

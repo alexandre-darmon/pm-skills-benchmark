@@ -23,7 +23,9 @@ A well-kept larder saves money, reduces waste and means dinner can be made from 
 5. Shelve by frequency: daily items at eye level, heavy tins low, rarely used items high.
 6. Place new stock behind old stock so the oldest is always within reach.
 7. Keep oils, wholemeal flour and nuts cool and dark, or in the fridge, since their fats turn rancid quickly.
-8. Check the shelves once a month and move anything nearing its limit to a "use soon" basket.
+8. Check the shelves once a month and move anything nearing its limit to a "use soon" basket at the front, then cook from it first: old lentils into soup, tired spices into a curry paste, the last of the rice into a pudding.
+9. Keep a running list on the inside of the cupboard door. When a jar is half empty, write it down, so staples are bought before they run out rather than in a panic.
+10. Sniff oils and nuts before use. A smell of crayons or old paint means rancid fat; throw it away, since it will taint the dish.
 
 ## Output Structure
 

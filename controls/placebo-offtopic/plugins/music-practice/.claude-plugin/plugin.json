@@ -1,0 +1,7 @@
+{
+  "name": "music-practice",
+  "version": "1.0.0",
+  "description": "Practice skills for learning an instrument: guitar chord transitions, piano scale fingering, rhythm subdivision drills, tuning by ear, interval ear training and a balanced daily practice routine.",
+  "license": "MIT",
+  "keywords": ["music", "guitar", "piano", "scales", "rhythm", "tuning", "ear-training"]
+}

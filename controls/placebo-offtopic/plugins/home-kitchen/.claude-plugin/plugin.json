@@ -1,7 +1,16 @@
 {
   "name": "home-kitchen",
   "version": "1.0.0",
-  "description": "Home cooking and baking skills: sourdough starters, knife sharpening, mother sauces, pantry rotation, ferments, enriched doughs, broths and pastry fixes.",
+  "description": "Home cooking and baking skills: sourdough, knife sharpening, mother sauces, emulsions, pantry rotation, ferments, enriched doughs, broths, pastry and crumb.",
   "license": "MIT",
-  "keywords": ["cooking", "baking", "bread", "sourdough", "fermentation", "sauces", "knife-skills", "pantry"]
+  "keywords": [
+    "cooking",
+    "baking",
+    "bread",
+    "sourdough",
+    "fermentation",
+    "sauces",
+    "knife-skills",
+    "pantry"
+  ]
 }

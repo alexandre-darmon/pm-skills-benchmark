@@ -41,3 +41,4 @@ An emulsion is a suspension of tiny droplets of one liquid in another that would
 - Letting beurre blanc boil, which melts the butter out of suspension
 - Using all extra virgin olive oil in mayonnaise, which can turn bitter when blended
 - Refrigerating hollandaise and expecting it to reheat smoothly
+- Seasoning a vinaigrette after the oil goes in; salt dissolves in vinegar, not in oil

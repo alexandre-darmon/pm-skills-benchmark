@@ -42,3 +42,4 @@ Shortcrust is the simplest pastry, made from flour, fat, a pinch of salt and a l
 - Stretching pastry into the tin instead of easing it in
 - Patching cracks with water instead of a small piece of spare raw pastry
 - Pouring a wet filling into an unsealed case
+- Baking on a cold tray; set the tin on a preheated baking sheet so heat reaches the base at once

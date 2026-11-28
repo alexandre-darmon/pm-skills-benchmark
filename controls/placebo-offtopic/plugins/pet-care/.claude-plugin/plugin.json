@@ -1,0 +1,7 @@
+{
+  "name": "pet-care",
+  "version": "1.0.0",
+  "description": "Practical pet care skills for dog, cat and fish keepers: puppy house training, litter tray troubleshooting, aquarium water cycling, dog food transitions, cat claw trimming, double coat grooming, reliable dog recall and settling a new kitten into the home.",
+  "license": "MIT",
+  "keywords": ["pet-care", "dogs", "cats", "aquarium", "grooming", "feeding", "training"]
+}

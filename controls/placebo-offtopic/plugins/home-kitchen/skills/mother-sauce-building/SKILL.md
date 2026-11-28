@@ -23,7 +23,8 @@ The four roux and tomato mother sauces underpin a large share of classic home co
 5. Build the tomato sauce without roux: sweat onion, carrot and celery in oil, add tomatoes, a little stock and a bay leaf, and cook down for thirty to forty minutes before passing through a sieve.
 6. Season at the end. Salt, white pepper and a grating of nutmeg for béchamel; lemon juice for velouté.
 7. Strain through a fine sieve for a smooth finish, and press cling film onto the surface to stop a skin forming.
-8. Derive the offspring: grated cheese into béchamel for mornay; cream into chicken velouté for suprême; red wine and shallot reduction into espagnole for bordelaise.
+8. Hold or reheat with care. A roux sauce thickens as it cools; loosen it with a splash of hot milk or stock and whisk over low heat, never boiling it hard. Most keep for three days in the fridge.
+9. Derive the offspring: grated cheese into béchamel for mornay; cream into chicken velouté for suprême; red wine and shallot reduction into espagnole for bordelaise.
 
 ## Output Structure
 

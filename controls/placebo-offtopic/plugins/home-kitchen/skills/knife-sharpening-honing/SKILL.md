@@ -12,6 +12,7 @@ A sharp knife is safer than a dull one: it bites into an onion instead of skatin
 - Knife type and steel: German stainless, Japanese carbon, serrated, or ceramic
 - Symptoms: slipping on tomato skins, tearing herbs, visible chips, a shiny line along the edge
 - Equipment to hand: honing rod, whetstones and their grits, guided system, or none
+- How often the knives are used, and on which boards: wood and plastic are kind to edges, while glass, slate and granite blunt them within minutes
 
 ## Process
 
@@ -24,6 +25,7 @@ A sharp knife is safer than a dull one: it bites into an onion instead of skatin
 7. Move to 3000 to 6000 grit to refine the edge, with lighter pressure and fewer strokes.
 8. Remove the burr with alternating single strokes, then a few gentle passes on newspaper, leather or a cork.
 9. Hone weekly with a rod, a few strokes per side at the same angle, to keep the edge straight between sharpenings.
+10. Check the result by slicing a sheet of paper or a ripe tomato; a keen edge glides through without tearing.
 
 ## Output Structure
 
