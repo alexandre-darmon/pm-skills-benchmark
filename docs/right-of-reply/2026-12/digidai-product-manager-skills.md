@@ -1,0 +1,28 @@
+# Digidai/product-manager-skills: fact sheet for the right of reply (edition 2026-12)
+
+Commit tested: [`ab7a406`](https://github.com/Digidai/product-manager-skills/tree/ab7a40662c8455ece631834dee9670b3322f465b). Shared with the maintainer in an issue on their repo before the 5 December 2026 post; their reply, if any, is linked from the README, section 11. Figures from `results/2026-12/`.
+
+**Setup.** 12 realistic PM tasks × 3 runs, Claude Sonnet 5.5 in Claude Code 2.1.331 (`claude plugin eval`), with and without your repo, graded blind against 10 strict criteria per task by Claude Opus 5.5 (the same family as the executor; most criteria count only with a quoted passage). TypeSafe's Jev re-graded every answer (supporting evidence only: no quotes, lower agreement); Google's Gemini re-graded Claude alone and the top repo, plus a blind sample of the main judge's calls. A gain must be about 8 to 9 points to be told apart from Claude alone (12 with the 10 repos held together): a tie means no effect of that size was found, not that there is none. The post names every repo and links the README; it will say that 1 of the 10 likely made Claude better and the other nine can't be told apart from Claude alone.
+
+**Your results** (PM Index points; [95% interval]; an interval that contains 0 is a tie)
+- As installed: PM Index 40 vs 37 for Claude alone, a gain of +3 [-4, +9], tie. Jev: +1 [-4, +7], tie.
+- Your skill fired on its own in 0 of 36 runs (across the 10 repos: 21 of 360 runs).
+- Told to use your skill (10 tasks): +5 [-1, +12], tie, against +5 as installed on those same tasks: a change of +0.7 [-6, +8].
+  Jev: forced +10 [+3, +19], better than Claude alone, against +2 as installed: a change of +8 [+3, +14], still clear of zero with the 10 repos held together, the only such change among the 10 repos (Jev is supporting evidence only).
+  These forced runs are a second set: a first set was set aside because its generated manifest differed from the repo's own arm by one line and it was judged before the blinding was tightened. In that first set the judge also saw the `STATUS:` line your skill adds (now removed before judging), and it gave -1, a change of -6 [-11, -0.4]. Only the second set counts; both are in the README.
+- Separate PM-quality score (3 extra criteria: decision up front, measurable success, owner and date): -4 [-10, +2] as installed, a tie, like every repo. Told to use your skill, the PM-quality score rose by +19 [+6, +29] over as installed, the largest rise of the 10 repos and clear of zero under all three judges (Gemini graded your PM-quality score too). Part of that rise makes up for the deficit as installed: against Claude alone, forced, it is +13 [-0.7, +25] with the main judge (a tie), +12 [+0.5, +24] with Gemini and +16 [+3, +28] with Jev.
+
+**Setup choices to check**
+1. *Install.* Your README's Claude Code command is `clawhub install product-manager-skills`. I did not run clawhub: I installed the repo itself at `ab7a406` as one skill (the root SKILL.md, with the rest of the repo next to it, unchanged), inside a generated plugin (a `plugin.json` only). Claude Code listed it as `digidai-product-manager-skills:digidai-product-manager-skills` rather than `product-manager-skills`, with your description. I haven't compared that with a plain install.
+
+   For every repo, the agent had Read, Glob, Grep, Skill and Task only (no Bash, Write, web search or MCP tools), in an empty working folder, one message per task; slash commands were installed but never typed, and hooks and agents ran as shipped. Your skill has no hooks, agents or connectors, and it says not to run its `bin/` helpers automatically, so those limits didn't touch it. Is that a fair way to run your repo?
+2. *Task mapping.* Before any run, I mapped your one skill, `product-manager-skills`, to 10 of the 12 tasks. The map only drives the skills-forced test, not your PM Index. Anything you'd map differently? A map you suggest would be run and reported next to the original, labelled as yours.
+
+
+**Links.** [Results and method](https://github.com/alexandre-darmon/pm-skills-benchmark#readme) · [per-task results](https://github.com/alexandre-darmon/pm-skills-benchmark/blob/main/results/2026-12/summary.md) · [every verdict with its quotes](https://github.com/alexandre-darmon/pm-skills-benchmark/tree/main/results/2026-12/judges) · [your answers](https://github.com/alexandre-darmon/pm-skills-benchmark/tree/main/outputs/2026-12/digidai-product-manager-skills) · [your entry in contestants.yaml](https://github.com/alexandre-darmon/pm-skills-benchmark/blob/main/contestants.yaml) · [limits](https://github.com/alexandre-darmon/pm-skills-benchmark#9-what-this-does-not-measure) · [deviations](https://github.com/alexandre-darmon/pm-skills-benchmark#11-editions-and-right-of-reply). Every task is also a valid `claude plugin eval` case, so you can rerun one yourself.
+
+**Other deviations from my protocol**, all in README section 11: no held-out briefs, rubrics frozen after part of this edition's answers existed, human calibration dropped, and the forced test, the PM-quality score and the other judges added after the main results.
+
+**Disclosure.** I maintain a PM skills repo, `ai-pm-skills`, which isn't tested here, and the harness is derived from its evaluation scripts. I wrote the tasks, the criteria and the skill map and chose each install; no outside PM reviewed them.
+
+**Your files.** The run logs in `runs/` include, verbatim, the skill files Claude loaded (only in the forced runs), shared under your licence (CC BY-NC-SA 4.0) and credited in THIRD_PARTY_NOTICES.md. As your licence is non-commercial, please tell me if you'd rather they weren't there, and I'll remove them from the current tree.
