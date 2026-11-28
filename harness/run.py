@@ -368,7 +368,10 @@ def run_arm(
     if contestant and forced:
         contestant = arms.forced_variant(contestant)
     arm = contestant.id if contestant else BASELINE
-    info = arms.build_arm(contestant, repo_dir, build / edition / arm)
+    # A control arm is built under a neutral folder name: a loaded skill's path shows its folder,
+    # and "placebo" or "repeat" there would tell the agent what it is part of.
+    folder = arms.neutral_folder(arm) if contestant is not None and contestant.raw.get("kind") else arm
+    info = arms.build_arm(contestant, repo_dir, build / edition / folder)
     host = Path(info["host"])
     arm_fp, exec_fp = arms.fingerprint(info), executor_fingerprint(executor)
     info["fingerprint"] = arm_fp
@@ -376,7 +379,7 @@ def run_arm(
     (root / "runs" / edition / arm / "arm.json").write_text(json.dumps(info, indent=2) + "\n")
     # The init event of a repo arm lists the repo's plugins (the host is not listed there);
     # the baseline lists the host alone.
-    expected = info["plugin_names"] if contestant else [arms.HOST_NAME]
+    expected = info["plugin_names"] if contestant and contestant.mode != "baseline" else [arms.HOST_NAME]
     report = {}
     for task in tasks:
         key = run_key(task, arm_fp, exec_fp)

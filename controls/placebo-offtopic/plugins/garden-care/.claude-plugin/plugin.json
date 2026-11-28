@@ -1,0 +1,7 @@
+{
+  "name": "garden-care",
+  "version": "1.0.0",
+  "description": "Garden care skills for soil texture amendment, hot compost heap building, rose and shrub pruning, seed sowing and germination, and organic slug and aphid control.",
+  "license": "MIT",
+  "keywords": ["gardening", "soil", "compost", "pruning", "seeds", "pests", "organic"]
+}

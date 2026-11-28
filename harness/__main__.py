@@ -9,8 +9,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import arms, calibrate, judge, proxycheck, retest, run, summarize
-from .data import BASELINE, ROOT, RUBRIC_SETS, DataError, load_config, load_contestants, private_tasks_dir
+from . import arms, calibrate, controls, judge, proxycheck, retest, run, summarize
+from .data import (
+    BASELINE,
+    ROOT,
+    RUBRIC_SETS,
+    DataError,
+    load_config,
+    load_contestants,
+    load_controls,
+    private_tasks_dir,
+)  # fmt: skip
 from .data import load_tasks as _load_tasks
 
 CACHE = ROOT / ".cache" / "repos"
@@ -117,6 +126,15 @@ def cmd_run(args) -> int:
         return 2
     if args.skills_only or args.forced:  # the diagnostic arms: repos only, never the baseline
         chosen = [c for c in chosen if c is not None]
+    if args.controls is not None:  # the pre-registered control arms (controls.yaml), never ranked
+        if args.skills_only or args.forced or args.arms:
+            print("--controls runs the control arms only: drop --arms, --skills-only and --forced", file=sys.stderr)
+            return 2
+        controls = load_controls()
+        unknown = sorted(set(args.controls) - {c.id for c in controls})
+        if unknown:
+            raise DataError(f"unknown control(s): {', '.join(unknown)}")
+        chosen = [c for c in controls if not args.controls or c.id in args.controls]
     for c in chosen:
         suffix = arms.SKILLS_ONLY if args.skills_only else arms.FORCED if args.forced else ""
         name = (c.id + suffix) if c else BASELINE
@@ -194,6 +212,14 @@ def cmd_retest(args) -> int:
     return 0 if result["answers"] else 1
 
 
+def cmd_controls(args) -> int:
+    config = load_config()
+    edition = args.edition or config["edition"]
+    result = controls.report(edition, config, load_tasks(), judge_model=args.model)
+    print(json.dumps(result, indent=2, default=str))
+    return 0
+
+
 def cmd_summarize(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
@@ -248,6 +274,7 @@ def main(argv=None) -> int:
     common(r, runs=True)
     r.add_argument("--baseline-from", metavar="EDITION", help="reuse matching baseline runs of another edition")
     r.add_argument("--skills-only", action="store_true", help="run each repo's skills-only variant (diagnostic arm)")
+    r.add_argument("--controls", nargs="*", metavar="ID", help="run the control arms of controls.yaml (all, or these)")
     r.add_argument(
         "--forced",
         action="store_true",
@@ -280,6 +307,11 @@ def main(argv=None) -> int:
     rt.add_argument("--model", help="judge (default: config judge.model)")
     rt.add_argument("--retest", type=int, default=2, metavar="K")
     rt.set_defaults(func=cmd_retest)
+    co = sub.add_parser("controls", help="the control arms' report (controls.yaml), apart from Table 1")
+    co.add_argument("--edition")
+    co.add_argument("--model", help="whose scores (default: config judge.model)")
+    co.set_defaults(func=cmd_controls)
+
     s = sub.add_parser("summarize", help="runs.csv, eval_cost.csv, summary.md")
     s.add_argument("--edition")
     s.add_argument("--readme", action="store_true", help="also refresh Table 1 in README.md")
