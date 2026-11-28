@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import calibrate, jev, plots, retest, stats, traces
 from .arms import FORCED, HOST_NAME, SKILLS_ONLY
-from .data import BASELINE, ROOT, RUBRIC_SIZE, Contestant, Task, runs_root
+from .data import BASELINE, ROOT, RUBRIC_SETS, RUBRIC_SIZE, Contestant, Task, runs_root
 from .judge import JUDGE_DIR, digest, judge_folder, judge_hash, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
 
@@ -201,6 +201,12 @@ VENDORS = {
     "x-ai": "xAI",
     "qwen": "Qwen",
 }
+
+
+def _disputed(table1: list[dict], others: dict | None) -> bool:
+    """A winner that some other judge does not find better than Claude alone."""
+    return any(o.get("beats") != "yes" for r in table1 if r["beats_baseline"] == "yes"
+               for o in (others or {}).get(r["arm"], []))  # fmt: skip
 
 
 def other_judges(edition: str, root: Path, judge_model: str, arms: list[str], config: dict) -> dict:
@@ -811,7 +817,8 @@ def _judge_notes(
         lines += [
             "",
             f"Judge consistency: asked again on {c['answers']} answers, the judge gave the same call on"
-            f" {c['agreement']:.0%} of {c['criteria']} criteria (kappa"
+            f" {c['agreement']:.0%} of {c['criteria']} criteria (kappa, agreement corrected for chance where 1 is"
+            " perfect:"
             f" {'—' if c.get('kappa') is None else format(c['kappa'], '.2f')}); one answer's score moved by"
             f" {c['mean_score_gap']:.1f} points out of 10 on average, at most {c['max_score_gap']}. Each answer is"
             " judged once, so this noise is already inside the run-to-run spread the intervals cover.",
@@ -820,7 +827,7 @@ def _judge_notes(
         lines += [
             "",
             "⚠ The judge is a Claude model, like the executor: same-family judging can favour Claude's own style."
-            " The check against it is a judge from another vendor read side by side (`harness judge --model …`).",
+            " Judges from other vendors grade the same answers to check it (`harness judge --model <id>`).",
             "",
             "The Claude judge runs through `claude -p`, which has no temperature setting: judging the same answer"
             " again can give a different score. Each answer is judged once and the reply is cached.",
@@ -863,8 +870,12 @@ def markdown(
     consistency: dict | None = None,
     human: dict | None = None,
     forced: list[dict] | None = None,
+    rubric_set: str = "main",
+    others: dict | None = None,
 ) -> str:
-    """The summary page. Held-out tasks (``held``) appear only in aggregate (PRD §5.1).
+    """The summary page. ``others``: each winner's verdicts under the other judges (the headline
+    says so when one of them does not find it better). Held-out tasks (``held``) appear only in
+    aggregate (PRD §5.1).
     ``appendix``: rows of diagnostic arms, never ranked with the repos. ``warnings``: missing or
     stale verdicts, shown at the top."""
     held = held or set()
@@ -883,12 +894,20 @@ def markdown(
     lines = [
         f"# Results, edition {edition}",
         "",
-        f"**{beats} of {len(table1)} repos beat Claude alone.** Best quality: **{named['best_quality']}**. "
+        f"**{beats} of {len(table1)} repos beat Claude alone"
+        + (" with this judge; judges from other vendors do not all agree" if _disputed(table1, others) else "")
+        + f".** Best quality: **{named['best_quality']}**. "
         f"PM Index of Claude alone: **{_index(base_mean)}**/100.",
         "",
         f"Executor: `{config['executor'].get('model')}` on Claude Code {', '.join(versions) or '?'} · "
-        f"Judge: `{judge_model}` · Each answer is scored blind against its task's {RUBRIC_SIZE} strict criteria"
-        " (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting"
+        f"Judge: `{judge_model}` · Each answer is scored blind against its task's {RUBRIC_SETS[rubric_set][1]} strict"
+        + (" PM-quality criteria" if rubric_set == "quality" else " criteria")
+        + (
+            " (the judge returns a probability per criterion, no quote)."
+            if jev.is_decision(judge_model)
+            else " (met only with a quoted passage that proves it)."
+        )
+        + " PM Index = mean score out of 100, each task counting"
         " once. Gain = repo's index minus Claude alone's on the same tasks;"
         f" {level}% interval resampling the tasks (each task's gain carries its run-to-run noise). "
         '"Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.',
@@ -1235,6 +1254,8 @@ def summarize(
     human = calibrate.status(edition, judge_model, tasks or [], root=root) if config["judge"].get(
         "human_calibration", True) else None  # fmt: skip
     repo_runs = [r for r in runs if r["arm"] in listed]
+    others = (other_judges(edition, root, judge_model, [r["arm"] for r in table1 if r["beats_baseline"] == "yes"],
+                           config) if rubric_set == "main" else {})  # fmt: skip
     plots.write_all(
         jdir / "figures",
         repo_rows,
@@ -1245,8 +1266,7 @@ def summarize(
               "human": (human or {}).get("status"), "tasks": len(expected_tasks),
               "repo_runs": len(repo_runs), "fired_runs": sum(fired.values()),
               "task_names": {t.id: task_name(t.slug) for t in tasks or [] if t.id not in held},
-              "other_judges": other_judges(edition, root, judge_model,
-                                           [r["arm"] for r in table1 if r["beats_baseline"] == "yes"], config)},
+              "other_judges": others},
         forced=forced,
         forced_per_task=[g for g in per_task if g["arm"].endswith(FORCED)],
         fired=fired,
@@ -1271,9 +1291,11 @@ def summarize(
         calls=calls,
         appendix=appendix,
         warnings=warnings,
-        consistency=retest.latest(edition, judge_model, root=root, recompute=True),
+        consistency=retest.latest(edition, judge_model, root=root, recompute=True) if rubric_set == "main" else None,
         human=human,
         forced=forced,
+        rubric_set=rubric_set,
+        others=others,
     )
     if pairs:
         (jdir / "position_bias.json").write_text(json.dumps(stats.position_bias(pairs), indent=2) + "\n")

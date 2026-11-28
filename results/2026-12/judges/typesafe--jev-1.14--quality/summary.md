@@ -2,9 +2,7 @@
 
 **0 of 10 repos beat Claude alone.** Best quality: **none**. PM Index of Claude alone: **62**/100.
 
-Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `typesafe/jev-1.14` · Each answer is scored blind against its task's 10 strict criteria (met only with a quoted passage that proves it). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.
-
-⚠ Human calibration: not done (no person has labelled a sample of answers yet). The judge's calls are not yet checked against a person's.
+Executor: `claude-sonnet-5-5` on Claude Code 2.1.331 · Judge: `typesafe/jev-1.14` · Each answer is scored blind against its task's 3 strict PM-quality criteria (the judge returns a probability per criterion, no quote). PM Index = mean score out of 100, each task counting once. Gain = repo's index minus Claude alone's on the same tasks; 95% interval resampling the tasks (each task's gain carries its run-to-run noise). "Beats" means the whole interval is above 0; repos whose intervals overlap are never ranked apart.
 
 Judge is a decision model: it returns a weighted level per criterion, not text or quotes, so its scores cannot be audited answer by answer.
 8 of 675 of its calls (1%) were long enough (over 32,000 bytes) to run in its slower, less accurate long-context mode.

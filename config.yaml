@@ -4,10 +4,11 @@ edition: "2026-12"
 tasks:
   # Held-out briefs (PRD §5.1) live outside this public repo; only aggregate results are
   # published. Set the folder here or in $PMSB_PRIVATE_TASKS (e.g. a private repo's tasks/).
+  # Edition 2026-12 has none: all 12 briefs are public.
   private_dir: null
 
 executor:
-  model: claude-sonnet-5-5        # D1: exact model ID, to confirm before the full run
+  model: claude-sonnet-5-5        # D1: exact model ID, pinned for edition 2026-12
   min_claude_code: "2.1.269"      # claude plugin eval
   runs_per_task: 3
   max_turns: 15
