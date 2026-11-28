@@ -20,13 +20,13 @@ git clone https://github.com/aakashg/pm-claude-skills.git /tmp/pm-claude-skills 
   cp -r /tmp/pm-claude-skills/skills/* .claude/skills/
 ```
 
-   For every repo, the agent had Read, Glob, Grep, Skill and Task only (no Bash, Write, web search or MCP tools), in an empty working folder, one message per task; slash commands were installed but never typed, and hooks and agents ran as shipped. Each skill's Step 0 reads a project `CLAUDE.md`, and the runs had none (each brief carries its own context). Is that a fair way to run your repo?
+   For every repo, the agent had Read, Glob, Grep, Skill and Task only (no Bash, Write, web search or MCP tools), in an empty working folder, one message per task; slash commands were installed but never typed, and hooks and agents were installed as shipped. Each skill's Step 0 reads a project `CLAUDE.md`, and the runs had none (each brief carries its own context). Is that a fair way to run your repo?
 2. *Task mapping.* Before any run, I mapped `idea-validator` to T05 (a discovery plan, a partial fit) and `status-update-writer` to T09 (a steering committee update); the 3 runs where a skill fired on its own were all `status-update-writer` on T09. The map only drives the skills-forced test, not your PM Index. Anything you'd map differently? A map you suggest would be run and reported next to the original, labelled as yours.
 
 
 **Links.** [Results and method](https://github.com/alexandre-darmon/pm-skills-benchmark#readme) · [per-task results](https://github.com/alexandre-darmon/pm-skills-benchmark/blob/main/results/2026-12/summary.md) · [every verdict with its quotes](https://github.com/alexandre-darmon/pm-skills-benchmark/tree/main/results/2026-12/judges) · [your answers](https://github.com/alexandre-darmon/pm-skills-benchmark/tree/main/outputs/2026-12/aakashg-pm-claude-skills) · [your entry in contestants.yaml](https://github.com/alexandre-darmon/pm-skills-benchmark/blob/main/contestants.yaml) · [limits](https://github.com/alexandre-darmon/pm-skills-benchmark#9-what-this-does-not-measure) · [deviations](https://github.com/alexandre-darmon/pm-skills-benchmark#11-editions-and-right-of-reply). Every task is also a valid `claude plugin eval` case, so you can rerun one yourself.
 
-**Other deviations from my protocol**, all in README section 11: no held-out briefs, rubrics frozen after part of this edition's answers existed, human calibration dropped, and the forced test, the PM-quality score and the other judges added after the main results.
+**Deviations from my protocol**, all in README section 11: no one-week maintainer review before the repo went public, no held-out briefs, rubrics frozen after part of this edition's answers existed, human calibration dropped, and the forced test, the PM-quality score and the other judges added after the main results.
 
 **Disclosure.** I maintain a PM skills repo, `ai-pm-skills`, which isn't tested here, and the harness is derived from its evaluation scripts. I wrote the tasks, the criteria and the skill map and chose each install; no outside PM reviewed them.
 
