@@ -91,32 +91,32 @@ Claude alone's mean over the 12 tasks has a standard error of 2.4 points from it
 
 ## 7. The setup
 
-Denied tool calls across the 675 runs of the ranking and its diagnostics: 0. No skill was stopped mid-way by a refused tool; skills that need Bash or Write were simply not run that way.
+Across the 675 runs of the ranking and its skills-forced test: 675 ok, at most 13 of 15 turns and 263 of 600 seconds used, 0 denied tool calls. No run was cut short. But the agent was only offered Read, Glob, Grep, Skill, Task: Bash and Write were never available, so a skill that needs them ran without them, and that handicap is not measured here.
 
 ## 8. The winning repo under every analysis choice
 
-| Judge | Criteria | Length | Gain [95%] | Verdict | Sign-flip p |
-| --- | --- | --- | --- | --- | --- |
-| claude | all criteria | raw | +9 [+4, +15] | better | 0.005 |
-| claude | all criteria | length-adjusted | +8 [+2, +15] | better | 0.015 |
-| claude | without the 14 criteria the audit changed | raw | +9 [+3, +15] | better | 0.009 |
-| claude | without the 14 criteria the audit changed | length-adjusted | +8 [+2, +15] | better | 0.030 |
-| claude | without criterion 10 (absence check) | raw | +9 [+3, +15] | better | 0.012 |
-| claude | without criterion 10 (absence check) | length-adjusted | +8 [+2, +15] | better | 0.026 |
-| jev | all criteria | raw | +5 [-1, +11] | tie | 0.155 |
-| jev | all criteria | length-adjusted | +4 [-2, +11] | tie | 0.228 |
-| jev | without the 14 criteria the audit changed | raw | +5 [-2, +11] | tie | 0.169 |
-| jev | without the 14 criteria the audit changed | length-adjusted | +4 [-3, +11] | tie | 0.288 |
-| jev | without criterion 10 (absence check) | raw | +8 [+0.6, +14] | better | 0.072 |
-| jev | without criterion 10 (absence check) | length-adjusted | +7 [-0.6, +14] | tie | 0.106 |
-| gemini | all criteria | raw | +9 [+2, +17] | better | 0.034 |
-| gemini | all criteria | length-adjusted | +9 [+2, +17] | better | 0.033 |
-| gemini | without the 14 criteria the audit changed | raw | +9 [+1, +17] | better | 0.045 |
-| gemini | without the 14 criteria the audit changed | length-adjusted | +9 [+1, +17] | better | 0.051 |
-| gemini | without criterion 10 (absence check) | raw | +10 [+3, +18] | better | 0.026 |
-| gemini | without criterion 10 (absence check) | length-adjusted | +10 [+3, +18] | better | 0.026 |
+| Judge | Criteria | Length | Gain [95%] | Verdict | Sign-flip p | Holm-adjusted p (10 repos) |
+| --- | --- | --- | --- | --- | --- | --- |
+| claude | all criteria | raw | +9 [+4, +15] | better | 0.005 | 0.049 |
+| claude | all criteria | length-adjusted | +8 [+2, +15] | better | 0.015 | 0.151 |
+| claude | without the 14 criteria the audit changed | raw | +9 [+3, +15] | better | 0.009 | 0.088 |
+| claude | without the 14 criteria the audit changed | length-adjusted | +8 [+2, +15] | better | 0.030 | 0.303 |
+| claude | without criterion 10 (absence check) | raw | +9 [+3, +15] | better | 0.012 | 0.117 |
+| claude | without criterion 10 (absence check) | length-adjusted | +8 [+2, +15] | better | 0.026 | 0.259 |
+| jev | all criteria | raw | +5 [-1, +11] | tie | 0.155 | 1.000 |
+| jev | all criteria | length-adjusted | +4 [-2, +11] | tie | 0.228 | 1.000 |
+| jev | without the 14 criteria the audit changed | raw | +5 [-2, +11] | tie | 0.169 | 1.000 |
+| jev | without the 14 criteria the audit changed | length-adjusted | +4 [-3, +11] | tie | 0.288 | 1.000 |
+| jev | without criterion 10 (absence check) | raw | +8 [+0.6, +14] | better | 0.072 | 0.723 |
+| jev | without criterion 10 (absence check) | length-adjusted | +7 [-0.6, +14] | tie | 0.106 | 0.848 |
+| gemini | all criteria | raw | +9 [+2, +17] | better | 0.034 | n/a (2 setups judged) |
+| gemini | all criteria | length-adjusted | +9 [+2, +17] | better | 0.033 | n/a (2 setups judged) |
+| gemini | without the 14 criteria the audit changed | raw | +9 [+1, +17] | better | 0.045 | n/a (2 setups judged) |
+| gemini | without the 14 criteria the audit changed | length-adjusted | +9 [+1, +17] | better | 0.051 | n/a (2 setups judged) |
+| gemini | without criterion 10 (absence check) | raw | +10 [+3, +18] | better | 0.026 | n/a (2 setups judged) |
+| gemini | without criterion 10 (absence check) | length-adjusted | +10 [+3, +18] | better | 0.026 | n/a (2 setups judged) |
 
-Better than Claude alone in 13 of 18 specifications.
+Better than Claude alone (95% interval above 0) in 13 of 18 specifications. Still significant once the 10 repos are corrected together (Holm, p < 0.05) in 1: claude, all criteria, raw.
 
 ## 9. Is the judge too strict, or strict differently for some repos?
 

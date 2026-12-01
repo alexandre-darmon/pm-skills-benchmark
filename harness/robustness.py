@@ -5,7 +5,7 @@ Each check answers one objection to the ranking, on the same kept runs and curre
 Table 1, with the same per-task gains and task-resampling intervals (stats.gain):
 
 - length: does the gain survive a correction for answer length (longer answers have more to quote)?
-- criteria subsets: without the 16 criteria the rubric audit changed, without the absence check
+- criteria subsets: without the 14 criteria the rubric audit's 16 applied findings changed, without the absence check
   (criterion 10), with only the criteria the audit left untouched;
 - leave one task out: does any verdict rest on one task?
 - simultaneous inference: every repo shares the same Claude-alone runs, so the repos' gains are
@@ -15,7 +15,7 @@ Table 1, with the same per-task gains and task-resampling intervals (stats.gain)
   one win to vanish, against that mean's own standard error;
 - judges: does the gap between the Claude judge and Jev depend on the arm (a judge favouring one
   style)? Repo-level rank agreement between judges;
-- the setup: Bash/Write attempts and denied tool calls in the traces;
+- the setup: denied tool calls, turns and time used against the limits, in the traces;
 - a specification curve: the winning repo's verdict under every combination of the above choices.
 """
 
@@ -353,14 +353,24 @@ def report(edition: str, config: dict, tasks: list[Task], root: Path = ROOT) -> 
     out["judges"] = judges_out
 
     # 7. The setup, from the traces.
-    denials = {}
+    denials, turns, seconds, statuses = {}, [], [], {}
     for arm, by_task in texts.items():
         if arm in control_ids(root / "controls.yaml"):
             continue
         for items in by_task.values():
             for _n, meta, _a in items:
                 denials[arm] = denials.get(arm, 0) + len(meta.get("permission_denials") or [])
+                turns.append(meta.get("num_turns") or 0)
+                seconds.append((meta.get("duration_ms") or 0) / 1000)
+                statuses[meta.get("status", "ok")] = statuses.get(meta.get("status", "ok"), 0) + 1
+    ex = config["executor"]
     out["setup"] = {
+        "max_turns_used": max(turns),
+        "max_turns": ex.get("max_turns"),
+        "max_seconds_used": max(seconds),
+        "timeout_seconds": ex.get("timeout_seconds"),
+        "statuses": statuses,
+        "allowed_tools": ex.get("allowed_tools"),
         "permission_denials": denials,
         "runs": {a: sum(len(v) for v in t.values()) for a, t in texts.items()},
     }
@@ -376,6 +386,11 @@ def report(edition: str, config: dict, tasks: list[Task], root: Path = ROOT) -> 
                 sc = scores(jrows, keep, lad)
                 g = stats.gain(sc[WINNER], sc[BASELINE])
                 pt = per_task_gains(sc[WINNER], sc[BASELINE])
+                family = [a for a in arms if a in sc]
+                holm_p = None
+                if len(family) == len(arms):  # this judge scored every repo: correct over all 10
+                    ps = {a: sign_flip_p(list(per_task_gains(sc[a], sc[BASELINE]).values())) for a in family}
+                    holm_p = holm(ps)[WINNER]
                 curve.append(
                     {
                         "judge": jname,
@@ -386,6 +401,7 @@ def report(edition: str, config: dict, tasks: list[Task], root: Path = ROOT) -> 
                         "high": g["gain_high"],
                         "verdict": g["beats_baseline"],
                         "sign_flip_p": sign_flip_p(list(pt.values())),
+                        "holm_p": holm_p,
                     }
                 )
     out["specification_curve"] = curve
@@ -493,22 +509,34 @@ def markdown(o: dict, arms: list[str]) -> str:
     L += [
         "## 7. The setup",
         "",
-        f"Denied tool calls across the {sum(o['setup']['runs'].values())} runs of the ranking and its diagnostics:"
-        f" {sum(d.values())}."
-        " No skill was stopped mid-way by a refused tool; skills that need Bash or Write were simply not run that way.",
+        f"Across the {sum(o['setup']['runs'].values())} runs of the ranking and its skills-forced test:"
+        f" {', '.join(f'{n} {k}' for k, n in o['setup']['statuses'].items())},"
+        f" at most {o['setup']['max_turns_used']} of {o['setup']['max_turns']} turns and"
+        f" {o['setup']['max_seconds_used']:.0f} of {o['setup']['timeout_seconds']} seconds used, {sum(d.values())}"
+        f" denied tool calls. No run was cut short. But the agent was only offered"
+        f" {', '.join(o['setup']['allowed_tools'])}:"
+        " Bash and Write were never available, so a skill that needs them ran without them, and that handicap is"
+        " not measured here.",
         "",
         "## 8. The winning repo under every analysis choice",
         "",
-        "| Judge | Criteria | Length | Gain [95%] | Verdict | Sign-flip p |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Judge | Criteria | Length | Gain [95%] | Verdict | Sign-flip p | Holm-adjusted p (10 repos) |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for c in o["specification_curve"]:
         L.append(
             f"| {c['judge']} | {c['criteria']} | {c['length']} | {_pts(c['gain'])} [{_pts(c['low'])},"
-            f" {_pts(c['high'])}] | {_verdict({'beats_baseline': c['verdict']})} | {c['sign_flip_p']:.3f} |"
+            f" {_pts(c['high'])}] | {_verdict({'beats_baseline': c['verdict']})} | {c['sign_flip_p']:.3f}"
+            f" | {'n/a (2 setups judged)' if c['holm_p'] is None else format(c['holm_p'], '.3f')} |"
         )
     held = sum(c["verdict"] == "yes" for c in o["specification_curve"])
-    L += ["", f"Better than Claude alone in {held} of {len(o['specification_curve'])} specifications."]
+    holm_ok = [c for c in o["specification_curve"] if c["holm_p"] is not None and c["holm_p"] < 0.05]
+    L += [
+        "",
+        f"Better than Claude alone (95% interval above 0) in {held} of {len(o['specification_curve'])} specifications."
+        f" Still significant once the 10 repos are corrected together (Holm, p < 0.05) in {len(holm_ok)}:"
+        f" {'; '.join(c['judge'] + ', ' + c['criteria'] + ', ' + c['length'] for c in holm_ok) or 'none'}.",
+    ]
     if "strictness" in o:
         st = o["strictness"]
         g = st["groups"]

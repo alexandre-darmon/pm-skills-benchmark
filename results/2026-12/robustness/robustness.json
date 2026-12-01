@@ -801,6 +801,20 @@
   }
  },
  "setup": {
+  "max_turns_used": 13,
+  "max_turns": 15,
+  "max_seconds_used": 263.36,
+  "timeout_seconds": 600,
+  "statuses": {
+   "ok": 675
+  },
+  "allowed_tools": [
+   "Read",
+   "Glob",
+   "Grep",
+   "Skill",
+   "Task"
+  ],
   "permission_denials": {
    "aakashg-pm-claude-skills": 0,
    "aakashg-pm-claude-skills--forced": 0,
@@ -857,7 +871,8 @@
    "low": 0.42344664145885597,
    "high": 1.4969255198523261,
    "verdict": "yes",
-   "sign_flip_p": 0.0048828125
+   "sign_flip_p": 0.0048828125,
+   "holm_p": 0.048828125
   },
   {
    "judge": "claude",
@@ -867,7 +882,8 @@
    "low": 0.23941247746878802,
    "high": 1.5112182061829988,
    "verdict": "yes",
-   "sign_flip_p": 0.01513671875
+   "sign_flip_p": 0.01513671875,
+   "holm_p": 0.1513671875
   },
   {
    "judge": "claude",
@@ -877,7 +893,8 @@
    "low": 0.33156806121156945,
    "high": 1.465605700870051,
    "verdict": "yes",
-   "sign_flip_p": 0.0087890625
+   "sign_flip_p": 0.0087890625,
+   "holm_p": 0.087890625
   },
   {
    "judge": "claude",
@@ -887,7 +904,8 @@
    "low": 0.17046173219169736,
    "high": 1.474578233970996,
    "verdict": "yes",
-   "sign_flip_p": 0.0302734375
+   "sign_flip_p": 0.0302734375,
+   "holm_p": 0.302734375
   },
   {
    "judge": "claude",
@@ -897,7 +915,8 @@
    "low": 0.3161752806332968,
    "high": 1.4766929870046157,
    "verdict": "yes",
-   "sign_flip_p": 0.01171875
+   "sign_flip_p": 0.01171875,
+   "holm_p": 0.1171875
   },
   {
    "judge": "claude",
@@ -907,7 +926,8 @@
    "low": 0.16460901304357167,
    "high": 1.4712733952118255,
    "verdict": "yes",
-   "sign_flip_p": 0.02587890625
+   "sign_flip_p": 0.02587890625,
+   "holm_p": 0.2587890625
   },
   {
    "judge": "jev",
@@ -917,7 +937,8 @@
    "low": -0.1395199033857305,
    "high": 1.1080366309634373,
    "verdict": "tie",
-   "sign_flip_p": 0.1552734375
+   "sign_flip_p": 0.1552734375,
+   "holm_p": 1.0
   },
   {
    "judge": "jev",
@@ -927,7 +948,8 @@
    "low": -0.24341805755779228,
    "high": 1.0647458144203572,
    "verdict": "tie",
-   "sign_flip_p": 0.2275390625
+   "sign_flip_p": 0.2275390625,
+   "holm_p": 1.0
   },
   {
    "judge": "jev",
@@ -937,7 +959,8 @@
    "low": -0.1783941305722399,
    "high": 1.1119910334168217,
    "verdict": "tie",
-   "sign_flip_p": 0.1689453125
+   "sign_flip_p": 0.1689453125,
+   "holm_p": 1.0
   },
   {
    "judge": "jev",
@@ -947,7 +970,8 @@
    "low": -0.30700108753901906,
    "high": 1.06060594312124,
    "verdict": "tie",
-   "sign_flip_p": 0.28759765625
+   "sign_flip_p": 0.28759765625,
+   "holm_p": 1.0
   },
   {
    "judge": "jev",
@@ -957,7 +981,8 @@
    "low": 0.06239967326690998,
    "high": 1.448573600321541,
    "verdict": "yes",
-   "sign_flip_p": 0.072265625
+   "sign_flip_p": 0.072265625,
+   "holm_p": 0.72265625
   },
   {
    "judge": "jev",
@@ -967,7 +992,8 @@
    "low": -0.06111501318471335,
    "high": 1.3932571492974677,
    "verdict": "tie",
-   "sign_flip_p": 0.10595703125
+   "sign_flip_p": 0.10595703125,
+   "holm_p": 0.84765625
   },
   {
    "judge": "gemini",
@@ -977,7 +1003,8 @@
    "low": 0.21912087796237012,
    "high": 1.669768010926519,
    "verdict": "yes",
-   "sign_flip_p": 0.03369140625
+   "sign_flip_p": 0.03369140625,
+   "holm_p": null
   },
   {
    "judge": "gemini",
@@ -987,7 +1014,8 @@
    "low": 0.18598364389507482,
    "high": 1.6636761579550499,
    "verdict": "yes",
-   "sign_flip_p": 0.03271484375
+   "sign_flip_p": 0.03271484375,
+   "holm_p": null
   },
   {
    "judge": "gemini",
@@ -997,7 +1025,8 @@
    "low": 0.12297953045580157,
    "high": 1.7382635999388976,
    "verdict": "yes",
-   "sign_flip_p": 0.04541015625
+   "sign_flip_p": 0.04541015625,
+   "holm_p": null
   },
   {
    "judge": "gemini",
@@ -1007,7 +1036,8 @@
    "low": 0.09801023964552091,
    "high": 1.7358876831036822,
    "verdict": "yes",
-   "sign_flip_p": 0.05126953125
+   "sign_flip_p": 0.05126953125,
+   "holm_p": null
   },
   {
    "judge": "gemini",
@@ -1017,7 +1047,8 @@
    "low": 0.27570424513517033,
    "high": 1.7585879810540779,
    "verdict": "yes",
-   "sign_flip_p": 0.0263671875
+   "sign_flip_p": 0.0263671875,
+   "holm_p": null
   },
   {
    "judge": "gemini",
@@ -1027,7 +1058,8 @@
    "low": 0.2582445731492946,
    "high": 1.7597061237003688,
    "verdict": "yes",
-   "sign_flip_p": 0.02587890625
+   "sign_flip_p": 0.02587890625,
+   "holm_p": null
   }
  ],
  "strictness": {
