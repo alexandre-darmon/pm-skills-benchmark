@@ -202,6 +202,19 @@ Each task's criteria are in its folder (`rubric.md`), next to the brief.
 - **Judges from other vendors.** TypeSafe's Jev scored all the answers, and Google's Gemini re-checked a blind sample of the Claude judge's calls and the headline result (section 1). On the 72 answers it scored, Gemini agrees with the Claude judge on 88% of the criteria (kappa 0.76), and in the blind sample it upheld 28 of 30 criteria the Claude judge had marked met.
 - **Judge consistency.** A sample of answers, one run per setup and task, was judged a second time. On the calibration edition, 98.6% of the 140 criterion verdicts (14 answers × 10 criteria) were identical (Cohen's kappa 0.97: agreement corrected for chance, where 1 is perfect) and no score moved. On the published edition, 132 answers (one run per setup and task) were judged a second time: 95% of 1,320 criterion verdicts were identical (kappa 0.90), and an answer's score moved by 0.4 points out of 10 on average.
 
+**Robustness checks (added 2026-12-01, on the data above: no new run and no new judge call).** Each answers one objection; the full report, with every repo, is [`results/2026-12/robustness/summary.md`](results/2026-12/robustness/summary.md) (`python -m harness robustness`).
+
+- **Longer answers have more to quote.** True within a task (a run twice as long scores about 14 points more), but no repo writes markedly longer than Claude alone (median 1,450 to 1,650 words against 1,556). Corrected for length, no verdict changes: the winning repo keeps +8 [+2, +15].
+- **The rubric audit could have tilted the result.** Without the 14 criteria it changed, no verdict changes: the winning repo keeps +9 [+3, +15].
+- **One task carries the win.** The winning repo stays better than Claude alone whichever task is left out. Three other repos would become better without one task each, so the nine ties are the cautious reading.
+- **Every repo shares the same Claude-alone runs.** Their gains are correlated (0.47 on average). Allowing for that, with simultaneous intervals from a joint task bootstrap and exact sign-flip tests with Holm's correction, the win holds, only just: [+2, +17], Holm-adjusted p = 0.049. For the gain to come from a low draw of Claude alone, its mean would have to sit 3.8 standard errors too low.
+- **The judge favours some styles.** Against Gemini, the gap between the two judges is the same for Claude alone and for the winning repo (-4.7 and -5.0 points). Against Jev it is 4 points smaller for the winning repo: Jev is the judge that rates it lower.
+- **The judge is too strict, or strict differently for some repos.** 72 answers (Claude alone, the winning repo, other repos), blinded and shuffled, were graded again by a blind reader, and each disagreement was settled by a third reader ([method](docs/robustness/strictness-check.md)). They agreed with the judge on 92% of 720 decisions; the judge erred 17 times towards leniency and 21 towards strictness. Its errors do not favour the winning repo; on the other repos they lean towards strictness (13 of 18, p = 0.12), which would make their ties conservative. The readers are Claude models: this checks the procedure, not a family bias, which Gemini covers.
+- **Repos were stopped half-way.** No tool call was refused in any of the 675 runs: skills that need Bash or Write were not run that way, they were not cut off.
+- **Everything hangs on analysis choices.** Under 18 combinations of judge, criteria and length correction, the winning repo is better than Claude alone in 13; the 5 others are all under Jev, the judge that agrees least with the other two.
+
+**Not yet settled.** Whether any plugin of that size would do as well (a placebo test, pre-registered in [`docs/controls-2026-12.md`](docs/controls-2026-12.md), waiting for its runs), how a PM would grade the same answers (no human labels), and an outside review of the briefs and criteria.
+
 **Why no head-to-head judging.** Asking a judge "which of these two answers is better" is more swayed by length, tone and position than checking criteria one by one, and it costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
 
 ## 7. Models used
@@ -257,6 +270,8 @@ Diagnostics:
 | `python -m harness run --forced`, then `judge` and `summarize --readme` | What each repo's skills are worth when they run: its mapped skills forced, on the tasks `contestants.yaml` maps a skill to (section 3) |
 | `python -m harness proxy-check --arm <id> --task T01` | Whether the generated proxy plugin changes triggering |
 | `python -m harness judge --retest 2 --first-runs 1`, then `python -m harness retest` | Whether the judge agrees with itself |
+| `python -m harness robustness` | The robustness checks of section 6, on existing runs and verdicts |
+| `python -m harness run --controls`, then `judge --arms …` and `python -m harness controls` | The pre-registered control arms (placebos, repeats) |
 | `python -m harness run --baseline-from <edition>` | Reuses matching baseline runs from another edition |
 
 Every task is also a valid `claude plugin eval` case, so a maintainer can rerun one with the official command.
@@ -279,6 +294,7 @@ Maintainers of the 10 repos are told about this edition through an issue on thei
 - Rubrics were frozen after part of this edition's answers existed (section 6).
 - The human calibration was dropped on 2026-11-27; judges from two other vendors check the main judge instead.
 - Added after the main results were published, and labelled as such: the skills-forced test (2026-11-25/26), the PM-quality score, and the judges from other vendors (2026-11-26/27). None changes Table 1.
+- Also added afterwards: the robustness checks (2026-12-01, section 6), on the existing data, and the control arms (placebos and repeats), pre-registered on 2026-11-28 before any of their runs and not yet run.
 - The check that the generated plugin wrapper triggers like a plain install (PRD §5.2) was not run.
 
 ## 12. Disclosure

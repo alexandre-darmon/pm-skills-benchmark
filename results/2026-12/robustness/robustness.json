@@ -1042,31 +1042,32 @@
     "too_strict": 4
    },
    "baseline": {
-    "answers": 12,
-    "judge": 45,
-    "reader": 44,
-    "final": 43,
-    "agree": 115,
-    "too_lenient": 3,
-    "too_strict": 1
+    "answers": 24,
+    "judge": 92,
+    "reader": 91,
+    "final": 89,
+    "agree": 227,
+    "too_lenient": 7,
+    "too_strict": 4
    },
    "other": {
-    "answers": 12,
-    "judge": 42,
-    "reader": 51,
-    "final": 48,
-    "agree": 107,
-    "too_lenient": 1,
-    "too_strict": 7
+    "answers": 36,
+    "judge": 124,
+    "reader": 147,
+    "final": 132,
+    "agree": 325,
+    "too_lenient": 5,
+    "too_strict": 13
    }
   },
   "sample_gains": {
-   "winner:judge": 5.0,
-   "other:judge": -2.5,
-   "winner:after_adjudication": 5.833333333333333,
-   "other:after_adjudication": 4.166666666666667
+   "winner:judge": 4.166666666666667,
+   "other:judge": -3.8888888888888893,
+   "winner:after_adjudication": 4.583333333333333,
+   "other:after_adjudication": -0.41666666666666746
   },
-  "decisions": 360,
-  "direction_p": 0.06666666666666667
+  "decisions": 720,
+  "direction_p": 0.1185880743838607,
+  "answers": 72
  }
 }

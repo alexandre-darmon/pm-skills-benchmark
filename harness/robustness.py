@@ -232,11 +232,12 @@ def strictness(answers: list[dict]) -> dict:
         g["too_strict"] += sum(x == "0" and y == "1" for x, y in zip(j, f, strict=True))
     by_task: dict = {}
     for a in answers:
-        by_task.setdefault(a["task"], {})[a["group"]] = a
+        by_task.setdefault(a["task"], {}).setdefault(a["group"], []).append(a)
+    mean = lambda items, field: sum(x[field].count("1") for x in items) / len(items)  # noqa: E731
     gains = {}
     for field in ("judge", "after_adjudication"):
         for group in ("winner", "other"):
-            diffs = [10 * (v[group][field].count("1") - v["baseline"][field].count("1")) for v in by_task.values()]
+            diffs = [10 * (mean(v[group], field) - mean(v["baseline"], field)) for v in by_task.values() if group in v]
             gains[f"{group}:{field}"] = sum(diffs) / len(diffs)
     o, b = groups["other"], groups["baseline"]
     direction_p = fisher_exact(o["too_strict"], o["too_lenient"], b["too_strict"], b["too_lenient"])
@@ -393,6 +394,7 @@ def report(edition: str, config: dict, tasks: list[Task], root: Path = ROOT) -> 
     strict_file = root / "results" / edition / "robustness" / "strictness.json"
     if strict_file.is_file():
         out["strictness"] = strictness(json.loads(strict_file.read_text())["answers"])
+        out["strictness"]["answers"] = len(json.loads(strict_file.read_text())["answers"])
 
     folder = root / "results" / edition / "robustness"
     folder.mkdir(parents=True, exist_ok=True)
@@ -512,12 +514,13 @@ def markdown(o: dict, arms: list[str]) -> str:
         g = st["groups"]
         agree = sum(x["agree"] for x in g.values()) / st["decisions"]
         lenient, strict = (sum(x[k] for x in g.values()) for k in ("too_lenient", "too_strict"))
-        label = {"baseline": "Claude alone", "winner": f"`{WINNER}`", "other": "Other repos (one per task)"}
+        label = {"baseline": "Claude alone", "winner": f"`{WINNER}`", "other": "Other repos (3 answers a task)"}
         L += [
             "",
             "## 9. Is the judge too strict, or strict differently for some repos?",
             "",
-            f"36 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each"
+            f"{st['answers']} answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria,"
+            " and each"
             " disagreement with the judge was settled by a third reader"
             " (method: `docs/robustness/strictness-check.md`)."
             f" The reader agreed with the judge on {agree:.0%} of the {st['decisions']} decisions. After"
@@ -541,7 +544,9 @@ def markdown(o: dict, arms: list[str]) -> str:
             f" ({g['other']['too_strict']} of {g['other']['too_strict'] + g['other']['too_lenient']} here; Fisher's"
             f" exact test against Claude alone's errors, p = {st['direction_p']:.2f}): their sample gain moves from"
             f" {sg['other:judge']:+.1f} to"
-            f" {sg['other:after_adjudication']:+.1f}. On 12 answers a group this is a signal, not a finding; if it"
-            " holds, the nine ties are, if anything, conservative.",
+            f" {sg['other:after_adjudication']:+.1f}. A first batch of 36 answers showed this lean more strongly"
+            " (7 of 8 errors); a second batch of 36 (Claude alone and two other repos a task) did not (6 of 10)."
+            " So: no sign that the judge favours the winning repo, and if its errors tilt anywhere it is against"
+            " the other repos, which would make the nine ties conservative rather than generous.",
         ]
     return "\n".join(L) + "\n"

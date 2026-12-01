@@ -120,12 +120,12 @@ Better than Claude alone in 13 of 18 specifications.
 
 ## 9. Is the judge too strict, or strict differently for some repos?
 
-36 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each disagreement with the judge was settled by a third reader (method: `docs/robustness/strictness-check.md`). The reader agreed with the judge on 91% of the 360 decisions. After adjudication the judge was too lenient on 9 and too strict on 12.
+72 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each disagreement with the judge was settled by a third reader (method: `docs/robustness/strictness-check.md`). The reader agreed with the judge on 92% of the 720 decisions. After adjudication the judge was too lenient on 17 and too strict on 21.
 
 | Group | Answers | Criteria met per answer: judge | Blind reader | After adjudication | Judge too lenient | Judge too strict |
 | --- | --- | --- | --- | --- | --- | --- |
-| Claude alone | 12 | 3.75 | 3.67 | 3.58 | 3 | 1 |
+| Claude alone | 24 | 3.83 | 3.79 | 3.71 | 7 | 4 |
 | `mohitagw15856-pm-claude-skills` | 12 | 4.25 | 4.50 | 4.17 | 5 | 4 |
-| Other repos (one per task) | 12 | 3.50 | 4.25 | 4.00 | 1 | 7 |
+| Other repos (3 answers a task) | 36 | 3.44 | 4.08 | 3.67 | 5 | 13 |
 
-On this sample the winning repo's gain over Claude alone is +5.0 points with the judge's calls and +5.8 after adjudication: the judge's errors do not favour it. For the other repos the judge's errors lean towards strictness (7 of 8 here; Fisher's exact test against Claude alone's errors, p = 0.07): their sample gain moves from -2.5 to +4.2. On 12 answers a group this is a signal, not a finding; if it holds, the nine ties are, if anything, conservative.
+On this sample the winning repo's gain over Claude alone is +4.2 points with the judge's calls and +4.6 after adjudication: the judge's errors do not favour it. For the other repos the judge's errors lean towards strictness (13 of 18 here; Fisher's exact test against Claude alone's errors, p = 0.12): their sample gain moves from -3.9 to -0.4. A first batch of 36 answers showed this lean more strongly (7 of 8 errors); a second batch of 36 (Claude alone and two other repos a task) did not (6 of 10). So: no sign that the judge favours the winning repo, and if its errors tilt anywhere it is against the other repos, which would make the nine ties conservative rather than generous.
