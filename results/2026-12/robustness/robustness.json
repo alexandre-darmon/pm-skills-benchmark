@@ -1029,5 +1029,44 @@
    "verdict": "yes",
    "sign_flip_p": 0.02587890625
   }
- ]
+ ],
+ "strictness": {
+  "groups": {
+   "winner": {
+    "answers": 12,
+    "judge": 51,
+    "reader": 54,
+    "final": 50,
+    "agree": 107,
+    "too_lenient": 5,
+    "too_strict": 4
+   },
+   "baseline": {
+    "answers": 12,
+    "judge": 45,
+    "reader": 44,
+    "final": 43,
+    "agree": 115,
+    "too_lenient": 3,
+    "too_strict": 1
+   },
+   "other": {
+    "answers": 12,
+    "judge": 42,
+    "reader": 51,
+    "final": 48,
+    "agree": 107,
+    "too_lenient": 1,
+    "too_strict": 7
+   }
+  },
+  "sample_gains": {
+   "winner:judge": 5.0,
+   "other:judge": -2.5,
+   "winner:after_adjudication": 5.833333333333333,
+   "other:after_adjudication": 4.166666666666667
+  },
+  "decisions": 360,
+  "direction_p": 0.06666666666666667
+ }
 }

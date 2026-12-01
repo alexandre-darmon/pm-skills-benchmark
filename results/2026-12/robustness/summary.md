@@ -117,3 +117,15 @@ Denied tool calls across the 675 runs of the ranking and its diagnostics: 0. No 
 | gemini | without criterion 10 (absence check) | length-adjusted | +10 [+3, +18] | better | 0.026 |
 
 Better than Claude alone in 13 of 18 specifications.
+
+## 9. Is the judge too strict, or strict differently for some repos?
+
+36 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each disagreement with the judge was settled by a third reader (method: `docs/robustness/strictness-check.md`). The reader agreed with the judge on 91% of the 360 decisions. After adjudication the judge was too lenient on 9 and too strict on 12.
+
+| Group | Answers | Criteria met per answer: judge | Blind reader | After adjudication | Judge too lenient | Judge too strict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude alone | 12 | 3.75 | 3.67 | 3.58 | 3 | 1 |
+| `mohitagw15856-pm-claude-skills` | 12 | 4.25 | 4.50 | 4.17 | 5 | 4 |
+| Other repos (one per task) | 12 | 3.50 | 4.25 | 4.00 | 1 | 7 |
+
+On this sample the winning repo's gain over Claude alone is +5.0 points with the judge's calls and +5.8 after adjudication: the judge's errors do not favour it. For the other repos the judge's errors lean towards strictness (7 of 8 here; Fisher's exact test against Claude alone's errors, p = 0.07): their sample gain moves from -2.5 to +4.2. On 12 answers a group this is a signal, not a finding; if it holds, the nine ties are, if anything, conservative.

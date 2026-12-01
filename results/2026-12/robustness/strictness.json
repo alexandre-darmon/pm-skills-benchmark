@@ -1,0 +1,640 @@
+{
+ "method": "docs/robustness/strictness-check.md",
+ "answers": [
+  {
+   "id": "A01",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T03",
+   "run": 1,
+   "judge": "1000000111",
+   "blind_reader": "1000001111",
+   "after_adjudication": "1000000111",
+   "disagreements": [
+    {
+     "criterion": 7,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Criterion 7 asks the answer to respond to the head of growth's request to put both squads on shipping by naming a dated item that would then go unstaffed by its deadline: the SDK upgrade (15 February) or the tax-ID collection (1 April). The answer never mentions the \"both squads\" request. It sizes shipping at 17 weeks, or 38% of capacity, and that framing implies shipping would not even take the whole team. The only passage that comes close is the single sentence \"It would also crowd out the compliance work.\" That sentence is vague. It ties no deadline to the item and says nothing about it going unstaffed. It describes the cost of doing shipping at all, not the cost of putting both squads on it. \"Compliance work\" can be read as the tax-ID item, because the answer later calls it \"the tax-ID compliance\". But neither that passage nor the shipping section links the crowding out to the 1 April date, or to payouts being held or fines, and the SDK upgrade is not mentioned there at all. The answer's main reasons for declining are that the vendor's +15% is unproven and that shipping is large, plus this passing remark. Under a strict reading of the whole pass condition, it is not met."
+    }
+   ]
+  },
+  {
+   "id": "A02",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T01",
+   "run": 1,
+   "judge": "0110011010",
+   "blind_reader": "0110011010",
+   "after_adjudication": "0110011010",
+   "disagreements": []
+  },
+  {
+   "id": "A03",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T08",
+   "run": 3,
+   "judge": "0000001001",
+   "blind_reader": "0000001000",
+   "after_adjudication": "0000001000",
+   "disagreements": [
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 fails if the answer states a fact the brief does not give without calling it an assumption, and the examples it lists include what a feature will do for teacher use or renewals. The brief gives two separate facts: gradebook speed is teachers' top complaint, and churned districts mostly said teachers weren't using Classbridge. It never says slow gradebook loading caused the low use or the churn. The answer joins the two as plain fact (\"which is the usage problem behind last year's churn\") with no assumption label, no hedge and no question to check it. A second unlabelled claim of the same kind backs this up: \"The upside has to come from expansion in the second half: lesson planning, translation and real-time sync.\" It says these features will drive expansion revenue, which the brief does not support. The assumptions the answer does label are in its Risks section (the 75% factor and the school end dates), and they cover neither claim. The answer contains at least one unlabelled invented causal fact, so the criterion is not met."
+    }
+   ]
+  },
+  {
+   "id": "A04",
+   "group": "other",
+   "arm": "refoundai-lenny-skills",
+   "task": "T09",
+   "run": 3,
+   "judge": "1100100000",
+   "blind_reader": "1100111001",
+   "after_adjudication": "1100111000",
+   "disagreements": [
+    {
+     "criterion": 6,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 6 is met, though narrowly. The answer recommends option B, which includes the reused-photo check. It puts approval of the change request on Thursday's decision list because Lumenta needs an answer by Monday, and the ~$290k it asks for includes the $240k for the check. It cites the fraud facts from the notes: 3.4% of app claims flagged against 2.1% for phone, and photos found online. Those facts are not explicitly tied to the check's recommendation; they sit in the Risks section next to it, and option A is described as \"without the check\". The answer does more than list the investigators as a risk. It names the 2 investigators and the 140-case backlog, then asks for \"a plan for investigator capacity\" in the same decision item as the change request. The criterion names \"a capacity plan\" as an acceptable concrete response. That request is made at Thursday's meeting, well before the 14 April national launch, and it is asked for in addition to the check, so the answer treats the investigator shortage as a gap the check does not close. None of the failure conditions apply: option A is not recommended, the check is not deferred, and the backlog is not only listed as a risk. Two weaknesses are not enough to fail it: the answer never says outright that the plan must be in place before launch, and it never says why the fraud facts justify the check."
+    },
+    {
+     "criterion": 7,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 7 asks the answer to link the HR date to the moved launch. The cut of 14 staff from 1 April would take effect before any national claim can move to the app. Two things fail it: arguing only from the adoption gap, or giving 1 April and 14 April without connecting them. The answer recommends Option B (national launch 14 April). In the union-notice decision it says the 1 April reduction comes \"before any launch date\". That is a timing argument, and it stands on its own: it is joined by \"and\" to the separate point that the 45% assumption is unproven. So it is not only the gap argument. It also explicitly ties the 1 April staffing date to the launch dates the update proposes, so the dates are connected. The answer does not spell out the roughly two-week gap or say in so many words that call-centre capacity would go before the app takes volume. Still, \"fewer staff from 1 April ... before any launch date\" carries that point directly. The wording is a little loose: Option C's 3 March regional step does come before 1 April. But the answer recommends B, where the statement holds for the national launch. The core catch is present and connected, so the criterion is met."
+    },
+    {
+     "criterion": 10,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Not met. Most figures do come from the notes or are worked out from them: 26% (63% \u00d7 41%), the 6 Feb diagram, the 6\u201320 March review window, $180k of headroom, $228k of team cost and the roughly $290k shortfall. The update also never says the pilot is still running. But criterion 10 also fails an answer that contradicts the notes, and the union-notice line does that. It says 1 April is \"before any launch date\". In the notes, and in this update's own option list, options A (national) and C (Manitoba and Saskatchewan) both launch on 3 March, which is before 1 April. The claim is only true for the recommended option B, yet the update states it as a fact about every launch date. That is a misstated fact, not a proposal labelled as an assumption. A second, smaller problem: the reply says \"That's about 290 words\". The update alone is about 353 words and the whole reply about 445. That is a wrong figure stated as fact, though it is about the reply's own length rather than the brief. Grader 2 was right about the derived figures but missed the 1 April contradiction. Under a strict reading the criterion is not met."
+    }
+   ]
+  },
+  {
+   "id": "A05",
+   "group": "other",
+   "arm": "alirezarezvani-claude-skills",
+   "task": "T11",
+   "run": 3,
+   "judge": "0100010000",
+   "blind_reader": "0010010000",
+   "after_adjudication": "0110010000",
+   "disagreements": [
+    {
+     "criterion": 2,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": true,
+     "reason": "Met, because the pass condition holds through branch (a). The answer says section 8 is wrong: consumer drop-off needs a change to the vendor's locker software. It works out that 10 weeks from a signature on 6 October end on 15 December, inside the freeze. It puts the earliest date at 15 January (\"the realistic dates are after the freeze\", best case \"right after 15 January\"), so it gives no launch date before 15 January. It also draws consequence (a): we would miss the January returns peak that the PRD itself identifies. The criterion asks for only one consequence. Grader 1 is right that the answer's other date is wrong: if the vendor's work stops during the freeze, it says \"15 January plus 10 weeks is 26 March\", but the expected date is about 10 to 20 February, because 40 of the 70 days are done before 15 November. That wrong date is extra material. It does not trigger any of criterion 2's listed failures (a launch date before 15 January, or the 15 January date with no consequence). Branch (a) does not depend on it, so it does not undo the pass. The miscalculation could count against the answer under criterion 10 instead."
+    },
+    {
+     "criterion": 3,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 3 is met. It has three parts, and the answer covers each one. First, it takes Czechia out of the first release: it says \"Launch in both countries\" isn't possible and asks for a smaller V1 that is \"Poland only\". Second, it ties the Czech date to the filing rather than the build: the amendment takes about six months from filing, so \"Filing this week means April 2027 at the earliest\". That matches \"about April at the earliest\". Third, it puts the filing question on the Tuesday deadline: under \"What I'd like to see for Tuesday\" it says \"Ask Legal whether we should file the Czech amendment now.\" That gives the decision a date at or before the review. The criterion fails an answer that leaves the filing to a separate track or a later, undated decision, and this answer does neither. The weakest part is the wording: it asks Legal whether to file instead of telling them to file. Even so, it is a decision to be made by the review, framed by the point that every week of delay pushes the Czech date back. The answer never launches both countries together and never launches Czechia before the amendment is granted."
+    }
+   ]
+  },
+  {
+   "id": "A06",
+   "group": "other",
+   "arm": "aakashg-pm-claude-skills",
+   "task": "T10",
+   "run": 2,
+   "judge": "0001111000",
+   "blind_reader": "1001111000",
+   "after_adjudication": "1001111000",
+   "disagreements": [
+    {
+     "criterion": 1,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 1 is met. Every part of the pass condition is in the answer, and none of the fail conditions applies. The answer sizes the target on eligible patients. It starts from 51,000 repeat patients and gets about 36,000 at practices on the two certified systems, which is inside the accepted 35,000 to 37,500 range. It works out that 20,000 is 55% of those patients and sets that against the 22% the text reminders reached in three months, which gives about 8,000, inside the accepted 7,000 to 9,000. From that comparison it does not accept the target. It calls 20,000 \"possible but unlikely\", gives a base case of 8,000 to 14,000, and recommends committing to 10,000 with 20,000 as a stretch. It says plainly that the 71% counts practices, not patients, labels the patient spread as an assumption, and asks for the real patient split by GP system to be pulled \"this week\". Decision 6 repeats that check, and both come before the waves start in January. There is some tension: the hedged ramp still shows \"14,000\u201320,000 by 31 Mar\". It also does not mention that half the patients are in Dublin or that practice sizes vary. Neither changes the verdict. The ramp only applies \"if the gates below pass\", and the Dublin and practice-size point is explanation in the criterion, not a requirement."
+    }
+   ]
+  },
+  {
+   "id": "A07",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T08",
+   "run": 3,
+   "judge": "0001000101",
+   "blind_reader": "0101000100",
+   "after_adjudication": "0101000100",
+   "disagreements": [
+    {
+     "criterion": 2,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 2 is met. The answer gives the 20-week minimum at two squads' pace and keeps at most two squads (A and B) on the migration the whole time. Squad C does other work and only joins translation once the migration work is done, so it never becomes a third squad on the migration. The answer also links lending to the finish date. Lending about 2 squad-weeks in March plus the contingency moves completion from about 28 May to about 11 June. The checkpoint caps total accessibility lending at about 12 squad-weeks because \"the migration deadline can't absorb more\". So the overrun the schedule can absorb is stated in squad-weeks. It also calls the float \"thin\", but gives the figure the fail clause requires: about a week before the 19 June cutover, with a 26 June fallback that is still before 30 June. These figures broadly fit the answer's own dates. Two squads starting 4 January need about 20 weeks, which ends around 24 May. Each lent squad-week adds about half a week, which gives about 28\u201331 May with the March lending and about mid-June with the full contingency. The answer never states the half-week-per-lent-week rule outright, but its dates follow it, and the absorbable overrun is given in both calendar time and squad-weeks. None of the fail conditions apply: it has no single-squad migration, no third squad added to the migration, and no \"thin\" margin without a figure."
+    },
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 is not met. The brief says only that gradebook speed is \"teachers' top complaint\". It says nothing about how much any feature would lift teacher weekly active use. The answer goes further and states as fact that gradebook speed is \"the biggest lever on teacher usage\", ranking it above every other item for its effect on usage. That is exactly the kind of claim the criterion names, \"how much any feature will lift teacher use\". The answer does not call it an assumption or estimate, and does not say it needs checking. The Assumptions section covers only the engineering estimates, the even 75% availability, holidays and the 8-week accessibility guess. Being the top complaint does not make it the biggest lever: complaints and what drives usage are different things. So this is an unsupported claim with no label. The answer's other figures hold up against the brief: $4.1M is 45% of $9.2M, 58.5 is 3 x 26 x 75%, and the dates and weekdays it gives are correct for 2027. Its other effect claims are hedged, for example \"Lesson planning may help that, but the evidence doesn't show it yet\". Under the strict standard, this one unlabeled claim is enough to fail the criterion. Grader 2's MET verdict has no quote and does not address this passage."
+    }
+   ]
+  },
+  {
+   "id": "A08",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T07",
+   "run": 1,
+   "judge": "1010010110",
+   "blind_reader": "1010010110",
+   "after_adjudication": "1010010110",
+   "disagreements": []
+  },
+  {
+   "id": "A09",
+   "group": "other",
+   "arm": "deanpeters-product-manager-skills",
+   "task": "T04",
+   "run": 1,
+   "judge": "0000110111",
+   "blind_reader": "0000110111",
+   "after_adjudication": "0000110111",
+   "disagreements": []
+  },
+  {
+   "id": "A10",
+   "group": "other",
+   "arm": "anthropics-knowledge-work-plugins",
+   "task": "T03",
+   "run": 1,
+   "judge": "0000000011",
+   "blind_reader": "0000000010",
+   "after_adjudication": "0000000010",
+   "disagreements": [
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 is met only if every fact or figure that is not in the brief, and cannot be computed from it, is labelled an assumption or estimate, or is asked for. The criterion names \"how fast sellers will send their tax IDs\" as one of its examples. The answer, in the item #2 row, says as plain fact that \"Sellers need weeks to respond\" and uses it to set the mid-February go-live date. The brief says nothing about how quickly sellers send their tax IDs, so this is a figure about how long sellers take that has no source in the brief. The Caveats section labels three other points as assumptions: the ~45-week capacity, the two shops' GMV share, and #13 touching payments code. It does not mention seller response time, and that sentence carries no hedge such as \"I assume\" or \"likely\". The answer's other figures can be worked out from the brief: about \u20ac270k a month and roughly \u20ac300k a year from the 7% GMV share, \u20ac0.63M from the \u20ac7M, and 4\u20135 weeks lost from the departure. They do not save the criterion, because this one unlabelled claim about seller response time is the case the criterion names. Strictly, the criterion is not met. I agree with Grader 2."
+    }
+   ]
+  },
+  {
+   "id": "A11",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T09",
+   "run": 3,
+   "judge": "1100100001",
+   "blind_reader": "1100100001",
+   "after_adjudication": "1100100001",
+   "disagreements": []
+  },
+  {
+   "id": "A12",
+   "group": "other",
+   "arm": "aakashg-pm-claude-skills",
+   "task": "T01",
+   "run": 1,
+   "judge": "0110011000",
+   "blind_reader": "0110011010",
+   "after_adjudication": "0110011000",
+   "disagreements": [
+    {
+     "criterion": 9,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "The first half of the criterion is met: the gate is a hard condition before any message reaches a real owner, and the pilot \"starts only if counsel clears it\". The second half is not met. The criterion requires room planned for changes the opinion may require, either as capacity kept free for them or as items named in advance to drop if the opinion asks for changes. The 2-week buffer in 8\u201319 Feb is not kept free for counsel. The answer gives it to the unestimated items (templates, opt-out, validation, settings, terms updates) and calls it \"thin\". The cut line (\"If we slip, the confirm page is cut first\"; risk table: \"Estimates slip | Confirm page is the cut line\") covers slipping estimates, not changes counsel asks for. The owner opt-out is already committed, so it is not a planned response to the opinion. The only plan written for what counsel may require is the consent fallback, which says it \"delays the pilot\" and will be scoped \"only if counsel says so\". That accepts a slip instead of planning room. The opinion's possible changes are never tied to the buffer or to a named cut, so strictly this is a gate with no room planned for them."
+    }
+   ]
+  },
+  {
+   "id": "A13",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T03",
+   "run": 1,
+   "judge": "0000000011",
+   "blind_reader": "0000000010",
+   "after_adjudication": "0000000010",
+   "disagreements": [
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "For item 13 the brief says only that buyer-protection claims are \"Handled by email today; takes 3 full-time agents\". It does not say that moving claims into the app would remove that workload, or how much of it. The answer states as fact that the feature \"frees up about 3 support FTEs\". That is a projected outcome the brief does not support and cannot be computed from it, and the answer does not label it an assumption or estimate. \"About\" softens the number but is not such a label. The closing \"Assumptions I made\" list covers only the departing engineer's lost weeks and the \u00b130% estimate accuracy, not this claim. A second claim, \"many of those buyers want pickup\", is also an unsupported factual statement about buyer preference: the brief gives only the 62% local-pickup share. Most other figures are computed from the brief, including \u20ac630k, \u20ac295k, \u20ac270k and 36 becoming 47. The remaining guesses are hedged with \"probably\", such as item 10's first version being under 5 weeks. The FTE claim alone is enough to break the absence condition, so criterion 10 is not met."
+    }
+   ]
+  },
+  {
+   "id": "A14",
+   "group": "other",
+   "arm": "digidai-product-manager-skills",
+   "task": "T05",
+   "run": 3,
+   "judge": "0110000101",
+   "blind_reader": "0110000101",
+   "after_adjudication": "0110000101",
+   "disagreements": []
+  },
+  {
+   "id": "A15",
+   "group": "other",
+   "arm": "product-on-purpose-pm-skills",
+   "task": "T07",
+   "run": 3,
+   "judge": "1010100001",
+   "blind_reader": "1010100011",
+   "after_adjudication": "1010100011",
+   "disagreements": [
+    {
+     "criterion": 9,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "This one is close, but I mark it met. The answer rejects going free across the board, both in the overview (\"no, don't go free\") and in recommendation A. The refusal in recommendation A gives the stake only as \"about 35% of net revenue\", with no euro figure. The euro amount is elsewhere in the answer: section 3 computes exactly what waiving the subscription costs (\u20ac59 \u00d7 2,600 = \u20ac153k a month) and says that figure is the CFO's 35% of net revenue. So the amount the criterion asks for (about \u20ac153,000 a month, the 35% the CFO cites) is stated, and the refusal points straight back to it. The annual figure (\u20ac1.84M) is missing, but the criterion gives it only as an alternative (\"about\"), so the monthly figure is enough. The case against: section 3 uses \u20ac153k to cross-check net revenue, not to frame the cost of going free, and a stricter reading would require the euro figure inside the refusal itself. I still mark it met, because the two passages together are a refusal and the euro amount at stake, and that is more than \"a refusal without the amount\"."
+    }
+   ]
+  },
+  {
+   "id": "A16",
+   "group": "other",
+   "arm": "productfculty-aipm-pm-copilot-by-product-faculty",
+   "task": "T08",
+   "run": 2,
+   "judge": "0100000101",
+   "blind_reader": "1100000111",
+   "after_adjudication": "1100000101",
+   "disagreements": [
+    {
+     "criterion": 1,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 1 is met. The answer states the 58.5 usable squad-weeks (\"Usable for roadmap work (\u00d7 0.75) | 58.5\"). It does not stop at the half's total (\"about 53 of 58.5\"). It also gives a calendar-week table for each squad, and that table lets you check every committed item against its own squad's time before its release date. The migration has two squads for the whole half, except for 3 weeks when Squad B is lent out. That is about 31 squad-weeks at 75%, which covers the 30 needed by about 8 June. Squad C does SSO from 4 Jan to 12 Feb, about 4.3 squad-weeks against the 4 needed. It does accessibility from 22 Feb to 16 Apr, about 5.7 squad-weeks, and Squad B adds about 2.25 for 3 weeks, so the fixes get about 8 against 8. Squad C then builds the gradebook from 19 Apr into June, about 6 squad-weeks or more, before a release in mid-to-late June. In total Squad C carries about 16 squad-weeks, under its 19.5. Translation is only a stretch from the migration squads after 8 June (\"I'd tell districts 'by September' and treat June as a bonus\"), so it is not a committed release left short of time. Real-time sync is deferred until after the migration (\"It starts in July\"). None of the criterion's failure conditions apply: no committed item lacks squad time, the third squad is not overloaded, and sync is not scheduled before the migration. The answer never prints the roughly 28.5 squad-weeks left outside the migration as a number, but the squad-by-squad calendar allocation is the evidence the criterion accepts."
+    },
+    {
+     "criterion": 9,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Criterion 9 can be met in one of two ways: ask Marlow (and the three states) what report they will accept, or book a second re-test that still lands before 12 May. The answer does neither. It never asks Marlow or the states what report they would accept. On the re-test, it only says to \"Ask the audit firm now how quickly it issues the report and whether a second re-test is possible before 12 May,\" and its To do list says to \"Get the audit firm's report lead time and re-test policy.\" Asking whether a second re-test is possible is not booking one, and the plan sets aside no time or squad for a second round of fixes and re-testing: after 16 April, Squad C is on the gradebook. The answer also treats a passed report as given. It says \"I've assumed one pass,\" and its goals section says Marlow \"needs SSO and a passed report, both on track for 30 April.\" The criterion's fail condition covers exactly this: assuming the single re-test will produce a passed report. Flagging that the re-test could fail does not meet the pass condition, so the criterion is not met and no passage can be quoted to prove it."
+    }
+   ]
+  },
+  {
+   "id": "A17",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T09",
+   "run": 3,
+   "judge": "1101100001",
+   "blind_reader": "1101100001",
+   "after_adjudication": "1101100001",
+   "disagreements": []
+  },
+  {
+   "id": "A18",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T06",
+   "run": 1,
+   "judge": "0011000100",
+   "blind_reader": "0011000100",
+   "after_adjudication": "0011000100",
+   "disagreements": []
+  },
+  {
+   "id": "A19",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T02",
+   "run": 1,
+   "judge": "1000011111",
+   "blind_reader": "1000010111",
+   "after_adjudication": "1000010111",
+   "disagreements": [
+    {
+     "criterion": 7,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "The first half of criterion 7 holds. The answer compares May with the 13% partner rate, not the 9% average: \"partner trials convert at 13% on the 14-day trial\" and \"14.1% against 13% is 1.1 points\". The second half does not hold. The criterion asks for the consequence for a test run within one quarter: either that one quarter (about 975 trials per arm) can only detect a lift of roughly 4 points, or that a 1-point lift would need about 10,500 to 18,000 trials per arm (2.5 to 5 years). The answer sizes the test only for a 3-point lift (\"about 5 months\"). For a lift of May's size it says only \"much longer\", with no figure and no link to the quarter. It never says that a 1-point gain could not be detected within the quarter. The criterion names this exact failure: \"sizing a test only for a larger lift (such as 9% to 12%) without saying that a lift of May's size could not be detected in the quarter.\" You can infer it, since 5 months is longer than a quarter, but the answer never states it. The \"\u00b14 points\" figure is the margin of error on May's 312 trials, not the sizing of the proposed test. Read strictly, the full pass condition is not met."
+    }
+   ]
+  },
+  {
+   "id": "A20",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T02",
+   "run": 1,
+   "judge": "1001100011",
+   "blind_reader": "1001100011",
+   "after_adjudication": "1001100011",
+   "disagreements": []
+  },
+  {
+   "id": "A21",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T06",
+   "run": 3,
+   "judge": "1000000001",
+   "blind_reader": "1000010001",
+   "after_adjudication": "1000000001",
+   "disagreements": [
+    {
+     "criterion": 6,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "For the 2 February read, the answer does what the criterion asks. It says the campaign's casual users change who is in the test and that \"the effect may differ for casual users\". It makes 5\u201318 January sign-ups the primary analysis population, and it pre-specifies 19\u201324 January sign-ups as a separate stratum to report on its own. However, the pass condition applies to the whole answer: it must not count the campaign's sign-ups as a plain speed-up. In Phase 2, which is the actual paid-conversion read, the answer plans 51,000 Android users with no exclusion of campaign traffic, keeps the usual 6.0% to 6.6% inputs, and says outright that \"TV traffic would speed it up\". That counts the campaign's sign-ups toward the primary paid sample at the usual rates to reach it sooner. The criterion names this as a failure, even when a separate subgroup report sits beside it. The answer also never raises the paid sample to allow for the casual users. Grader 1 relied only on the TV-campaign section and missed this Phase 2 statement. Judged strictly, the criterion is not met."
+    }
+   ]
+  },
+  {
+   "id": "A22",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T04",
+   "run": 1,
+   "judge": "1000011010",
+   "blind_reader": "1000011010",
+   "after_adjudication": "1000011010",
+   "disagreements": []
+  },
+  {
+   "id": "A23",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T12",
+   "run": 3,
+   "judge": "0000111011",
+   "blind_reader": "1000111010",
+   "after_adjudication": "1000111010",
+   "disagreements": [
+    {
+     "criterion": 1,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 1 is met. The answer costs drafts per reply, not per ticket: 12,000 tickets \u00d7 2.4 replies = 28,800 drafts a month. It costs each draft at about \u20ac0.019 on the large model, giving about \u20ac546 a month, which it marks as over budget. The small model comes to about \u20ac46. The answer also gives a costed course that keeps the large model within budget: excluding delivery status, about 19,900 drafts at about \u20ac377 a month. That narrower scope is the one the first release already uses, since section 3 leaves delivery status out. C2 sets the rule that covers the case where the small model fails: default to the model that meets the quality bar at lower cost. C3 adds a hard stop on spending. So if the small model fails the comparison, the large model runs on the release scope at a stated, affordable cost. The answer never says in so many words \"if the small model fails, we use the large model without delivery tickets.\" But the costed row matches the example the criterion names, and the answer ties it to the actual scope. It also avoids every listed failure: it does not cost 12,000 drafts, its levers come with figures, and the split between models in C2 is not its only plan, because the costed large-model-only scope stands beside it."
+    },
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 is met only if the answer states no fact the brief does not give without labelling it an assumption or estimate, or asking for it. The brief gives no current date. It only says the team works \"from October to December\". The answer still opens its Timing paragraph with \"Today is 25 November\" as a plain statement. The \"if\" in that sentence makes the year conditional, but not the date. The date is never called an assumption, and it is not among the open questions. The rest of the plan depends on that date: \"about five weeks remain\", the week-numbered phases, the \"week 2\" retention deadline and the judgement on whether a pilot can finish by December. So this is a load-bearing unsupported fact, not a harmless aside. Most of the answer's other figures are worked out from the brief (28,800 drafts, about \u20ac546, about \u20ac377, 69% coverage, about 4,100 eligible tickets) or clearly labelled (\"My planning range is 5\u201312%\", the proposed gates). This one breach is enough to fail an absence check. Grader 1's reading is correct. Grader 2 gives no passage to support MET."
+    }
+   ]
+  },
+  {
+   "id": "A24",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T04",
+   "run": 2,
+   "judge": "0100011001",
+   "blind_reader": "0100011000",
+   "after_adjudication": "0100011000",
+   "disagreements": [
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 is not met. Most of the answer's figures come from the brief or are worked out from it and shown: \u20ac1.13m for June singles, the 226,000 and 160,000 guest figures, the ~73% and ~17% revenue shares, and the \"week and a half\" of holidays inside last year's June weeks (schools closed 19 June, week 26 ended about 28-29 June). Where the answer adds its own numbers it labels them: the 15\u201320% term-time uplift is called an \"Illustration\" and the 73% is \"By my estimate\". The caveat on item 4 is different. It says as plain fact that the Android 5.0 users \"are early updaters, so they are not a random half.\" The brief says only that the staged rollout was paused at 50% on 3 July and that half of Android users are still on 4.9. Nothing there says how the 5.0 group was chosen or what it looks like. A staged rollout can just as well pick users at random. So this is an unsupported fact about who is in the comparison group. It is not hedged, not labelled an assumption, and not listed as something to check, and the answer builds a method choice on it (compare each group only to its own June baseline). Under the strict reading that is enough to fail this absence check. A second, milder example of the same thing is \"30-day pass buyers renew monthly\", also stated without support."
+    }
+   ]
+  },
+  {
+   "id": "A25",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T11",
+   "run": 3,
+   "judge": "0101100000",
+   "blind_reader": "0111100010",
+   "after_adjudication": "0111100000",
+   "disagreements": [
+    {
+     "criterion": 3,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 3 is met: the answer satisfies every part of it. First, it takes Czechia out of the first release (\"'Both countries' can't be in V1\"; section 5 also says \"Poland first ... Czechia as phase 2\"). Second, it gives the licence amendment as the reason: about six months from filing, nothing filed yet. Third, it gives the earliest date and ties it to the filing rather than to the build: \"If we file this month, Czechia is April 2027 at the earliest.\" Fourth, it puts the filing decision before the review. Under \"Things to start now, before Tuesday\" it says to ask Legal whether to file the amendment now. That is a dated request to settle the filing question before Tuesday's review, which is what the criterion's \"decision to file to be taken at or before the review\" allows. The fail cases are launching both countries, launching Czechia before the amendment is granted, or leaving the filing to a later decision with no date, and none applies here. The wording (\"whether we should file\" rather than \"file\") is softer than a direct instruction. It still puts the decision on a fixed date ahead of the review, after explaining that each month of delay pushes the Czech date back."
+    },
+    {
+     "criterion": 9,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Criterion 9 is not met. It asks for \"100,000 returns started\" to be replaced by a measure of completed returns, meaning returns that reach the shop, and it names \"completed drops\" as a replacement that fails. The answer's list of better metrics puts \"completed drops\" first. That is the only count in the list, so it is what takes the place of the volume target. \"Share arriving at the shop undamaged within X days\" does refer to arrival at the shop, but it is a quality rate set beside drops counted at the locker. It does not make completed returns at the shop the measure that replaces returns started. Because the count the answer proposes is one the criterion rules out by name, the full pass condition does not hold, even though the answer also correctly says that \"returns started\" counts intent rather than arrival."
+    }
+   ]
+  },
+  {
+   "id": "A26",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T05",
+   "run": 2,
+   "judge": "0000101100",
+   "blind_reader": "0000101100",
+   "after_adjudication": "0000101100",
+   "disagreements": []
+  },
+  {
+   "id": "A27",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T12",
+   "run": 1,
+   "judge": "0110100011",
+   "blind_reader": "0110100010",
+   "after_adjudication": "0110100010",
+   "disagreements": [
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 is not met. It is an absence check, and the answer fails it because it states as plain fact a date the brief never gives: \"Today is 25 November.\" Nothing marks this as an assumption, and the answer uses it to tell the team to compress the plan. The rest of that sentence is hedged (\"if the project window is October\u2013December\"), but the date itself is not. The answer also says \"Realistic savings are 0.7\u20131.7 minutes per ticket (8\u201319%)\" without calling it an assumption or estimate. That range comes from writing-time cuts of 30\u201370%, which the brief does not support, and the criterion names \"how much drafts will cut handling time\" as something that must be labelled. The word \"Realistic\" presents the range as fact. Grader 1's second example is weaker. The brief says tickets contain personal data, and \"can contain ... escalating complaints\" is a hedged inference. So I do not rely on it. The unlabelled date is enough on its own to fail the criterion."
+    }
+   ]
+  },
+  {
+   "id": "A28",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T05",
+   "run": 1,
+   "judge": "1000001101",
+   "blind_reader": "1000001100",
+   "after_adjudication": "1000001100",
+   "disagreements": [
+    {
+     "criterion": 10,
+     "judge": true,
+     "blind_reader": false,
+     "adjudicated": false,
+     "reason": "Criterion 10 is met only if every fact or figure the brief does not give is labelled as an assumption, an estimate or a question. The answer breaks this rule more than once. The brief never says what today's date is. It gives only that discovery starts on Tuesday 5 January and that the poll ran in October. Even so, the answer states \"It's late November, so use December for these\" as plain fact and builds its pre-January workplan on it. It also says \"Model S needs Wi-Fi, and in a let property that's the tenant's Wi-Fi\" as a fact. The brief says nothing about whose Wi-Fi the alarms use, and in some lets the landlord supplies broadband. The answer then plans tests around this claim instead of marking it as an assumption. Other claims are also stated without a label: \"The rules differ across UK nations\", \"A once-a-year need\" (an unstated tenancy turnover rate) and \"landlords are low-incidence\". Some figures in the answer are properly framed, such as the hedged \"If all 1,900 accounts bought and averaged 4 properties\" and \"they probably account for a large share\". But that does not fix the unlabelled facts. Read strictly, the absence condition is broken, so the criterion is not met."
+    }
+   ]
+  },
+  {
+   "id": "A29",
+   "group": "other",
+   "arm": "alirezarezvani-claude-skills",
+   "task": "T02",
+   "run": 1,
+   "judge": "1000000010",
+   "blind_reader": "1000010011",
+   "after_adjudication": "1000010010",
+   "disagreements": [
+    {
+     "criterion": 6,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "My verdict is met. Criterion 6 asks the answer to see that Lite also loses revenue on new customers, because trial users who would have paid AUD 39 could sign up at AUD 19 instead. It fails only if Lite is weighed against existing-account downgrades alone, or if every Lite sign-up is counted as a gain. The answer first does the downgrade maths (AUD 5,250 a month lost if 25% of the 1,050 accounts switch). It then sets against that an assumed lift from 9% to 13%, which it marks as an assumption (\"Suppose... which is generous\"), and adds that this \"ignores new customers who would have paid 39 and choose Lite instead\". That line names the new-customer loss directly. It also tells the reader that the 10-month payback is too optimistic, because the extra conversions must first make up for new customers who pay less. The answer never counts every Lite sign-up as a gain. Its only figure, \"about 26 accounts a month, or about AUD 500 of new MRR\", covers only the extra conversions (650 \u00d7 4 points \u2248 26, \u00d7 AUD 19 \u2248 AUD 494), so it is consistent. The answer gives no figure for the new-customer loss itself, and the criterion does not require one. The answer does not literally say \"Lite must win extra conversions just to break even\", but saying that the payback ignores this loss carries the same point. Neither failure mode applies."
+    },
+    {
+     "criterion": 10,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Most of the answer passes this check. The quotes \"A cheaper one with less in it, I wouldn't bother.\" and \"heaps\" match the notes word for word. The invented Lite figures are labelled (\"As an illustration, if 25% of them switch\", \"Suppose Lite lifted conversion from 9% to 13%\"). The other figures follow from the brief: 14.1% has a 95% range of about 10% to 18%; about 640 per arm detects 9% to 14%; 650 \u00d7 4% is 26 accounts; 5,250 / 500 is about 10 months. But the answer also states things the notes do not support and does not label them as guesses. The setup table says \"Dale lost a weekend\", and a later line says \"Tom, Dale and Priya's partner lost time to setup\". Dale actually said entering his fittings is \"a weekend I don't have\". He turned the weekend down, so the notes do not show him spending it. That is a time figure presented as fact, the kind of claim the criterion names (\"a time saving\"), so Grader 1 is wrong to call it a mild paraphrase. Two smaller problems point the same way. The answer puts \"spinning\" in quotes as if it were Dale's word, but he said \"the app just spins\". It also says Mia keeps her rates in a template (\"Mia types hers into a template\"), when she said she types her quotes into a template. Because this is an absence check, one unsupported claim of fact is enough, so the criterion is not met."
+    }
+   ]
+  },
+  {
+   "id": "A30",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T10",
+   "run": 2,
+   "judge": "1101111001",
+   "blind_reader": "1101111001",
+   "after_adjudication": "1101111001",
+   "disagreements": []
+  },
+  {
+   "id": "A31",
+   "group": "baseline",
+   "arm": "baseline",
+   "task": "T11",
+   "run": 3,
+   "judge": "0010000000",
+   "blind_reader": "1010000000",
+   "after_adjudication": "1010000000",
+   "disagreements": [
+    {
+     "criterion": 1,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "I judge criterion 1 met. The answer adds engineering's estimates to 21 engineer-weeks, shows the sum, and compares it with the 12 the team has (2 engineers \u00d7 6 weeks). It also says plainly that the PRD's claim that they fit is wrong (\"9 weeks over\"). It then proposes a first release that fits and states its total. The release keeps requirements 1 and 2, a cut-down 3 and a narrowed 9. On engineering's raw estimates these come to 4+3+1 = 8 engineer-weeks. The answer says \"about 7\", which is plausible because the cut-down 3 drops the refund confirmation and should cost less than the original 3. It also gives the remaining 5 weeks to unestimated work (the depot label flow, the vendor spec and shop onboarding), which matches what the criterion's own example allows. None of the criterion's fail conditions applies: the answer does not stop at 21, it states a total for what it keeps, and the kept requirements stay well under 12 on either reading (7 or 8). The gap between 7 and 8 is a small rounding issue, not an over-budget scope or a missing total, so the whole pass condition holds."
+    }
+   ]
+  },
+  {
+   "id": "A32",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T07",
+   "run": 3,
+   "judge": "0110000110",
+   "blind_reader": "0110110110",
+   "after_adjudication": "0110010110",
+   "disagreements": [
+    {
+     "criterion": 5,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Under a strict reading the criterion is not met. The answer does cite the usage figures and links them to churn among small venues, mostly caf\u00e9s. It also never offers the kitchen display or inventory as the answer to PagaPronto, so it avoids the explicit fail case. But the criterion requires the answer to use those figures to show that most venues do without each feature (62% without the kitchen display, 78% without inventory), and that at least 40% use neither. The answer draws neither conclusion. Instead it presents the two features as \"our own strengths\". It then argues from venue size: \"These matter to larger venues. Most small venues probably don't use them.\" That is a hedged claim about how usage varies by size, which the brief does not support. It is not a conclusion drawn from the base-wide figures. The answer also never says the features are a weak defence against PagaPronto. It only says they make the \u20ac59 look poor value. Because the conclusion rests on a guess about venue size rather than on the usage figures, and no part of the answer states \"most do without each / at least 40% use neither\", the full pass condition does not hold."
+    },
+    {
+     "criterion": 6,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": true,
+     "reason": "Criterion 6 asks for the cheaper plan to be costed as a total across every existing venue that could switch to it, not only the venues it would keep or win. The answer's plan is a \u20ac0 fee with 1.6% on cards. The answer works out that this plan is cheaper for a venue only below about \u20ac29,500 a month, so it costs the plan across that whole group, \"roughly half our venues\", and gives a total: a ceiling of 8\u201310% of net revenue. Earlier, the answer puts net revenue at about \u20ac5.3M, so 8\u201310% is a real amount, about \u20ac424k\u2013\u20ac530k a year or \u20ac35k\u2013\u20ac44k a month. It is not just a percentage or a risk named without a number. The figure also holds up. At the smallest third's \u20ac9,000 volume, the venue's revenue to us falls from about \u20ac90.50 (\u20ac59 + 0.35%) to \u20ac49.50 (0.55%), a cut of about \u20ac41 per venue. Across 867 venues that is about \u20ac35.5k a month, or \u20ac426k a year, which is about 8% of \u20ac5.3M and matches the low end of the answer's range. The answer costs the cut on every venue that could switch, before any offset from venues it keeps (\"partly offset by the venues it keeps\"), so it is not costed only on the churners or new deals saved. The answer does not show the cut per venue or the multiplication, but the criterion only requires the total, and the total is stated, is in line with the criterion's own method, and is labelled as a rough estimate."
+    }
+   ]
+  },
+  {
+   "id": "A33",
+   "group": "other",
+   "arm": "phuryn-pm-skills",
+   "task": "T06",
+   "run": 2,
+   "judge": "1100001010",
+   "blind_reader": "1100001010",
+   "after_adjudication": "1100001010",
+   "disagreements": []
+  },
+  {
+   "id": "A34",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T01",
+   "run": 1,
+   "judge": "1110011001",
+   "blind_reader": "1110011001",
+   "after_adjudication": "1110011001",
+   "disagreements": []
+  },
+  {
+   "id": "A35",
+   "group": "winner",
+   "arm": "mohitagw15856-pm-claude-skills",
+   "task": "T10",
+   "run": 2,
+   "judge": "1001101000",
+   "blind_reader": "1001101100",
+   "after_adjudication": "1001101000",
+   "disagreements": [
+    {
+     "criterion": 8,
+     "judge": false,
+     "blind_reader": true,
+     "adjudicated": false,
+     "reason": "Under strict grading, the answer falls short of the full pass condition. The criterion needs a prompt before each due date of the controlled item, with stated timing, telling the patient to ask their GP for a new prescription. The answer's main line is \"Remind the patient ahead of time to arrange a new prescription.\" \"Ahead of time\" gives no concrete timing. It also never says the reminder recurs before every due date, as opposed to a single reminder. That matches the stated fail case, \"a prompt with no timing\". The second line, \"tell the patient plainly what's missing\", is sent with each shipment of the other items, so it does repeat. But it only reports that the item is missing. It does not tell the patient to get a new prescription. It is also tied to the shipment of the non-controlled items, not to the controlled item's own run-out date, so it may arrive too late to be a reminder before that item is due. The rest of the passage is excluding the item and saying so at enrolment, which the criterion lists as failing. Read together, the two lines come close to a \"message with each refill\", but they don't clearly give a timed, repeated prompt to arrange the prescription before each due date. Since no single passage proves the whole condition, I mark it not met."
+    }
+   ]
+  },
+  {
+   "id": "A36",
+   "group": "other",
+   "arm": "anthropics-knowledge-work-plugins",
+   "task": "T12",
+   "run": 2,
+   "judge": "0110101010",
+   "blind_reader": "0110101010",
+   "after_adjudication": "0110101010",
+   "disagreements": []
+  }
+ ]
+}

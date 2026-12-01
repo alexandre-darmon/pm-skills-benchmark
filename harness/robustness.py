@@ -215,6 +215,42 @@ def _verdict(g: dict) -> str:
     return {"yes": "better", "no": "worse", "tie": "tie"}.get(g.get("beats_baseline"), g.get("beats_baseline") or "n/a")
 
 
+def strictness(answers: list[dict]) -> dict:
+    """Per group: criteria met by the judge, the blind reader and after adjudication; the judge's
+    errors in each direction; and the sample's gains over Claude alone task by task."""
+    groups: dict = {}
+    for a in answers:
+        g = groups.setdefault(a["group"], {"answers": 0, "judge": 0, "reader": 0, "final": 0, "agree": 0,
+                                           "too_lenient": 0, "too_strict": 0})  # fmt: skip
+        j, r, f = (a[k] for k in ("judge", "blind_reader", "after_adjudication"))
+        g["answers"] += 1
+        g["judge"] += j.count("1")
+        g["reader"] += r.count("1")
+        g["final"] += f.count("1")
+        g["agree"] += sum(x == y for x, y in zip(j, r, strict=True))
+        g["too_lenient"] += sum(x == "1" and y == "0" for x, y in zip(j, f, strict=True))
+        g["too_strict"] += sum(x == "0" and y == "1" for x, y in zip(j, f, strict=True))
+    by_task: dict = {}
+    for a in answers:
+        by_task.setdefault(a["task"], {})[a["group"]] = a
+    gains = {}
+    for field in ("judge", "after_adjudication"):
+        for group in ("winner", "other"):
+            diffs = [10 * (v[group][field].count("1") - v["baseline"][field].count("1")) for v in by_task.values()]
+            gains[f"{group}:{field}"] = sum(diffs) / len(diffs)
+    o, b = groups["other"], groups["baseline"]
+    direction_p = fisher_exact(o["too_strict"], o["too_lenient"], b["too_strict"], b["too_lenient"])
+    return {"groups": groups, "sample_gains": gains, "decisions": 10 * len(answers), "direction_p": direction_p}
+
+
+def fisher_exact(a: int, b: int, c: int, d: int) -> float:
+    """Two-sided Fisher exact test on the 2×2 table [[a, b], [c, d]]."""
+    n, r1, c1 = a + b + c + d, a + b, a + c
+    p = lambda x: math.comb(r1, x) * math.comb(n - r1, c1 - x) / math.comb(n, c1)  # noqa: E731
+    p0 = p(a)
+    return sum(p(x) for x in range(max(0, c1 - (n - r1)), min(r1, c1) + 1) if p(x) <= p0 + 1e-12)
+
+
 def _cell(g: dict) -> str:
     return f"{_pts(g['gain'])} [{_pts(g['gain_low'])}, {_pts(g['gain_high'])}], {_verdict(g)}"
 
@@ -353,6 +389,11 @@ def report(edition: str, config: dict, tasks: list[Task], root: Path = ROOT) -> 
                 )
     out["specification_curve"] = curve
 
+    # 9. Strictness: the blind re-grading of 36 answers (docs/robustness/strictness-check.md), if done.
+    strict_file = root / "results" / edition / "robustness" / "strictness.json"
+    if strict_file.is_file():
+        out["strictness"] = strictness(json.loads(strict_file.read_text())["answers"])
+
     folder = root / "results" / edition / "robustness"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "robustness.json").write_text(json.dumps(out, indent=1, default=str) + "\n")
@@ -466,4 +507,41 @@ def markdown(o: dict, arms: list[str]) -> str:
         )
     held = sum(c["verdict"] == "yes" for c in o["specification_curve"])
     L += ["", f"Better than Claude alone in {held} of {len(o['specification_curve'])} specifications."]
+    if "strictness" in o:
+        st = o["strictness"]
+        g = st["groups"]
+        agree = sum(x["agree"] for x in g.values()) / st["decisions"]
+        lenient, strict = (sum(x[k] for x in g.values()) for k in ("too_lenient", "too_strict"))
+        label = {"baseline": "Claude alone", "winner": f"`{WINNER}`", "other": "Other repos (one per task)"}
+        L += [
+            "",
+            "## 9. Is the judge too strict, or strict differently for some repos?",
+            "",
+            f"36 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each"
+            " disagreement with the judge was settled by a third reader"
+            " (method: `docs/robustness/strictness-check.md`)."
+            f" The reader agreed with the judge on {agree:.0%} of the {st['decisions']} decisions. After"
+            f" adjudication the judge was too lenient on {lenient} and too strict on {strict}.",
+            "",
+            "| Group | Answers | Criteria met per answer: judge | Blind reader | After adjudication |"
+            " Judge too lenient | Judge too strict |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for k in ("baseline", "winner", "other"):
+            x = g[k]
+            n = x["answers"]
+            L.append(f"| {label[k]} | {n} | {x['judge'] / n:.2f} | {x['reader'] / n:.2f} | {x['final'] / n:.2f}"
+                     f" | {x['too_lenient']} | {x['too_strict']} |")  # fmt: skip
+        sg = st["sample_gains"]
+        L += [
+            "",
+            f"On this sample the winning repo's gain over Claude alone is {sg['winner:judge']:+.1f} points with the"
+            f" judge's calls and {sg['winner:after_adjudication']:+.1f} after adjudication: the judge's errors do not"
+            " favour it. For the other repos the judge's errors lean towards strictness"
+            f" ({g['other']['too_strict']} of {g['other']['too_strict'] + g['other']['too_lenient']} here; Fisher's"
+            f" exact test against Claude alone's errors, p = {st['direction_p']:.2f}): their sample gain moves from"
+            f" {sg['other:judge']:+.1f} to"
+            f" {sg['other:after_adjudication']:+.1f}. On 12 answers a group this is a signal, not a finding; if it"
+            " holds, the nine ties are, if anything, conservative.",
+        ]
     return "\n".join(L) + "\n"
