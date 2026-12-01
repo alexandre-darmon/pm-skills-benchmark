@@ -1,0 +1,1033 @@
+{
+ "edition": "2026-12",
+ "length": {
+  "slope_points_per_doubling": 13.571533869761902,
+  "median_words": {
+   "baseline": 1556,
+   "aakashg-pm-claude-skills": 1647,
+   "alirezarezvani-claude-skills": 1591,
+   "anthropics-knowledge-work-plugins": 1569,
+   "deanpeters-product-manager-skills": 1450,
+   "digidai-product-manager-skills": 1463,
+   "mohitagw15856-pm-claude-skills": 1651,
+   "phuryn-pm-skills": 1467,
+   "product-on-purpose-pm-skills": 1518,
+   "productfculty-aipm-pm-copilot-by-product-faculty": 1506,
+   "refoundai-lenny-skills": 1564
+  },
+  "gains": {
+   "aakashg-pm-claude-skills": {
+    "raw": {
+     "gain": -0.0555555555555556,
+     "gain_low": -0.6068014660819321,
+     "gain_high": 0.46667741231153803,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 6,
+     "tasks_worse": 6,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": -0.027115464774917292,
+     "gain_low": -0.5478826088413449,
+     "gain_high": 0.47595403071328707,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 7,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "alirezarezvani-claude-skills": {
+    "raw": {
+     "gain": 0.08333333333333333,
+     "gain_low": -0.4679125771930431,
+     "gain_high": 0.6635921865189928,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 5,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.09750654210205918,
+     "gain_low": -0.4623510044266817,
+     "gain_high": 0.7144057971961976,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 5,
+     "tasks_worse": 7,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "anthropics-knowledge-work-plugins": {
+    "raw": {
+     "gain": 0.4166666666666667,
+     "gain_low": -0.16359218651899282,
+     "gain_high": 0.9679125771930432,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 6,
+     "tasks_worse": 3,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.4242101894195602,
+     "gain_low": -0.12507084260738294,
+     "gain_high": 0.9512291460251676,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 7,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "deanpeters-product-manager-skills": {
+    "raw": {
+     "gain": 0.38888888888888884,
+     "gain_low": -0.01729230834107276,
+     "gain_high": 0.8530959714374164,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 5,
+     "tasks_worse": 3,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.38306932383472353,
+     "gain_low": -0.05774541622985446,
+     "gain_high": 0.8853650281969401,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 7,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "digidai-product-manager-skills": {
+    "raw": {
+     "gain": 0.27777777777777773,
+     "gain_low": -0.38951990338573045,
+     "gain_high": 0.945075458941286,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 6,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.33890764812891533,
+     "gain_low": -0.32688359136756434,
+     "gain_high": 1.0387810022294002,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 7,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "mohitagw15856-pm-claude-skills": {
+    "raw": {
+     "gain": 0.9166666666666666,
+     "gain_low": 0.42344664145885597,
+     "gain_high": 1.4969255198523261,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 10,
+     "tasks_worse": 1,
+     "tasks_scored": 12,
+     "beats_baseline": "yes"
+    },
+    "adjusted": {
+     "gain": 0.824364661824008,
+     "gain_low": 0.23941247746878802,
+     "gain_high": 1.5112182061829988,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 8,
+     "tasks_worse": 4,
+     "tasks_scored": 12,
+     "beats_baseline": "yes"
+    }
+   },
+   "phuryn-pm-skills": {
+    "raw": {
+     "gain": 0.1666666666666667,
+     "gain_low": -0.6166827851339733,
+     "gain_high": 0.862977290489458,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 8,
+     "tasks_worse": 4,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.2506197211043894,
+     "gain_low": -0.45628373859634347,
+     "gain_high": 0.9326870008508874,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 8,
+     "tasks_worse": 4,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "product-on-purpose-pm-skills": {
+    "raw": {
+     "gain": 0.47222222222222215,
+     "gain_low": -0.19507545894128614,
+     "gain_high": 1.1395199033857306,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 7,
+     "tasks_worse": 3,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.3893114542954324,
+     "gain_low": -0.26568286154607396,
+     "gain_high": 1.0535817273629045,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 7,
+     "tasks_worse": 5,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "productfculty-aipm-pm-copilot-by-product-faculty": {
+    "raw": {
+     "gain": 0.3333333333333333,
+     "gain_low": -0.15988669187447718,
+     "gain_high": 0.8265533585411436,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 8,
+     "tasks_worse": 4,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": 0.3192349817855429,
+     "gain_low": -0.23898543727808164,
+     "gain_high": 0.860412708880816,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 8,
+     "tasks_worse": 4,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   },
+   "refoundai-lenny-skills": {
+    "raw": {
+     "gain": -0.11111111111111112,
+     "gain_low": -0.6333440789782047,
+     "gain_high": 0.4111218567559823,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 2,
+     "tasks_worse": 6,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    },
+    "adjusted": {
+     "gain": -0.135608480733634,
+     "gain_low": -0.6140720441354657,
+     "gain_high": 0.3853667953941867,
+     "runs_scored": 36,
+     "interval_unit": "tasks",
+     "tasks_better": 3,
+     "tasks_worse": 9,
+     "tasks_scored": 12,
+     "beats_baseline": "tie"
+    }
+   }
+  }
+ },
+ "subsets": {
+  "all criteria": {
+   "aakashg-pm-claude-skills": {
+    "gain": -0.0555555555555556,
+    "gain_low": -0.6068014660819321,
+    "gain_high": 0.46667741231153803,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 6,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "alirezarezvani-claude-skills": {
+    "gain": 0.08333333333333333,
+    "gain_low": -0.4679125771930431,
+    "gain_high": 0.6635921865189928,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 5,
+    "tasks_worse": 5,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "anthropics-knowledge-work-plugins": {
+    "gain": 0.4166666666666667,
+    "gain_low": -0.16359218651899282,
+    "gain_high": 0.9679125771930432,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "deanpeters-product-manager-skills": {
+    "gain": 0.38888888888888884,
+    "gain_low": -0.01729230834107276,
+    "gain_high": 0.8530959714374164,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 5,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "digidai-product-manager-skills": {
+    "gain": 0.27777777777777773,
+    "gain_low": -0.38951990338573045,
+    "gain_high": 0.945075458941286,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 5,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "mohitagw15856-pm-claude-skills": {
+    "gain": 0.9166666666666666,
+    "gain_low": 0.42344664145885597,
+    "gain_high": 1.4969255198523261,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 10,
+    "tasks_worse": 1,
+    "tasks_scored": 12,
+    "beats_baseline": "yes"
+   },
+   "phuryn-pm-skills": {
+    "gain": 0.1666666666666667,
+    "gain_low": -0.6166827851339733,
+    "gain_high": 0.862977290489458,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "product-on-purpose-pm-skills": {
+    "gain": 0.47222222222222215,
+    "gain_low": -0.19507545894128614,
+    "gain_high": 1.1395199033857306,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 7,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "productfculty-aipm-pm-copilot-by-product-faculty": {
+    "gain": 0.3333333333333333,
+    "gain_low": -0.15988669187447718,
+    "gain_high": 0.8265533585411436,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "refoundai-lenny-skills": {
+    "gain": -0.11111111111111112,
+    "gain_low": -0.6333440789782047,
+    "gain_high": 0.4111218567559823,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 2,
+    "tasks_worse": 6,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   }
+  },
+  "without the 14 criteria the audit changed": {
+   "aakashg-pm-claude-skills": {
+    "gain": -0.0629409171075837,
+    "gain_low": -0.5806837867059786,
+    "gain_high": 0.4605584887327325,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 5,
+    "tasks_worse": 6,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "alirezarezvani-claude-skills": {
+    "gain": -0.032186948853615505,
+    "gain_low": -0.7040898590106608,
+    "gain_high": 0.5978083774622432,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 5,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "anthropics-knowledge-work-plugins": {
+    "gain": 0.3669532627865963,
+    "gain_low": -0.29504840503434454,
+    "gain_high": 0.954004828737723,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "deanpeters-product-manager-skills": {
+    "gain": 0.2449294532627866,
+    "gain_low": -0.16217278976588234,
+    "gain_high": 0.6785117630042932,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 5,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "digidai-product-manager-skills": {
+    "gain": 0.1644620811287479,
+    "gain_low": -0.5286248823985676,
+    "gain_high": 0.8584700904547707,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 5,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "mohitagw15856-pm-claude-skills": {
+    "gain": 0.8856922398589067,
+    "gain_low": 0.33156806121156945,
+    "gain_high": 1.465605700870051,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 10,
+    "tasks_worse": 2,
+    "tasks_scored": 12,
+    "beats_baseline": "yes"
+   },
+   "phuryn-pm-skills": {
+    "gain": -0.002204585537918765,
+    "gain_low": -0.8693692050209321,
+    "gain_high": 0.7203558435480334,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "product-on-purpose-pm-skills": {
+    "gain": 0.5573192239858907,
+    "gain_low": -0.1468202891259135,
+    "gain_high": 1.2195511532565084,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 7,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "productfculty-aipm-pm-copilot-by-product-faculty": {
+    "gain": 0.41203703703703715,
+    "gain_low": -0.2294713617626642,
+    "gain_high": 1.0457165465477256,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "refoundai-lenny-skills": {
+    "gain": -0.2431657848324514,
+    "gain_low": -0.8994109164114711,
+    "gain_high": 0.3994939212156341,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 4,
+    "tasks_worse": 7,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   }
+  },
+  "without criterion 10 (absence check)": {
+   "aakashg-pm-claude-skills": {
+    "gain": 0.09259259259259267,
+    "gain_low": -0.5843760694573434,
+    "gain_high": 0.73732465168777,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 6,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "alirezarezvani-claude-skills": {
+    "gain": 0.06172839506172839,
+    "gain_low": -0.45405725221441345,
+    "gain_high": 0.5775140423378702,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 5,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "anthropics-knowledge-work-plugins": {
+    "gain": 0.3703703703703706,
+    "gain_low": -0.209888482815289,
+    "gain_high": 0.9183926206012714,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "deanpeters-product-manager-skills": {
+    "gain": 0.5246913580246914,
+    "gain_low": -0.023330892206209097,
+    "gain_high": 1.1049502112103506,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 7,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "digidai-product-manager-skills": {
+    "gain": 0.3086419753086422,
+    "gain_low": -0.40056328969605276,
+    "gain_high": 0.9856106373585782,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 5,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "mohitagw15856-pm-claude-skills": {
+    "gain": 0.8641975308641975,
+    "gain_low": 0.3161752806332968,
+    "gain_high": 1.4766929870046157,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 2,
+    "tasks_scored": 12,
+    "beats_baseline": "yes"
+   },
+   "phuryn-pm-skills": {
+    "gain": 0.3395061728395062,
+    "gain_low": -0.5631187098937416,
+    "gain_high": 1.1454212467084777,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 8,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "product-on-purpose-pm-skills": {
+    "gain": 0.4629629629629631,
+    "gain_low": -0.2784789049964905,
+    "gain_high": 1.2366414338771756,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 6,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "productfculty-aipm-pm-copilot-by-product-faculty": {
+    "gain": 0.37037037037037046,
+    "gain_low": -0.14541527690577138,
+    "gain_high": 0.8216828117369948,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 9,
+    "tasks_worse": 3,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   },
+   "refoundai-lenny-skills": {
+    "gain": 0.06172839506172858,
+    "gain_low": -0.5507670610786897,
+    "gain_high": 0.6742238512021468,
+    "runs_scored": 36,
+    "interval_unit": "tasks",
+    "tasks_better": 4,
+    "tasks_worse": 4,
+    "tasks_scored": 12,
+    "beats_baseline": "tie"
+   }
+  }
+ },
+ "leave_one_task_out": {
+  "aakashg-pm-claude-skills": [],
+  "alirezarezvani-claude-skills": [],
+  "anthropics-knowledge-work-plugins": [
+   [
+    "T01",
+    "yes",
+    0.5757575757575758,
+    0.03546210851840681,
+    1.1160530429967448
+   ]
+  ],
+  "deanpeters-product-manager-skills": [
+   [
+    "T05",
+    "yes",
+    0.45454545454545453,
+    0.009596246230844874,
+    0.9630588354764371
+   ],
+   [
+    "T09",
+    "yes",
+    0.45454545454545453,
+    0.009596246230844818,
+    0.9312767491682508
+   ],
+   [
+    "T11",
+    "yes",
+    0.4545454545454545,
+    0.009596246230844763,
+    0.9312767491682508
+   ]
+  ],
+  "digidai-product-manager-skills": [],
+  "mohitagw15856-pm-claude-skills": [],
+  "phuryn-pm-skills": [],
+  "product-on-purpose-pm-skills": [
+   [
+    "T05",
+    "yes",
+    0.6363636363636364,
+    0.0007219101999081934,
+    1.303787448835551
+   ]
+  ],
+  "productfculty-aipm-pm-copilot-by-product-faculty": [],
+  "refoundai-lenny-skills": []
+ },
+ "simultaneous": {
+  "sign_flip_p": {
+   "aakashg-pm-claude-skills": 0.9189453125,
+   "alirezarezvani-claude-skills": 0.857421875,
+   "anthropics-knowledge-work-plugins": 0.20703125,
+   "deanpeters-product-manager-skills": 0.1640625,
+   "digidai-product-manager-skills": 0.484375,
+   "mohitagw15856-pm-claude-skills": 0.0048828125,
+   "phuryn-pm-skills": 0.71240234375,
+   "product-on-purpose-pm-skills": 0.2265625,
+   "productfculty-aipm-pm-copilot-by-product-faculty": 0.24951171875,
+   "refoundai-lenny-skills": 0.78125
+  },
+  "holm": {
+   "mohitagw15856-pm-claude-skills": 0.048828125,
+   "deanpeters-product-manager-skills": 1.0,
+   "anthropics-knowledge-work-plugins": 1.0,
+   "product-on-purpose-pm-skills": 1.0,
+   "productfculty-aipm-pm-copilot-by-product-faculty": 1.0,
+   "digidai-product-manager-skills": 1.0,
+   "phuryn-pm-skills": 1.0,
+   "refoundai-lenny-skills": 1.0,
+   "alirezarezvani-claude-skills": 1.0,
+   "aakashg-pm-claude-skills": 1.0
+  },
+  "critical": 2.6462918953004264,
+  "mean_task_gain_correlation": 0.46884723521784266,
+  "arms": {
+   "aakashg-pm-claude-skills": [
+    -0.7812213657498684,
+    0.6701102546387573
+   ],
+   "alirezarezvani-claude-skills": [
+    -0.6817718677492678,
+    0.8484385344159345
+   ],
+   "anthropics-knowledge-work-plugins": [
+    -0.3699882636230392,
+    1.2033215969563726
+   ],
+   "deanpeters-product-manager-skills": [
+    -0.2123402896626665,
+    0.9901180674404442
+   ],
+   "digidai-product-manager-skills": [
+    -0.6406871169364212,
+    1.1962426724919768
+   ],
+   "mohitagw15856-pm-claude-skills": [
+    0.17389553428473348,
+    1.6594377990485996
+   ],
+   "phuryn-pm-skills": [
+    -0.8083372517287176,
+    1.141670585062051
+   ],
+   "product-on-purpose-pm-skills": [
+    -0.42717900021555005,
+    1.3716234446599944
+   ],
+   "productfculty-aipm-pm-copilot-by-product-faculty": [
+    -0.3362680632171836,
+    1.00293472988385
+   ],
+   "refoundai-lenny-skills": [
+    -0.81941136719397,
+    0.5971891449717477
+   ]
+  }
+ },
+ "baseline_draw": {
+  "se_points": 2.3895347964007296,
+  "winner_gain_points": 9.166666666666666,
+  "winner_low_points": 4.234466414588559,
+  "understated_by_se_for_gain_to_vanish": 3.8361720785460363,
+  "one_sided_p_of_such_a_draw": 6.248343179438603e-05
+ },
+ "judges": {
+  "jev": {
+   "per_arm": {
+    "baseline": {
+     "answers": 36,
+     "agreement": 0.8138888888888889,
+     "claude_minus_other_points": -15.277777777777777
+    },
+    "aakashg-pm-claude-skills": {
+     "answers": 36,
+     "agreement": 0.7972222222222223,
+     "claude_minus_other_points": -15.833333333333332
+    },
+    "alirezarezvani-claude-skills": {
+     "answers": 36,
+     "agreement": 0.75,
+     "claude_minus_other_points": -16.666666666666668
+    },
+    "anthropics-knowledge-work-plugins": {
+     "answers": 36,
+     "agreement": 0.7555555555555555,
+     "claude_minus_other_points": -12.222222222222223
+    },
+    "deanpeters-product-manager-skills": {
+     "answers": 36,
+     "agreement": 0.7944444444444444,
+     "claude_minus_other_points": -15.0
+    },
+    "digidai-product-manager-skills": {
+     "answers": 36,
+     "agreement": 0.75,
+     "claude_minus_other_points": -13.88888888888889
+    },
+    "mohitagw15856-pm-claude-skills": {
+     "answers": 36,
+     "agreement": 0.7916666666666666,
+     "claude_minus_other_points": -11.38888888888889
+    },
+    "phuryn-pm-skills": {
+     "answers": 36,
+     "agreement": 0.7666666666666667,
+     "claude_minus_other_points": -13.333333333333332
+    },
+    "product-on-purpose-pm-skills": {
+     "answers": 36,
+     "agreement": 0.7694444444444445,
+     "claude_minus_other_points": -13.055555555555555
+    },
+    "productfculty-aipm-pm-copilot-by-product-faculty": {
+     "answers": 36,
+     "agreement": 0.7555555555555555,
+     "claude_minus_other_points": -13.88888888888889
+    },
+    "refoundai-lenny-skills": {
+     "answers": 36,
+     "agreement": 0.7583333333333333,
+     "claude_minus_other_points": -17.5
+    }
+   },
+   "spearman_repo_gains": 0.6121212121212121
+  },
+  "gemini": {
+   "per_arm": {
+    "baseline": {
+     "answers": 36,
+     "agreement": 0.8805555555555555,
+     "claude_minus_other_points": -4.722222222222222
+    },
+    "mohitagw15856-pm-claude-skills": {
+     "answers": 36,
+     "agreement": 0.8777777777777778,
+     "claude_minus_other_points": -5.0
+    }
+   },
+   "spearman_repo_gains": null
+  }
+ },
+ "setup": {
+  "permission_denials": {
+   "aakashg-pm-claude-skills": 0,
+   "aakashg-pm-claude-skills--forced": 0,
+   "alirezarezvani-claude-skills": 0,
+   "alirezarezvani-claude-skills--forced": 0,
+   "anthropics-knowledge-work-plugins": 0,
+   "anthropics-knowledge-work-plugins--forced": 0,
+   "baseline": 0,
+   "deanpeters-product-manager-skills": 0,
+   "deanpeters-product-manager-skills--forced": 0,
+   "digidai-product-manager-skills": 0,
+   "digidai-product-manager-skills--forced": 0,
+   "mohitagw15856-pm-claude-skills": 0,
+   "mohitagw15856-pm-claude-skills--forced": 0,
+   "phuryn-pm-skills": 0,
+   "phuryn-pm-skills--forced": 0,
+   "product-on-purpose-pm-skills": 0,
+   "product-on-purpose-pm-skills--forced": 0,
+   "productfculty-aipm-pm-copilot-by-product-faculty": 0,
+   "productfculty-aipm-pm-copilot-by-product-faculty--forced": 0,
+   "refoundai-lenny-skills": 0,
+   "refoundai-lenny-skills--forced": 0
+  },
+  "runs": {
+   "aakashg-pm-claude-skills": 36,
+   "aakashg-pm-claude-skills--forced": 6,
+   "alirezarezvani-claude-skills": 36,
+   "alirezarezvani-claude-skills--forced": 30,
+   "anthropics-knowledge-work-plugins": 36,
+   "anthropics-knowledge-work-plugins--forced": 27,
+   "baseline": 36,
+   "deanpeters-product-manager-skills": 36,
+   "deanpeters-product-manager-skills--forced": 30,
+   "digidai-product-manager-skills": 36,
+   "digidai-product-manager-skills--forced": 30,
+   "mohitagw15856-pm-claude-skills": 36,
+   "mohitagw15856-pm-claude-skills--forced": 33,
+   "phuryn-pm-skills": 36,
+   "phuryn-pm-skills--forced": 30,
+   "product-on-purpose-pm-skills": 36,
+   "product-on-purpose-pm-skills--forced": 30,
+   "productfculty-aipm-pm-copilot-by-product-faculty": 36,
+   "productfculty-aipm-pm-copilot-by-product-faculty--forced": 30,
+   "refoundai-lenny-skills": 36,
+   "refoundai-lenny-skills--forced": 33
+  }
+ },
+ "specification_curve": [
+  {
+   "judge": "claude",
+   "criteria": "all criteria",
+   "length": "raw",
+   "gain": 0.9166666666666666,
+   "low": 0.42344664145885597,
+   "high": 1.4969255198523261,
+   "verdict": "yes",
+   "sign_flip_p": 0.0048828125
+  },
+  {
+   "judge": "claude",
+   "criteria": "all criteria",
+   "length": "length-adjusted",
+   "gain": 0.824364661824008,
+   "low": 0.23941247746878802,
+   "high": 1.5112182061829988,
+   "verdict": "yes",
+   "sign_flip_p": 0.01513671875
+  },
+  {
+   "judge": "claude",
+   "criteria": "without the 14 criteria the audit changed",
+   "length": "raw",
+   "gain": 0.8856922398589067,
+   "low": 0.33156806121156945,
+   "high": 1.465605700870051,
+   "verdict": "yes",
+   "sign_flip_p": 0.0087890625
+  },
+  {
+   "judge": "claude",
+   "criteria": "without the 14 criteria the audit changed",
+   "length": "length-adjusted",
+   "gain": 0.7933902350162475,
+   "low": 0.17046173219169736,
+   "high": 1.474578233970996,
+   "verdict": "yes",
+   "sign_flip_p": 0.0302734375
+  },
+  {
+   "judge": "claude",
+   "criteria": "without criterion 10 (absence check)",
+   "length": "raw",
+   "gain": 0.8641975308641975,
+   "low": 0.3161752806332968,
+   "high": 1.4766929870046157,
+   "verdict": "yes",
+   "sign_flip_p": 0.01171875
+  },
+  {
+   "judge": "claude",
+   "criteria": "without criterion 10 (absence check)",
+   "length": "length-adjusted",
+   "gain": 0.7718955260215387,
+   "low": 0.16460901304357167,
+   "high": 1.4712733952118255,
+   "verdict": "yes",
+   "sign_flip_p": 0.02587890625
+  },
+  {
+   "judge": "jev",
+   "criteria": "all criteria",
+   "length": "raw",
+   "gain": 0.5277777777777778,
+   "low": -0.1395199033857305,
+   "high": 1.1080366309634373,
+   "verdict": "tie",
+   "sign_flip_p": 0.1552734375
+  },
+  {
+   "judge": "jev",
+   "criteria": "all criteria",
+   "length": "length-adjusted",
+   "gain": 0.4347496099881137,
+   "low": -0.24341805755779228,
+   "high": 1.0647458144203572,
+   "verdict": "tie",
+   "sign_flip_p": 0.2275390625
+  },
+  {
+   "judge": "jev",
+   "criteria": "without the 14 criteria the audit changed",
+   "length": "raw",
+   "gain": 0.4906305114638447,
+   "low": -0.1783941305722399,
+   "high": 1.1119910334168217,
+   "verdict": "tie",
+   "sign_flip_p": 0.1689453125
+  },
+  {
+   "judge": "jev",
+   "criteria": "without the 14 criteria the audit changed",
+   "length": "length-adjusted",
+   "gain": 0.3976023436741806,
+   "low": -0.30700108753901906,
+   "high": 1.06060594312124,
+   "verdict": "tie",
+   "sign_flip_p": 0.28759765625
+  },
+  {
+   "judge": "jev",
+   "criteria": "without criterion 10 (absence check)",
+   "length": "raw",
+   "gain": 0.7716049382716051,
+   "low": 0.06239967326690998,
+   "high": 1.448573600321541,
+   "verdict": "yes",
+   "sign_flip_p": 0.072265625
+  },
+  {
+   "judge": "jev",
+   "criteria": "without criterion 10 (absence check)",
+   "length": "length-adjusted",
+   "gain": 0.678576770481941,
+   "low": -0.06111501318471335,
+   "high": 1.3932571492974677,
+   "verdict": "tie",
+   "sign_flip_p": 0.10595703125
+  },
+  {
+   "judge": "gemini",
+   "criteria": "all criteria",
+   "length": "raw",
+   "gain": 0.9444444444444445,
+   "low": 0.21912087796237012,
+   "high": 1.669768010926519,
+   "verdict": "yes",
+   "sign_flip_p": 0.03369140625
+  },
+  {
+   "judge": "gemini",
+   "criteria": "all criteria",
+   "length": "length-adjusted",
+   "gain": 0.9263194423340932,
+   "low": 0.18598364389507482,
+   "high": 1.6636761579550499,
+   "verdict": "yes",
+   "sign_flip_p": 0.03271484375
+  },
+  {
+   "judge": "gemini",
+   "criteria": "without the 14 criteria the audit changed",
+   "length": "raw",
+   "gain": 0.9368386243386243,
+   "low": 0.12297953045580157,
+   "high": 1.7382635999388976,
+   "verdict": "yes",
+   "sign_flip_p": 0.04541015625
+  },
+  {
+   "judge": "gemini",
+   "criteria": "without the 14 criteria the audit changed",
+   "length": "length-adjusted",
+   "gain": 0.9187136222282734,
+   "low": 0.09801023964552091,
+   "high": 1.7358876831036822,
+   "verdict": "yes",
+   "sign_flip_p": 0.05126953125
+  },
+  {
+   "judge": "gemini",
+   "criteria": "without criterion 10 (absence check)",
+   "length": "raw",
+   "gain": 1.0493827160493827,
+   "low": 0.27570424513517033,
+   "high": 1.7585879810540779,
+   "verdict": "yes",
+   "sign_flip_p": 0.0263671875
+  },
+  {
+   "judge": "gemini",
+   "criteria": "without criterion 10 (absence check)",
+   "length": "length-adjusted",
+   "gain": 1.0312577139390313,
+   "low": 0.2582445731492946,
+   "high": 1.7597061237003688,
+   "verdict": "yes",
+   "sign_flip_p": 0.02587890625
+  }
+ ]
+}

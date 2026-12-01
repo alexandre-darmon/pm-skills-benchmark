@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import arms, calibrate, controls, judge, proxycheck, retest, run, summarize
+from . import arms, calibrate, controls, judge, proxycheck, retest, robustness, run, summarize
 from .data import (
     BASELINE,
     ROOT,
@@ -220,6 +220,14 @@ def cmd_controls(args) -> int:
     return 0
 
 
+def cmd_robustness(args) -> int:
+    config = load_config()
+    edition = args.edition or config["edition"]
+    out = robustness.report(edition, config, load_tasks())
+    print(f"wrote results/{edition}/robustness/summary.md ({len(out['specification_curve'])} specifications)")
+    return 0
+
+
 def cmd_summarize(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
@@ -311,6 +319,10 @@ def main(argv=None) -> int:
     co.add_argument("--edition")
     co.add_argument("--model", help="whose scores (default: config judge.model)")
     co.set_defaults(func=cmd_controls)
+
+    ro = sub.add_parser("robustness", help="robustness checks on existing runs and verdicts (no new call)")
+    ro.add_argument("--edition")
+    ro.set_defaults(func=cmd_robustness)
 
     s = sub.add_parser("summarize", help="runs.csv, eval_cost.csv, summary.md")
     s.add_argument("--edition")
