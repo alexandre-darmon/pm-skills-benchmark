@@ -239,9 +239,17 @@ def strictness(answers: list[dict]) -> dict:
         for group in ("winner", "other"):
             diffs = [10 * (mean(v[group], field) - mean(v["baseline"], field)) for v in by_task.values() if group in v]
             gains[f"{group}:{field}"] = sum(diffs) / len(diffs)
+    batches = {}
+    for a in answers:
+        if a["group"] != "other":
+            continue
+        bt = batches.setdefault(a["id"][0], [0, 0])
+        bt[0] += sum(x == "0" and y == "1" for x, y in zip(a["judge"], a["after_adjudication"], strict=True))
+        bt[1] += sum(x == "1" and y == "0" for x, y in zip(a["judge"], a["after_adjudication"], strict=True))
     o, b = groups["other"], groups["baseline"]
     direction_p = fisher_exact(o["too_strict"], o["too_lenient"], b["too_strict"], b["too_lenient"])
-    return {"groups": groups, "sample_gains": gains, "decisions": 10 * len(answers), "direction_p": direction_p}
+    return {"groups": groups, "sample_gains": gains, "decisions": 10 * len(answers), "direction_p": direction_p,
+            "other_batches": batches}  # fmt: skip
 
 
 def fisher_exact(a: int, b: int, c: int, d: int) -> float:
@@ -406,7 +414,7 @@ def report(edition: str, config: dict, tasks: list[Task], root: Path = ROOT) -> 
                 )
     out["specification_curve"] = curve
 
-    # 9. Strictness: the blind re-grading of 36 answers (docs/robustness/strictness-check.md), if done.
+    # 9. Strictness: the blind re-grading of 72 answers (docs/robustness/strictness-check.md, 72 answers), if done.
     strict_file = root / "results" / edition / "robustness" / "strictness.json"
     if strict_file.is_file():
         out["strictness"] = strictness(json.loads(strict_file.read_text())["answers"])
@@ -549,7 +557,7 @@ def markdown(o: dict, arms: list[str]) -> str:
             "",
             f"{st['answers']} answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria,"
             " and each"
-            " disagreement with the judge was settled by a third reader"
+            " disagreement with the judge was settled by a third reader shown both verdicts with no evidence for either"
             " (method: `docs/robustness/strictness-check.md`)."
             f" The reader agreed with the judge on {agree:.0%} of the {st['decisions']} decisions. After"
             f" adjudication the judge was too lenient on {lenient} and too strict on {strict}.",
@@ -564,17 +572,27 @@ def markdown(o: dict, arms: list[str]) -> str:
             L.append(f"| {label[k]} | {n} | {x['judge'] / n:.2f} | {x['reader'] / n:.2f} | {x['final'] / n:.2f}"
                      f" | {x['too_lenient']} | {x['too_strict']} |")  # fmt: skip
         sg = st["sample_gains"]
+        jarms = o["judges"].get("jev", {}).get("per_arm", {})
+        rest = [v["claude_minus_other_points"] for k, v in jarms.items() if k not in (BASELINE, WINNER)]
+        jev_other = sum(rest) / len(rest) if rest else float("nan")
+        jev_base = jarms.get(BASELINE, {}).get("claude_minus_other_points", float("nan"))
+        ob, bl = st["other_batches"], g["baseline"]
+        split = "; ".join(f"batch {k}: {v[0]} of {v[0] + v[1]}" for k, v in sorted(ob.items()))
         L += [
             "",
-            f"On this sample the winning repo's gain over Claude alone is {sg['winner:judge']:+.1f} points with the"
-            f" judge's calls and {sg['winner:after_adjudication']:+.1f} after adjudication: the judge's errors do not"
-            " favour it. For the other repos the judge's errors lean towards strictness"
-            f" ({g['other']['too_strict']} of {g['other']['too_strict'] + g['other']['too_lenient']} here; Fisher's"
-            f" exact test against Claude alone's errors, p = {st['direction_p']:.2f}): their sample gain moves from"
-            f" {sg['other:judge']:+.1f} to"
-            f" {sg['other:after_adjudication']:+.1f}. A first batch of 36 answers showed this lean more strongly"
-            " (7 of 8 errors); a second batch of 36 (Claude alone and two other repos a task) did not (6 of 10)."
-            " So: no sign that the judge favours the winning repo, and if its errors tilt anywhere it is against"
-            " the other repos, which would make the nine ties conservative rather than generous.",
+            f"Against Claude alone, the judge's errors do not favour the winning repo: on this sample its gain is"
+            f" {sg['winner:judge']:+.1f} points with the judge's calls and {sg['winner:after_adjudication']:+.1f} after"
+            f" adjudication. On the other repos the judge's errors lean towards strictness:"
+            f" {g['other']['too_strict']} of {g['other']['too_strict'] + g['other']['too_lenient']} ({split}),"
+            f" against {bl['too_strict']} of {bl['too_strict'] + bl['too_lenient']} for Claude alone (Fisher's exact"
+            f" test, p = {st['direction_p']:.2f}). Corrected, their sample gain over Claude alone moves from"
+            f" {sg['other:judge']:+.1f} to {sg['other:after_adjudication']:+.1f} points. The judge was blind to the"
+            " repo, and its quote check is not the cause (it rejected 4 of 1,322 'met' calls on these arms), so the"
+            " mechanism is unknown. This is exploratory (the second batch was added after the first showed the"
+            " lean, and the readers are Claude models), and Jev, which scored every answer, does not show it: the"
+            f" gap between the Claude judge and Jev averages {jev_other:+.1f} points on the other repos against"
+            f" {jev_base:+.1f} on Claude alone. If it holds on all answers, the nine other repos' gains are"
+            " understated by a few points, some of their ties could be small gains, and the winning repo's lead over"
+            " them is smaller than Table 1 shows; only a re-grading of every answer would settle it.",
         ]
     return "\n".join(L) + "\n"

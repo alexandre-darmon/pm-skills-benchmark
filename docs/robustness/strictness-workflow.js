@@ -1,6 +1,6 @@
 export const meta = {
   name: 'judge-strictness-audit',
-  description: 'Blind re-grading of 36 anonymised answers, then adjudication of every disagreement with the main judge',
+  description: 'Blind re-grading of anonymised answers (run in two batches of 36), then adjudication of every disagreement with the main judge',
   phases: [{ title: 'Regrade', detail: 'one blind reader per answer, all 10 criteria' }, { title: 'Adjudicate', detail: 'a third reader per disagreement' }],
 }
 const DIR = '<folder of the blinded answers>/'

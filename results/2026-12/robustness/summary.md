@@ -120,12 +120,12 @@ Better than Claude alone (95% interval above 0) in 13 of 18 specifications. Stil
 
 ## 9. Is the judge too strict, or strict differently for some repos?
 
-72 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each disagreement with the judge was settled by a third reader (method: `docs/robustness/strictness-check.md`). The reader agreed with the judge on 92% of the 720 decisions. After adjudication the judge was too lenient on 17 and too strict on 21.
+72 answers, blinded and shuffled, were graded again by a blind reader on all 10 criteria, and each disagreement with the judge was settled by a third reader shown both verdicts with no evidence for either (method: `docs/robustness/strictness-check.md`). The reader agreed with the judge on 92% of the 720 decisions. After adjudication the judge was too lenient on 12 and too strict on 22.
 
 | Group | Answers | Criteria met per answer: judge | Blind reader | After adjudication | Judge too lenient | Judge too strict |
 | --- | --- | --- | --- | --- | --- | --- |
-| Claude alone | 24 | 3.83 | 3.79 | 3.71 | 7 | 4 |
-| `mohitagw15856-pm-claude-skills` | 12 | 4.25 | 4.50 | 4.17 | 5 | 4 |
-| Other repos (3 answers a task) | 36 | 3.44 | 4.08 | 3.67 | 5 | 13 |
+| Claude alone | 24 | 3.83 | 3.79 | 3.67 | 6 | 2 |
+| `mohitagw15856-pm-claude-skills` | 12 | 4.25 | 4.50 | 4.33 | 3 | 4 |
+| Other repos (3 answers a task) | 36 | 3.44 | 4.08 | 3.81 | 3 | 16 |
 
-On this sample the winning repo's gain over Claude alone is +4.2 points with the judge's calls and +4.6 after adjudication: the judge's errors do not favour it. For the other repos the judge's errors lean towards strictness (13 of 18 here; Fisher's exact test against Claude alone's errors, p = 0.12): their sample gain moves from -3.9 to -0.4. A first batch of 36 answers showed this lean more strongly (7 of 8 errors); a second batch of 36 (Claude alone and two other repos a task) did not (6 of 10). So: no sign that the judge favours the winning repo, and if its errors tilt anywhere it is against the other repos, which would make the nine ties conservative rather than generous.
+Against Claude alone, the judge's errors do not favour the winning repo: on this sample its gain is +4.2 points with the judge's calls and +6.7 after adjudication. On the other repos the judge's errors lean towards strictness: 16 of 19 (batch A: 8 of 8; batch B: 8 of 11), against 2 of 8 for Claude alone (Fisher's exact test, p = 0.01). Corrected, their sample gain over Claude alone moves from -3.9 to +1.4 points. The judge was blind to the repo, and its quote check is not the cause (it rejected 4 of 1,322 'met' calls on these arms), so the mechanism is unknown. This is exploratory (the second batch was added after the first showed the lean, and the readers are Claude models), and Jev, which scored every answer, does not show it: the gap between the Claude judge and Jev averages -14.6 points on the other repos against -15.3 on Claude alone. If it holds on all answers, the nine other repos' gains are understated by a few points, some of their ties could be small gains, and the winning repo's lead over them is smaller than Table 1 shows; only a re-grading of every answer would settle it.

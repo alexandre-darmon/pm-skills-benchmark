@@ -1068,38 +1068,48 @@
     "answers": 12,
     "judge": 51,
     "reader": 54,
-    "final": 50,
+    "final": 52,
     "agree": 107,
-    "too_lenient": 5,
+    "too_lenient": 3,
     "too_strict": 4
    },
    "baseline": {
     "answers": 24,
     "judge": 92,
     "reader": 91,
-    "final": 89,
+    "final": 88,
     "agree": 227,
-    "too_lenient": 7,
-    "too_strict": 4
+    "too_lenient": 6,
+    "too_strict": 2
    },
    "other": {
     "answers": 36,
     "judge": 124,
     "reader": 147,
-    "final": 132,
+    "final": 137,
     "agree": 325,
-    "too_lenient": 5,
-    "too_strict": 13
+    "too_lenient": 3,
+    "too_strict": 16
    }
   },
   "sample_gains": {
    "winner:judge": 4.166666666666667,
    "other:judge": -3.8888888888888893,
-   "winner:after_adjudication": 4.583333333333333,
-   "other:after_adjudication": -0.41666666666666746
+   "winner:after_adjudication": 6.666666666666667,
+   "other:after_adjudication": 1.3888888888888877
   },
   "decisions": 720,
-  "direction_p": 0.1185880743838607,
+  "direction_p": 0.006084929563190433,
+  "other_batches": {
+   "A": [
+    8,
+    0
+   ],
+   "B": [
+    8,
+    3
+   ]
+  },
   "answers": 72
  }
 }
