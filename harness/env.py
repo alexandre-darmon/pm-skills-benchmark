@@ -33,6 +33,11 @@ ALLOW = re.compile(
 )
 
 
+# Credentials stored under a benchmark-only name, so the process that launches the harness (in a
+# cloud session, itself a Claude Code process) never picks them up: only the runs and the judge get them.
+PREFIXED = {"PMSB_ANTHROPIC_API_KEY": "ANTHROPIC_API_KEY", "PMSB_CLAUDE_CODE_OAUTH_TOKEN": "CLAUDE_CODE_OAUTH_TOKEN"}
+
+
 def child_env(
     pinned: dict | None = None,
     base: dict | None = None,
@@ -43,8 +48,14 @@ def child_env(
     """The allowlisted part of ``base`` (default: this process's environment), the isolated
     configuration folder, DISABLE_AUTOUPDATER=1 (the Claude Code version cannot change in the
     middle of an edition) and ``pinned`` (from config.yaml) last."""
-    env = {k: v for k, v in (os.environ if base is None else base).items() if ALLOW.match(k)}
-    if drop_api_key:  # the Claude judge must run on the subscription, never on an API key
+    base = os.environ if base is None else base
+    env = {k: v for k, v in base.items() if ALLOW.match(k)}
+    for src, dst in PREFIXED.items():
+        if base.get(src) and not env.get(dst):
+            env[dst] = base[src]
+    # The Claude judge runs on the subscription, never on an API key, unless the person running it
+    # opts in (PMSB_JUDGE_ON_API_KEY=1): the same model and client, billed per call instead.
+    if drop_api_key and base.get("PMSB_JUDGE_ON_API_KEY") != "1":
         env.pop("ANTHROPIC_API_KEY", None)
     if config_dir is not None:
         env["CLAUDE_CONFIG_DIR"] = str(config_dir)

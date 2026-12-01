@@ -1553,3 +1553,14 @@ def test_controls_reject_bad_entries(tmp_path):
     ]:
         with pytest.raises(data.DataError, match=msg):
             data.load_controls(_controls_file(tmp_path, [entry]), [])
+
+
+def test_child_env_hands_prefixed_credentials_to_the_child_only():
+    from harness.env import child_env
+
+    base = {"PATH": "/bin", "PMSB_ANTHROPIC_API_KEY": "k", "PMSB_CLAUDE_CODE_OAUTH_TOKEN": "t", "SECRET": "x"}
+    env = child_env(base=base)
+    assert env["ANTHROPIC_API_KEY"] == "k" and env["CLAUDE_CODE_OAUTH_TOKEN"] == "t" and "SECRET" not in env
+    assert "ANTHROPIC_API_KEY" not in child_env(base=base, drop_api_key=True)  # the judge: subscription only
+    assert child_env(base={**base, "PMSB_JUDGE_ON_API_KEY": "1"}, drop_api_key=True)["ANTHROPIC_API_KEY"] == "k"
+    assert child_env(base={**base, "ANTHROPIC_API_KEY": "own"})["ANTHROPIC_API_KEY"] == "own"
