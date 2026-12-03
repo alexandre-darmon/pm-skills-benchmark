@@ -30,3 +30,25 @@ controls:
     path: controls/placebo-pm-listing
     plugins: [plugins/pm-essentials, plugins/pm-discovery, plugins/pm-planning, plugins/pm-delivery,
               plugins/pm-data, plugins/pm-strategy, plugins/pm-gtm]
+
+  # Tools enabled (docs/tools-2026-12.md): the same setups with Bash, Write and Edit, sandboxed,
+  # and the files each run writes judged with its reply. Claude alone again with the same tools,
+  # and the three repos whose skills most rely on running scripts or writing files.
+  - id: baseline--tools
+    kind: baseline
+    executor: tools
+
+  - id: alirezarezvani-claude-skills--tools
+    kind: repeat
+    of: alirezarezvani-claude-skills
+    executor: tools
+
+  - id: mohitagw15856-pm-claude-skills--tools
+    kind: repeat
+    of: mohitagw15856-pm-claude-skills
+    executor: tools
+
+  - id: phuryn-pm-skills--tools
+    kind: repeat
+    of: phuryn-pm-skills
+    executor: tools

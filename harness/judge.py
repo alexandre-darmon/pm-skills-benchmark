@@ -28,8 +28,18 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import blind, claude_judge, jev, openrouter, run, stats, suites
-from .data import BASELINE, ROOT, Task, machine_met, outputs_root, runs_root
+from . import artifacts, blind, claude_judge, jev, openrouter, run, stats, suites
+from .data import (
+    BASELINE,
+    ROOT,
+    Task,
+    arm_executors,
+    baseline_arms,
+    machine_met,
+    outputs_root,
+    read_yaml,
+    runs_root,
+)  # fmt: skip
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
@@ -41,13 +51,15 @@ def provider(model: str) -> str:
 
 
 def judge_folder(
-    edition: str, model: str, root: Path = ROOT, retest: int | None = None, rubric_set: str = "main"
-) -> Path:
+    edition: str, model: str, root: Path = ROOT, retest: int | None = None, rubric_set: str = "main",
+    *, reply_only: bool = False,
+) -> Path:  # fmt: skip
     """results/<edition>/judges/<model with / as -->/: one folder per judge. A test-retest pass
     (the same judge asked again, to measure its consistency) goes to <model>--retest<k>/, the
     PM-quality sub-score to <model>--quality/."""
     name = model.replace("/", "--") + (f"--retest{retest}" if retest else "")
     name += "" if rubric_set == "main" else f"--{rubric_set}"
+    name += "--reply" if reply_only else ""  # tools-enabled arms judged on their reply alone
     return root / "results" / edition / "judges" / name
 
 
@@ -187,8 +199,12 @@ def kept(
     tasks: dict[str, Task] | None = None,
     model: str | None = None,
     executor: dict | None = None,
+    *,
+    with_files: bool = True,
 ) -> dict:
     """``{arm: {task: [(run, meta, answer_text), ...]}}`` from runs/ and outputs/, runs in order.
+    A tools-enabled run's answer is its reply followed by the documents it wrote, unless
+    ``with_files`` is False (the reply alone, a pre-registered secondary scoring).
 
     Failed runs (the agent's own timeout or turn cap) are included with an empty answer: they
     score 0. A run is left out, with a warning, when its brief, executor model or settings, or
@@ -198,6 +214,14 @@ def kept(
     The judge, the summary and calibration all read runs through this function.
     """
     exec_fp = run.executor_fingerprint(executor) if executor else None
+    # Control arms with an executor profile (tools enabled) carry their own executor fingerprint.
+    config_file = root / "config.yaml"
+    profiled = (
+        arm_executors({**read_yaml(config_file), "executor": executor}, root)
+        if executor and config_file.is_file()
+        else {}
+    )
+    exec_fps = {arm: run.executor_fingerprint(ex) for arm, ex in profiled.items()}
     out: dict = {}
     skipped = 0
     hashes = {t.id: suites.task_hash(t) for t in (tasks or {}).values()}
@@ -220,7 +244,7 @@ def kept(
         stale = (
             (hashes and meta.get("task_hash") != hashes.get(task))
             or (model and meta.get("model") != model)
-            or (exec_fp and meta.get("executor_fingerprint") != exec_fp)
+            or (exec_fp and meta.get("executor_fingerprint") != exec_fps.get(arm, exec_fp))
             or (exec_fp and fps[arm] and meta.get("arm_fingerprint") != fps[arm])
         )
         if stale:
@@ -230,6 +254,9 @@ def kept(
             continue
         answer_file = root / outputs_root(held) / edition / arm / task / f"{n}.md"
         answer = answer_file.read_text(encoding="utf-8") if answer_file.is_file() else ""
+        files = answer_file.with_suffix(".files")
+        if with_files and files.is_dir():  # a tools-enabled run: the reply and the files it wrote are one answer
+            answer = artifacts.deliverable(answer, files, artifacts.tells(root))
         out.setdefault(arm, {}).setdefault(task, []).append((n, meta, answer))
     if skipped:
         print(
@@ -246,14 +273,18 @@ def failed(meta: dict) -> bool:
 
 def blind_names(runs: dict) -> list[str]:
     """Skill, agent and plugin names of every repo arm, minus Claude Code's own (the baseline's)."""
+    # Claude alone's arms (the ranking's, and any control arm of kind baseline: a second set, the
+    # same with tools) show what Claude Code itself loads; none of it names a repo.
+    alone = {BASELINE} | baseline_arms(ROOT / "controls.yaml")
     builtin = set()
-    for _task, items in runs.get(BASELINE, {}).items():
-        for _n, meta, _a in items:
-            builtin |= set(meta.get("init_skills") or []) | set(meta.get("init_agents") or [])
-            builtin |= set(meta.get("init_plugins") or [])
+    for arm in alone & set(runs):
+        for _task, items in runs[arm].items():
+            for _n, meta, _a in items:
+                builtin |= set(meta.get("init_skills") or []) | set(meta.get("init_agents") or [])
+                builtin |= set(meta.get("init_plugins") or [])
     names = set()
     for arm, tasks in runs.items():
-        if arm == BASELINE:
+        if arm in alone:
             continue
         names.add(arm)
         for items in tasks.values():
@@ -316,7 +347,8 @@ def jobs(
                         "answer": text,
                         "n_criteria": n_crit,
                         "fingerprint": fingerprint(task, answer),
-                        "machine": machine_met(task.checks, text),  # on what the judge reads; overrides it
+                        # on what the judge reads; overrides it (a tools run: reply and files apart)
+                        "machine": machine_met(task.checks, text, artifacts.pieces(text)),
                         "absence": sorted(i for i, (kind, _n) in task.checks.items() if kind == "absence"),
                     }
                 )
@@ -595,6 +627,7 @@ def judge_edition(
     first_runs: int | None = None,
     rubric_set: str = "main",
     arms: list[str] | None = None,
+    reply_only: bool = False,
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model).
 
@@ -605,7 +638,7 @@ def judge_edition(
     model = model or jcfg["model"]
     pairwise = bool(jcfg.get("pairwise", False))
     task_map = {t.id: t for t in tasks}
-    runs = kept(edition, root, task_map, config["executor"].get("model"), config["executor"])
+    runs = kept(edition, root, task_map, config["executor"].get("model"), config["executor"], with_files=not reply_only)
     if BASELINE not in runs:
         raise SystemExit(f"no baseline runs in runs/{edition}: run the baseline arm first")
     names = blind_names(runs)
@@ -630,7 +663,7 @@ def judge_edition(
     for j in todo:
         if "fingerprint" in j:
             j["fingerprint"] = {**j["fingerprint"], "judge_hash": jh}
-    out = judge_folder(edition, model, root, retest, rubric_set)
+    out = judge_folder(edition, model, root, retest, rubric_set, reply_only=reply_only)
     todo_calls = [j for j in todo if "decided" not in j]
     cached = sum(
         1
