@@ -51,6 +51,15 @@ def _tool_uses(event):
             yield block.get("name"), block.get("input") or {}
 
 
+# What a command stopped by Claude Code's sandbox prints: the sandbox named, or the system errors it
+# causes (a write outside the folder, a network call). An upper bound is every failed Bash call.
+SANDBOX_DENIAL = re.compile(
+    r"sandbox|bwrap|operation not permitted|read-only file system|permission denied|"
+    r"network is unreachable|could not resolve host|name or service not known|temporary failure in name",
+    re.IGNORECASE,
+)
+
+
 def parse(path: Path | str) -> dict:
     """Everything the benchmark reads from one trace.
 
@@ -118,7 +127,7 @@ def parse(path: Path | str) -> dict:
                 is_result = isinstance(block, dict) and block.get("type") == "tool_result"
                 if is_result and block.get("is_error") and block.get("tool_use_id") in bash_ids:
                     out["bash_errors"] += 1
-                    if "sandbox" in json.dumps(block.get("content"), ensure_ascii=False).lower():
+                    if SANDBOX_DENIAL.search(json.dumps(block.get("content"), ensure_ascii=False)):
                         out["sandbox_errors"] += 1
         for name, args in _tool_uses(event):
             out["tool_calls"][name] = out["tool_calls"].get(name, 0) + 1

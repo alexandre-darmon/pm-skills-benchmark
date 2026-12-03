@@ -221,11 +221,17 @@ def word_count(text: str) -> int:
     return len(re.findall(r"[\w$€£%][\w$€£%'’.,:/&–-]*", text))
 
 
-def machine_met(checks: dict, answer: str) -> dict[int, bool]:
+def machine_met(checks: dict, answer: str, parts: list[str] | None = None) -> dict[int, bool]:
     """{criterion index: met} for the length limits the harness counts itself. A reply under a
-    third of the limit (a question back, an empty answer) is not an answer that kept to it."""
-    words = word_count(answer)
-    return {i: n // 3 <= words <= n for i, (kind, n) in checks.items() if kind == "max_words"}
+    third of the limit (a question back, an empty answer) is not an answer that kept to it.
+
+    ``parts`` (a tools-enabled run: its reply and each document it wrote) are counted apart: the
+    limit is met when no part exceeds it and the longest part (the deliverable itself, in the
+    reply or in a file) is at least a third of it."""
+    sizes = [word_count(p) for p in parts] if parts and len(parts) > 1 else [word_count(answer)]
+    return {
+        i: n // 3 <= max(sizes) and all(s <= n for s in sizes) for i, (kind, n) in checks.items() if kind == "max_words"
+    }
 
 
 def parse_rubric(text: str) -> list[str]:
@@ -375,3 +381,12 @@ def arm_executors(config: dict, root: Path | None = None) -> dict[str, dict]:
         if isinstance(e, dict) and e.get("executor") in profiles:
             out[e["id"]] = {**config["executor"], **profiles[e["executor"]]}
     return out
+
+
+def baseline_arms(path: Path | None = None) -> set[str]:
+    """Ids of the control arms of kind baseline (Claude alone under another id)."""
+    path = path or ROOT / "controls.yaml"
+    if not path.is_file():
+        return set()
+    entries = (read_yaml(path) or {}).get("controls") or []
+    return {e.get("id") for e in entries if isinstance(e, dict) and e.get("kind") == "baseline"}

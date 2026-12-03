@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -1682,7 +1683,30 @@ def test_controls_report_reads_every_tools_off_term(monkeypatch):
     monkeypatch.setattr(controls, "tools_change", spy)
     monkeypatch.setattr(controls, "write_csv", lambda *a, **k: None)
     monkeypatch.setattr(controls.Path, "write_text", lambda *a, **k: None)
+    monkeypatch.setattr(controls.Path, "mkdir", lambda *a, **k: None)
     controls.report("2026-12", load_config(), load_all())
     # alirezarezvani and phuryn (Table 1 runs) and mohitagw's sensitivity row read 12 tasks of
     # tools-off scores; mohitagw's primary term waits for its second set (not run yet).
     assert sorted(seen)[-6:] == [(12, 12)] * 6
+
+
+def test_tools_answers_count_word_limits_per_piece_and_never_block(tmp_path):
+    from harness import artifacts
+    from harness.data import machine_met
+
+    cwd = tmp_path / "claude-eval-x" / "home" / "cwd"
+    cwd.mkdir(parents=True)
+    os.mkfifo(cwd / "pipe.md")  # a named pipe must not hang the collection
+    (cwd / "update.md").write_text("word " * 200)
+    entries = {e["path"]: e for e in artifacts.collect(cwd, tmp_path / "1.files")}
+    assert entries["pipe.md"].get("error") and entries["update.md"]["judged"]
+    text = artifacts.deliverable("Saved the update to a file.", tmp_path / "1.files")
+    parts = artifacts.pieces(text)
+    assert len(parts) == 2 and parts[0] == "Saved the update to a file."
+    checks = {8: ("max_words", 330)}
+    assert machine_met(checks, text, parts) == {8: True}  # 200 words in the file, a short reply
+    assert machine_met(checks, text) == {8: True}  # 205 words in all also fit here
+    long_text = artifacts.deliverable("word " * 300, tmp_path / "1.files")
+    assert machine_met(checks, long_text, artifacts.pieces(long_text)) == {8: True}  # each piece fits
+    assert machine_met(checks, long_text) == {8: False}  # counted together, it would not
+    assert artifacts.pieces("A plain reply.") == ["A plain reply."]

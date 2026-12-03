@@ -29,7 +29,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import artifacts, blind, claude_judge, jev, openrouter, run, stats, suites
-from .data import BASELINE, ROOT, Task, arm_executors, machine_met, outputs_root, read_yaml, runs_root
+from .data import (
+    BASELINE,
+    ROOT,
+    Task,
+    arm_executors,
+    baseline_arms,
+    machine_met,
+    outputs_root,
+    read_yaml,
+    runs_root,
+)  # fmt: skip
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
@@ -263,14 +273,18 @@ def failed(meta: dict) -> bool:
 
 def blind_names(runs: dict) -> list[str]:
     """Skill, agent and plugin names of every repo arm, minus Claude Code's own (the baseline's)."""
+    # Claude alone's arms (the ranking's, and any control arm of kind baseline: a second set, the
+    # same with tools) show what Claude Code itself loads; none of it names a repo.
+    alone = {BASELINE} | baseline_arms(ROOT / "controls.yaml")
     builtin = set()
-    for _task, items in runs.get(BASELINE, {}).items():
-        for _n, meta, _a in items:
-            builtin |= set(meta.get("init_skills") or []) | set(meta.get("init_agents") or [])
-            builtin |= set(meta.get("init_plugins") or [])
+    for arm in alone & set(runs):
+        for _task, items in runs[arm].items():
+            for _n, meta, _a in items:
+                builtin |= set(meta.get("init_skills") or []) | set(meta.get("init_agents") or [])
+                builtin |= set(meta.get("init_plugins") or [])
     names = set()
     for arm, tasks in runs.items():
-        if arm == BASELINE:
+        if arm in alone:
             continue
         names.add(arm)
         for items in tasks.values():
@@ -333,7 +347,8 @@ def jobs(
                         "answer": text,
                         "n_criteria": n_crit,
                         "fingerprint": fingerprint(task, answer),
-                        "machine": machine_met(task.checks, text),  # on what the judge reads; overrides it
+                        # on what the judge reads; overrides it (a tools run: reply and files apart)
+                        "machine": machine_met(task.checks, text, artifacts.pieces(text)),
                         "absence": sorted(i for i, (kind, _n) in task.checks.items() if kind == "absence"),
                     }
                 )

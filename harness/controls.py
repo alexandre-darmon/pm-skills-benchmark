@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import artifacts, stats
-from .data import BASELINE, ROOT, Task, control_ids, load_controls
+from .data import BASELINE, ROOT, Task, control_ids, load_controls, outputs_root
 from .judge import JUDGE_DIR, judge_folder, judge_hash, kept
 from .summarize import collect_runs, read_rows, scores_by_task, valid_verdicts
 from .tables import write_csv
@@ -73,7 +73,8 @@ def tool_usage(edition: str, config: dict, tasks: list[Task], root: Path = ROOT)
         left = masked = 0
         terms = artifacts.tells(root)
         for task, n, _m in rows:
-            files = artifacts.judged_files(root / "outputs" / edition / arm / task / f"{n}.files")
+            held = (root / outputs_root(True) / edition / arm / task).is_dir()
+            files = artifacts.judged_files(root / outputs_root(held) / edition / arm / task / f"{n}.files")
             left += bool(files)
             masked += sum(artifacts.mask(f.read_text(encoding="utf-8", errors="replace"), terms)[1] for f in files)
         out[arm] = {
@@ -84,7 +85,8 @@ def tool_usage(edition: str, config: dict, tasks: list[Task], root: Path = ROOT)
             "repo_names_masked": masked,
             "runs_wrote_outside": sum(
                 1 for *_x, m in rows
-                if any(m.get("cwd") and not str(f).startswith(str(m["cwd"])) for f in m.get("files_written") or [])
+                if any(m.get("cwd") and not str(f).startswith(str(m["cwd"]).rstrip("/") + "/")
+                       for f in m.get("files_written") or [])
             ),
         }  # fmt: skip
     return out
@@ -110,12 +112,25 @@ def report(
     reply_only: bool = False,
 ) -> dict:  # fmt: skip
     judge_model = judge_model or config["judge"]["model"]
-    jdir = judge_folder(edition, judge_model, root, reply_only=reply_only)
+    jdir = judge_folder(edition, judge_model, root)
     controls = {c.id for c in load_controls(root / "controls.yaml")} if (root / "controls.yaml").is_file() else set()
     wanted = controls | {BASELINE, WINNER, *TOOL_REPOS}
-    runs = [r for r in collect_runs(edition, config, root, tasks, with_files=not reply_only) if r["arm"] in wanted]
+    runs = [r for r in collect_runs(edition, config, root, tasks) if r["arm"] in wanted]
     jh = judge_hash(judge_model, config["judge"], JUDGE_DIR) if (JUDGE_DIR / "system.md").is_file() else None
     rubric, counts = valid_verdicts(read_rows(jdir, "rubric.csv"), runs, tasks, jh)
+    if reply_only:
+        # Secondary scoring: the tools arms judged on their reply alone (`judge --reply-only --arms
+        # <tools arms>`, into <judge>--reply/); every other arm has no files, so its verdicts are
+        # the main pass's.
+        jdir = judge_folder(edition, judge_model, root, reply_only=True)
+        replies = [
+            r for r in collect_runs(edition, config, root, tasks, with_files=False) if r["arm"].endswith("--tools")
+        ]
+        tools_rubric, tools_counts = valid_verdicts(read_rows(jdir, "rubric.csv"), replies, tasks, jh)
+        rubric = [r for r in rubric if not r["arm"].endswith("--tools")] + tools_rubric
+        runs = [r for r in runs if not r["arm"].endswith("--tools")] + replies
+        counts = {"stale": counts["stale"] + tools_counts["stale"],
+                  "unscored": {**counts["unscored"], **tools_counts["unscored"]}}  # fmt: skip
     scores = {arm: scores_by_task(rubric, arm) for arm in wanted}
     expected = {t.id for t in tasks}
     rows = []

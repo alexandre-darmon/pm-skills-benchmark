@@ -64,7 +64,9 @@ def _read(path: Path) -> tuple[int, bytes | None, str | None]:
     """(size, content or None when too large, error): opened without following a link, checked
     to be a regular file on the same descriptor, at most MAX_FILE_BYTES + 1 bytes read."""
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        # O_NONBLOCK: a named pipe left in the folder must not block the read (it is not a regular
+        # file and is refused just below).
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError as e:
         return 0, None, type(e).__name__
     try:
@@ -113,8 +115,11 @@ def collect(cwd: Path, dest: Path) -> list[dict]:
             if not entry["judged"]:
                 entry["reason"] = "not text" if not text else "code or other file, listed only"
             target = out / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            except OSError as e:
+                entry.update(judged=False, error=f"copy failed: {type(e).__name__}")
         entries.append(entry)
     if len(files) > MAX_FILES:
         entries.append({"path": None, "omitted": len(files) - MAX_FILES})
@@ -162,6 +167,20 @@ def mask(text: str, terms: list[str]) -> tuple[str, int]:
     return pattern.subn("[removed]", text)
 
 
+FILES_HEADER = "\n\n---\n\nFiles written as part of this answer (names withheld):\n\n"
+FILE_LABEL = re.compile(r"^### Attached file \d+ \([^)\n]*\)\n\n", re.M)
+
+
+def pieces(text: str) -> list[str]:
+    """The reply and each attached document of a deliverable, apart (just the reply when there is
+    no file). Used to count a word limit on each piece rather than on the whole."""
+    reply, sep, rest = text.partition(FILES_HEADER.strip("\n"))
+    if not sep:
+        return [text]
+    docs = [d.strip() for d in FILE_LABEL.split(rest) if d.strip() and not d.strip().startswith("[")]
+    return [reply.rstrip().removesuffix("---").rstrip(), *docs]
+
+
 def deliverable(answer: str, files_dir: Path, terms: list[str] | None = None) -> str:
     """The reply followed by the documents the run wrote, each under a neutral label, with the
     tested repos' names masked in the files (``terms``, from :func:`tells`)."""
@@ -179,9 +198,4 @@ def deliverable(answer: str, files_dir: Path, terms: list[str] | None = None) ->
         if budget <= 0:
             parts.append(f"[{len(files) - i} further file(s) not shown]")
             break
-    return (
-        answer.rstrip()
-        + "\n\n---\n\nFiles written as part of this answer (names withheld):\n\n"
-        + "\n\n".join(parts)
-        + "\n"
-    )
+    return answer.rstrip() + FILES_HEADER + "\n\n".join(parts) + "\n"
