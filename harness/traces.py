@@ -86,7 +86,10 @@ def parse(path: Path | str) -> dict:
         "tools_offered": [],
         "tool_calls": {},  # {tool name: calls}, every tool
         "files_written": [],  # paths given to Write or Edit, in order (without duplicates)
+        "bash_errors": 0,  # Bash calls whose result was an error
+        "sandbox_errors": 0,  # ...of which the error mentions the sandbox
     }
+    bash_ids: set = set()
     if not path.is_file():
         out["error"] = "trace missing"
         return out
@@ -105,6 +108,18 @@ def parse(path: Path | str) -> dict:
             out["init_agents"] = [str(a) for a in event.get("agents") or []]
             out["cwd"] = event.get("cwd")
             out["tools_offered"] = [str(t) for t in event.get("tools") or []]
+        if kind == "assistant":
+            for block in (event.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Bash":
+                    bash_ids.add(block.get("id"))
+        if kind == "user":
+            content = (event.get("message") or {}).get("content")
+            for block in content if isinstance(content, list) else []:
+                is_result = isinstance(block, dict) and block.get("type") == "tool_result"
+                if is_result and block.get("is_error") and block.get("tool_use_id") in bash_ids:
+                    out["bash_errors"] += 1
+                    if "sandbox" in json.dumps(block.get("content"), ensure_ascii=False).lower():
+                        out["sandbox_errors"] += 1
         for name, args in _tool_uses(event):
             out["tool_calls"][name] = out["tool_calls"].get(name, 0) + 1
             if name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):

@@ -91,9 +91,10 @@ def set_aside_stale(edition: str, arm: str, task: Task, key: dict, root: Path = 
     dest.mkdir(parents=True)
     out_d = out_dir(edition, arm, task, root)
     for f, _m in stale:
-        for p in (f, f.with_suffix(".jsonl"), out_d / f"{f.stem}.md"):
+        for p in (f, f.with_suffix(".jsonl"), out_d / f"{f.stem}.md", out_d / f"{f.stem}.files"):
             if p.exists():
-                shutil.move(str(p), str(dest / (p.name if p.parent == d else f"{f.stem}.answer.md")))
+                name = p.name if p.parent == d else f"{f.stem}.answer{''.join(p.suffixes) or '.md'}"
+                shutil.move(str(p), str(dest / name))
     print(
         f"  {arm}/{task.id}: {len(stale)} run(s) no longer match the brief, arm or settings: moved to {dest}",
         file=sys.stderr,
@@ -289,6 +290,8 @@ def keep_runs(
                     shutil.copy(r["tracePath"], d / f"{n}.jsonl")
                 failed = kind == "task"
                 (out_d / f"{n}.md").write_text("" if failed else parsed["answer"], encoding="utf-8")
+                if (out_d / f"{n}.files").exists():  # never let a run inherit another's files
+                    shutil.rmtree(out_d / f"{n}.files")
                 workdir = artifacts.run_folder(parsed.get("cwd"), r.get("tracePath"))
                 if not failed and workdir and {"Write", "Edit", "Bash"} & set(parsed.get("tools_offered") or []):
                     # a tools-enabled run: the files it left in its working folder are part of its answer
@@ -320,6 +323,27 @@ def keep_runs(
                         "missing_runs": shortfall, "cost_usd": None})  # fmt: skip
         print(f"  ✗ {arm}/{task.id}: {shortfall} run(s) missing ({reason}), rerun later", file=sys.stderr)
     return counts
+
+
+def sandbox_ready() -> bool:
+    """Whether Claude Code's sandbox can confine a granted Bash on this machine. On Linux it needs
+    bubblewrap and socat, and unprivileged user namespaces (blocked on some hosts and containers):
+    a trial bubblewrap call must succeed. Without it `claude plugin eval` refuses every run that
+    grants Bash, so the harness refuses first, with a clear message."""
+    if sys.platform != "linux":
+        return sys.platform == "darwin"  # macOS has its own sandbox; Windows has none
+    if not (shutil.which("bwrap") and shutil.which("socat")):
+        return False
+    try:
+        trial = subprocess.run(
+            ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-all", "true"],
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return trial.returncode == 0
 
 
 def builtin_ids(executor: dict) -> list[str]:

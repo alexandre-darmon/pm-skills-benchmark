@@ -41,13 +41,15 @@ def provider(model: str) -> str:
 
 
 def judge_folder(
-    edition: str, model: str, root: Path = ROOT, retest: int | None = None, rubric_set: str = "main"
-) -> Path:
+    edition: str, model: str, root: Path = ROOT, retest: int | None = None, rubric_set: str = "main",
+    *, reply_only: bool = False,
+) -> Path:  # fmt: skip
     """results/<edition>/judges/<model with / as -->/: one folder per judge. A test-retest pass
     (the same judge asked again, to measure its consistency) goes to <model>--retest<k>/, the
     PM-quality sub-score to <model>--quality/."""
     name = model.replace("/", "--") + (f"--retest{retest}" if retest else "")
     name += "" if rubric_set == "main" else f"--{rubric_set}"
+    name += "--reply" if reply_only else ""  # tools-enabled arms judged on their reply alone
     return root / "results" / edition / "judges" / name
 
 
@@ -187,8 +189,12 @@ def kept(
     tasks: dict[str, Task] | None = None,
     model: str | None = None,
     executor: dict | None = None,
+    *,
+    with_files: bool = True,
 ) -> dict:
     """``{arm: {task: [(run, meta, answer_text), ...]}}`` from runs/ and outputs/, runs in order.
+    A tools-enabled run's answer is its reply followed by the documents it wrote, unless
+    ``with_files`` is False (the reply alone, a pre-registered secondary scoring).
 
     Failed runs (the agent's own timeout or turn cap) are included with an empty answer: they
     score 0. A run is left out, with a warning, when its brief, executor model or settings, or
@@ -239,8 +245,8 @@ def kept(
         answer_file = root / outputs_root(held) / edition / arm / task / f"{n}.md"
         answer = answer_file.read_text(encoding="utf-8") if answer_file.is_file() else ""
         files = answer_file.with_suffix(".files")
-        if files.is_dir():  # a tools-enabled run: the reply and the files it wrote are one answer
-            answer = artifacts.deliverable(answer, files)
+        if with_files and files.is_dir():  # a tools-enabled run: the reply and the files it wrote are one answer
+            answer = artifacts.deliverable(answer, files, artifacts.tells(root))
         out.setdefault(arm, {}).setdefault(task, []).append((n, meta, answer))
     if skipped:
         print(
@@ -606,6 +612,7 @@ def judge_edition(
     first_runs: int | None = None,
     rubric_set: str = "main",
     arms: list[str] | None = None,
+    reply_only: bool = False,
 ) -> dict:
     """Grade every kept answer of an edition with one judge model (default: config judge.model).
 
@@ -616,7 +623,7 @@ def judge_edition(
     model = model or jcfg["model"]
     pairwise = bool(jcfg.get("pairwise", False))
     task_map = {t.id: t for t in tasks}
-    runs = kept(edition, root, task_map, config["executor"].get("model"), config["executor"])
+    runs = kept(edition, root, task_map, config["executor"].get("model"), config["executor"], with_files=not reply_only)
     if BASELINE not in runs:
         raise SystemExit(f"no baseline runs in runs/{edition}: run the baseline arm first")
     names = blind_names(runs)
@@ -641,7 +648,7 @@ def judge_edition(
     for j in todo:
         if "fingerprint" in j:
             j["fingerprint"] = {**j["fingerprint"], "judge_hash": jh}
-    out = judge_folder(edition, model, root, retest, rubric_set)
+    out = judge_folder(edition, model, root, retest, rubric_set, reply_only=reply_only)
     todo_calls = [j for j in todo if "decided" not in j]
     cached = sum(
         1

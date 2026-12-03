@@ -1577,9 +1577,14 @@ def test_artifacts_collected_only_from_the_eval_run_folder(tmp_path):
     cwd = root / "home" / "cwd"
     (cwd / "docs").mkdir(parents=True)
     (cwd / "docs" / "prd-template.md").write_text("# PRD\nThe plan.\n")
+    (cwd / "manifest.json").write_text('{"agent": "file"}')  # a file named like the harness manifest
+    (cwd / "calc.py").write_text("print(1)\n")  # code: listed, not judged
     (cwd / ".claude").mkdir()
     (cwd / ".claude" / "state.json").write_text("{}")
     (cwd / "chart.bin").write_bytes(b"\xff\xfe\x00")
+    (cwd / "big.md").write_text("x" * (artifacts.MAX_FILE_BYTES + 1))
+    (cwd / "link.md").symlink_to(tmp_path / "secret.md")
+    (tmp_path / "secret.md").write_text("SECRET")
     trace = root / "out" / "trace.jsonl"
     trace.parent.mkdir(parents=True)
     trace.write_text("")
@@ -1588,12 +1593,15 @@ def test_artifacts_collected_only_from_the_eval_run_folder(tmp_path):
     assert artifacts.run_folder(str(tmp_path), str(trace)) is None  # outside the eval folder
     assert artifacts.run_folder(str(cwd), str(tmp_path / "elsewhere" / "out" / "trace.jsonl")) is None
     dest = tmp_path / "out" / "1.files"
-    entries = artifacts.collect(cwd, dest)
-    assert [e["path"] for e in entries] == ["chart.bin", "docs/prd-template.md"]  # tool folders skipped
-    assert [e["kept"] for e in entries] == [False, True]  # binary listed, not judged
+    entries = {e["path"]: e for e in artifacts.collect(cwd, dest)}
+    assert ".claude/state.json" not in entries
+    assert entries["link.md"].get("error") and not entries["link.md"]["judged"]  # a link is never followed
+    assert entries["big.md"].get("reason") == "too large" and entries["chart.bin"]["reason"] == "not text"
+    assert not entries["calc.py"]["judged"] and entries["docs/prd-template.md"]["judged"]
+    assert json.loads((dest / "manifest.json").read_text())  # the harness manifest, apart from the files
     text = artifacts.deliverable("My reply.", dest)
-    assert text.startswith("My reply.") and "The plan." in text and "Attached file 1 (md)" in text
-    assert "prd-template" not in text  # names withheld from the judge
+    assert text.startswith("My reply.") and "The plan." in text and '{"agent": "file"}' in text
+    assert "prd-template" not in text and "SECRET" not in text and "print(1)" not in text
     assert artifacts.deliverable("My reply.", tmp_path / "none") == "My reply."
 
 
@@ -1625,3 +1633,56 @@ def test_tools_change_is_a_difference_of_gains():
     on_base = {t: [4.0] for t in off_repo}
     d = controls.tools_change(off_repo, off_base, on_repo, on_base)
     assert d["tasks"] == 12 and abs(d["change"] - 2.0) < 1e-9 and d["verdict"] == "yes"
+
+
+def test_tools_runs_never_inherit_files_and_names_are_masked(workspace, tmp_path, monkeypatch):
+    from harness import artifacts, run
+
+    root, _c = workspace
+    task = load_tasks(FIXTURE_TASKS, ids=["T01"])[0]
+    out_d = root / "outputs" / "p" / "baseline--tools" / "T01"
+    d = root / "runs" / "p" / "baseline--tools" / "T01"
+    d.mkdir(parents=True)
+    out_d.mkdir(parents=True)
+    (d / "1.json").write_text(json.dumps({"task_hash": "old"}))
+    (out_d / "1.md").write_text("old reply")
+    (out_d / "1.files" / "files").mkdir(parents=True)
+    (out_d / "1.files" / "manifest.json").write_text("[]")
+    assert run.set_aside_stale("p", "baseline--tools", task, {"task_hash": "new"}, root) == 1
+    assert not (out_d / "1.files").exists()  # moved with the run it belongs to
+    assert any(p.name == "1.answer.files" for p in (d / "stale").rglob("*"))
+    text, n = artifacts.mask("See github.com/acme/pm or acme-pm docs; acmeville stays.", ["acme/pm", "acme-pm"])
+    assert n == 2 and "acme/pm" not in text and "acmeville" in text
+
+
+def test_sandbox_ready_refuses_without_bubblewrap(monkeypatch):
+    from harness import run
+
+    monkeypatch.setattr(run.sys, "platform", "linux")
+    monkeypatch.setattr(run.shutil, "which", lambda name: None)
+    assert run.sandbox_ready() is False
+    monkeypatch.setattr(run.sys, "platform", "win32")
+    assert run.sandbox_ready() is False
+    monkeypatch.setattr(run.sys, "platform", "darwin")
+    assert run.sandbox_ready() is True
+
+
+def test_controls_report_reads_every_tools_off_term(monkeypatch):
+    from harness import controls
+    from harness.data import load_config
+    from harness.data import load_tasks as load_all
+
+    seen = []
+    real = controls.tools_change
+
+    def spy(repo_off, base_off, repo_on, base_on, level=0.95):
+        seen.append((len(repo_off), len(base_off)))
+        return real(repo_off, base_off, repo_on, base_on, level)
+
+    monkeypatch.setattr(controls, "tools_change", spy)
+    monkeypatch.setattr(controls, "write_csv", lambda *a, **k: None)
+    monkeypatch.setattr(controls.Path, "write_text", lambda *a, **k: None)
+    controls.report("2026-12", load_config(), load_all())
+    # alirezarezvani and phuryn (Table 1 runs) and mohitagw's sensitivity row read 12 tasks of
+    # tools-off scores; mohitagw's primary term waits for its second set (not run yet).
+    assert sorted(seen)[-6:] == [(12, 12)] * 6
