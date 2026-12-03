@@ -18,7 +18,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .data import BASELINE, Contestant
+from .data import BASELINE, ROOT, Contestant
 
 HOST_NAME = "bench-host"
 # Left out of every copy: git metadata, and a repo's own eval cases, whose fixtures can hold model
@@ -30,8 +30,16 @@ def git(*args: str, cwd: Path | None = None) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def fetch(c: Contestant, cache: Path) -> Path:
-    """The repo checked out at its pinned commit in ``cache/<id>`` (fetched once)."""
+def fetch(c: Contestant, cache: Path) -> Path | None:
+    """The repo checked out at its pinned commit in ``cache/<id>`` (fetched once). A placebo
+    control is a folder of this repo (controls.yaml): it is used where it is, never fetched."""
+    if c.mode == "baseline":  # Claude alone under another id: nothing to fetch
+        return None
+    if c.raw.get("kind") == "placebo":
+        folder = (ROOT / c.raw["path"]).resolve()
+        if not folder.is_dir() or ROOT.resolve() not in folder.parents:
+            raise FileNotFoundError(f"{c.id}: {c.raw['path']} is not a folder of this repo")
+        return folder
     dest = cache / (c.raw.get("variant_of") or c.id)  # a variant arm shares its repo's checkout
     if (dest / ".git").is_dir():
         try:
@@ -110,7 +118,7 @@ def build_arm(c: Contestant | None, repo_dir: Path | None, dest: Path) -> dict:
     """
     host = build_host(dest)
     info = {"arm": c.id if c else BASELINE, "host": str(host), "plugins": [], "plugin_names": [], "proxy": False}
-    if c is None:
+    if c is None or c.mode == "baseline":  # a baseline control is Claude alone under its own id
         return info
     base = host / "plugins"
     if c.mode == "skills":
@@ -228,6 +236,11 @@ def resolve_skills(info: dict, names: list[str]) -> list[str]:
         if qualified not in out:
             out.append(qualified)
     return out
+
+
+def neutral_folder(arm: str) -> str:
+    """A build folder name that says nothing about the arm (for control arms)."""
+    return "arm-" + hashlib.sha256(arm.encode()).hexdigest()[:10]
 
 
 def fingerprint(info: dict) -> str:

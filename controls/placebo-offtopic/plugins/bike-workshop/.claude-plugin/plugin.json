@@ -1,0 +1,7 @@
+{
+  "name": "bike-workshop",
+  "version": "1.0.0",
+  "description": "Bicycle workshop skills for chain wear, disc brake bleeding, wheel truing, rim brake setup, tubeless tyres, derailleur indexing, puncture repair and hub bearing service.",
+  "license": "MIT",
+  "keywords": ["bicycle", "bike-repair", "maintenance", "drivetrain", "brakes", "wheels", "tyres"]
+}

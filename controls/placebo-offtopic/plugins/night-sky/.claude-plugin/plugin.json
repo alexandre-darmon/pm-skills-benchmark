@@ -1,0 +1,7 @@
+{
+  "name": "night-sky",
+  "version": "1.0.0",
+  "description": "Amateur astronomy and weather-watching skills for the backyard observer: collimating a telescope, touring the lunar terminator, star hopping to deep-sky objects, identifying clouds, scouting dark-sky sites, estimating seeing and transparency, splitting double stars, watching meteor showers and keeping optics free of dew. Practical, eyepiece-first guidance for clear nights.",
+  "license": "MIT",
+  "keywords": ["astronomy", "telescopes", "star-charts", "moon-phases", "clouds", "weather-watching", "stargazing"]
+}

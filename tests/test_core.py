@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 
 import pytest
 import yaml
@@ -952,3 +953,39 @@ def test_verdict_card_says_likely_when_another_judge_disagrees(tmp_path, monkeyp
     text = words(plots.verdict_card([win], None, {"other_judges": split}))
     assert "1 likely made Claude better" in text and "TypeSafe judge: +5 [-1, +11], a tie" in text
     assert "(Claude judge)" in text
+
+
+# ── robustness checks ─────────────────────────────────────────────────────────
+
+
+def test_sign_flip_and_holm():
+    from harness import robustness
+
+    assert robustness.sign_flip_p([1.0] * 6) == 2 / 64  # only all + and all - reach the observed sum
+    assert robustness.sign_flip_p([1.0, -1.0]) == 1.0
+    adj = robustness.holm({"a": 0.01, "b": 0.04, "c": 0.03})
+    assert adj == {"a": 0.03, "c": 0.06, "b": 0.06}  # monotone: b never below c
+
+
+def test_length_adjustment_removes_a_pure_length_effect():
+    from harness import robustness
+
+    rows = []
+    for task in ("T01", "T02"):
+        for arm, words in (("baseline", 1000), ("x", 2000)):
+            for run in ("1", "2"):
+                score = 4 + 2 * math.log2(words / 1000)  # +2 points per doubling, nothing else
+                rows.append(
+                    {"arm": arm, "task": task, "run": run, "criteria": "1" * 10, "score": score, "words": words}
+                )
+    slope, adjust = robustness.length_adjustment(rows)
+    assert abs(slope * math.log(2) - 2) < 1e-9
+    adjusted = robustness.scores(rows, adjust=adjust)
+    assert abs(sum(adjusted["x"]["T01"]) - sum(adjusted["baseline"]["T01"])) < 1e-9
+
+
+def test_audit_changes_are_read_from_the_audit_log():
+    from harness import robustness
+
+    changed = robustness.audit_changes()
+    assert sum(len(v) for v in changed.values()) >= 14 and 4 in changed["T01"] and 8 in changed["T01"]

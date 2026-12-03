@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 from conftest import FIXTURE_TASKS, trace_lines
 
 from harness import judge, openrouter, run, summarize
@@ -1494,3 +1495,72 @@ def suites_hash(task):
     from harness import suites
 
     return suites.task_hash(task)
+
+
+# ── control arms (controls.yaml) ──────────────────────────────────────────────
+
+
+def _controls_file(tmp_path, entries):
+    p = tmp_path / "controls.yaml"
+    p.write_text(yaml.safe_dump({"controls": entries}))
+    return p
+
+
+def test_controls_load_and_build(git_repo, tmp_path, monkeypatch):
+    from harness import arms, data
+
+    repo, commit = git_repo
+    base = Contestant(id="acme", repo="acme/pm", url=str(repo), commit=commit, mode="plugin", plugins=["plug"],
+                      raw={"id": "acme"})  # fmt: skip
+    root = tmp_path / "bench"
+    (root / "controls" / "placebo" / "p1" / ".claude-plugin").mkdir(parents=True)
+    (root / "controls" / "placebo" / "p1" / ".claude-plugin" / "plugin.json").write_text('{"name": "p1"}\n')
+    path = _controls_file(tmp_path, [
+        {"id": "baseline-repeat", "kind": "baseline"},
+        {"id": "acme--repeat", "kind": "repeat", "of": "acme"},
+        {"id": "placebo-x", "kind": "placebo", "path": "controls/placebo", "plugins": ["p1"]},
+    ])  # fmt: skip
+    ctl = {c.id: c for c in data.load_controls(path, [base])}
+    assert data.control_ids(path) == {"baseline-repeat", "acme--repeat", "placebo-x"}
+    # Claude alone under its own id: nothing fetched, the host plugin only.
+    assert arms.fetch(ctl["baseline-repeat"], tmp_path / "cache") is None
+    info = arms.build_arm(ctl["baseline-repeat"], None, tmp_path / "b2")
+    assert info["arm"] == "baseline-repeat" and info["plugins"] == []
+    assert arms.fingerprint(info) == arms.fingerprint(arms.build_arm(None, None, tmp_path / "b1"))
+    # A repeat is the repo installed exactly as in its own arm.
+    rep = ctl["acme--repeat"]
+    assert rep.raw["variant_of"] == "acme"
+    assert arms.fingerprint(arms.build_arm(rep, repo, tmp_path / "r")) == arms.fingerprint(
+        arms.build_arm(base, repo, tmp_path / "a")
+    )
+    # A placebo is a folder of this repo, used in place.
+    monkeypatch.setattr(arms, "ROOT", root)
+    folder = arms.fetch(ctl["placebo-x"], tmp_path / "cache")
+    assert folder == (root / "controls" / "placebo").resolve()
+    assert arms.build_arm(ctl["placebo-x"], folder, tmp_path / "p")["plugin_names"] == ["p1"]
+    assert arms.neutral_folder("placebo-x").startswith("arm-") and "placebo" not in arms.neutral_folder("placebo-x")
+
+
+def test_controls_reject_bad_entries(tmp_path):
+    from harness import data
+
+    for entry, msg in [
+        ({"id": "x", "kind": "nope"}, "kind must be"),
+        ({"id": "baseline", "kind": "baseline"}, "must be new"),
+        ({"id": "r", "kind": "repeat", "of": "ghost"}, "'of' must name"),
+        ({"id": "p", "kind": "placebo", "path": "../out", "plugins": ["a"]}, "path must be"),
+        ({"id": "p", "kind": "placebo", "path": "controls/p", "plugins": []}, "plugins must list"),
+    ]:
+        with pytest.raises(data.DataError, match=msg):
+            data.load_controls(_controls_file(tmp_path, [entry]), [])
+
+
+def test_child_env_hands_prefixed_credentials_to_the_child_only():
+    from harness.env import child_env
+
+    base = {"PATH": "/bin", "PMSB_ANTHROPIC_API_KEY": "k", "PMSB_CLAUDE_CODE_OAUTH_TOKEN": "t", "SECRET": "x"}
+    env = child_env(base=base)
+    assert env["ANTHROPIC_API_KEY"] == "k" and env["CLAUDE_CODE_OAUTH_TOKEN"] == "t" and "SECRET" not in env
+    assert "ANTHROPIC_API_KEY" not in child_env(base=base, drop_api_key=True)  # the judge: subscription only
+    assert child_env(base={**base, "PMSB_JUDGE_ON_API_KEY": "1"}, drop_api_key=True)["ANTHROPIC_API_KEY"] == "k"
+    assert child_env(base={**base, "ANTHROPIC_API_KEY": "own"})["ANTHROPIC_API_KEY"] == "own"

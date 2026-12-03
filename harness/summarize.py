@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import calibrate, jev, plots, retest, stats, traces
 from .arms import FORCED, HOST_NAME, SKILLS_ONLY
-from .data import BASELINE, ROOT, RUBRIC_SETS, RUBRIC_SIZE, Contestant, Task, runs_root
+from .data import BASELINE, ROOT, RUBRIC_SETS, RUBRIC_SIZE, Contestant, Task, control_ids, runs_root
 from .judge import JUDGE_DIR, digest, judge_folder, judge_hash, kept, provider, read_ledger, rubric_hash
 from .tables import read_csv, write_csv
 
@@ -1159,7 +1159,9 @@ def summarize(
     judge_model = judge_model or config["judge"]["model"]
     jdir = judge_folder(edition, judge_model, root, rubric_set=rubric_set)
     held = {t.id for t in tasks or [] if t.held_out}
-    collected = collect_runs(edition, config, root, tasks)
+    # Control arms (controls.yaml) have their own report (`harness controls`): never in these tables.
+    controls = control_ids(root / "controls.yaml")
+    collected = [r for r in collect_runs(edition, config, root, tasks) if r["arm"] not in controls]
     write_csv(out / "runs.csv", [r for r in collected if r["task"] not in held])
     if held or (out / "private" / "runs.csv").exists():
         write_csv(out / "private" / "runs.csv", [r for r in collected if r["task"] in held])
@@ -1170,10 +1172,14 @@ def summarize(
     rubric, counts = valid_verdicts(read_rows(jdir, "rubric.csv"), runs, tasks, jh)
     kept_runs = {(r["arm"], r["task"], str(r["run"])) for r in runs}
     ledger = jdir / "judge_ledger.jsonl"
-    calls = read_ledger(ledger) or read_rows(jdir, "judge_calls.csv")
+    calls = [c for c in read_ledger(ledger) or read_rows(jdir, "judge_calls.csv") if c.get("arm") not in controls]
     # The judge's test-retest passes are judge calls too: Table 4 counts them.
     for folder in retest.folders(edition, judge_model, root=root):
-        calls += [{**c, "kind": f"retest-{c.get('kind')}"} for c in read_ledger(folder / "judge_ledger.jsonl")]
+        calls += [
+            {**c, "kind": f"retest-{c.get('kind')}"}
+            for c in read_ledger(folder / "judge_ledger.jsonl")
+            if c.get("arm") not in controls
+        ]
     meta_file = jdir / "judge.json"
     judge_meta = json.loads(meta_file.read_text()) if meta_file.is_file() else {}
     # pairs.csv left by an earlier pass with pairwise on is not this pass's: read it only if it is

@@ -293,3 +293,58 @@ def load_tasks(
         if missing:
             raise DataError(f"no task folder for {', '.join(missing)}")
     return sorted(tasks, key=lambda t: t.id)
+
+
+CONTROL_KINDS = ("baseline", "repeat", "placebo")
+
+
+def load_controls(path: Path | None = None, contestants: list[Contestant] | None = None) -> list[Contestant]:
+    """The control arms of controls.yaml (pre-registered checks, never ranked with the repos).
+
+    ``baseline``: Claude alone again, under an id of its own (the host plugin only). ``repeat``: a
+    contestant installed exactly as in its own arm, a second set of runs. ``placebo``: plugins from
+    a folder of this repo (``path``), listed in ``plugins``, built like a contestant's.
+    """
+    path = path or ROOT / "controls.yaml"
+    if not path.is_file():
+        return []
+    data = read_yaml(path)
+    entries = (data or {}).get("controls") or []
+    known = {c.id: c for c in (contestants if contestants is not None else load_contestants())}
+    seen, out = set(known) | {BASELINE}, []
+    for i, e in enumerate(entries):
+        where = f"{path.name}[{i}]"
+        if not isinstance(e, dict) or e.get("kind") not in CONTROL_KINDS:
+            raise DataError(f"{where}: kind must be one of {', '.join(CONTROL_KINDS)}")
+        cid = e.get("id") or ""
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", cid) or cid in seen:
+            raise DataError(f"{where}: id {cid!r} must be new, lowercase letters, digits and dashes")
+        seen.add(cid)
+        kind = e["kind"]
+        if kind == "baseline":
+            out.append(Contestant(id=cid, repo="Claude alone (repeat)", url="", commit="", mode="baseline", raw=e))
+        elif kind == "repeat":
+            base = known.get(e.get("of"))
+            if base is None:
+                raise DataError(f"{where}: 'of' must name a contestant")
+            raw = {**base.raw, **e, "variant_of": base.id, "proxy_name": base.raw.get("proxy_name") or base.id}
+            out.append(Contestant(id=cid, repo=base.repo, url=base.url, commit=base.commit, mode=base.mode,
+                                  plugins=list(base.plugins), skills=list(base.skills), stars=base.stars,
+                                  mcp=base.mcp, coverage=base.coverage, raw=raw))  # fmt: skip
+        else:
+            folder, plugins = e.get("path"), e.get("plugins") or []
+            if not folder or Path(folder).is_absolute() or ".." in Path(folder).parts:
+                raise DataError(f"{where}: path must be a folder of this repo")
+            if not plugins or not all(isinstance(p, str) and ".." not in Path(p).parts for p in plugins):
+                raise DataError(f"{where}: plugins must list plugin folders inside {folder}")
+            out.append(Contestant(id=cid, repo=e.get("label") or cid, url="", commit="local", mode="plugin",
+                                  plugins=list(plugins), raw=e))  # fmt: skip
+    return out
+
+
+def control_ids(path: Path | None = None) -> set[str]:
+    """Ids of the control arms, without validating them (for filtering them out of the ranking)."""
+    path = path or ROOT / "controls.yaml"
+    if not path.is_file():
+        return set()
+    return {e.get("id") for e in ((read_yaml(path) or {}).get("controls") or []) if isinstance(e, dict)}

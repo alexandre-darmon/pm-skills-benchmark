@@ -1,0 +1,32 @@
+# Control arms for edition 2026-12, pre-registered in docs/controls-2026-12.md before any of
+# their runs. They are not contestants: they never enter Table 1 or the README's ranking.
+# Run: python -m harness run --controls; judge: python -m harness judge --arms <ids>;
+# report: python -m harness controls.
+controls:
+  # Claude alone again, 3 more runs per task: how far two draws of the same setup differ.
+  - id: baseline-repeat
+    kind: baseline
+
+  # The one winning repo, installed exactly as in its own arm: a second set of runs.
+  - id: mohitagw15856-pm-claude-skills--repeat
+    kind: repeat
+    of: mohitagw15856-pm-claude-skills
+
+  # Off-topic placebo: 7 plugins, 59 skills on cooking, gardening, bikes, DIY, astronomy, music
+  # and pets, each plugin and skill description matched in length to the winning repo's.
+  - id: placebo-offtopic
+    kind: placebo
+    label: "Placebo: off-topic skills"
+    path: controls/placebo-offtopic
+    plugins: [plugins/home-kitchen, plugins/garden-care, plugins/bike-workshop, plugins/home-repair,
+              plugins/night-sky, plugins/music-practice, plugins/pet-care]
+
+  # Listing placebo: the winning repo's 7 plugin manifests and 59 skill names and descriptions,
+  # byte for byte, with every skill body replaced by one inert sentence
+  # (built by controls/make_placebo_listing.py from commit 04a88f1).
+  - id: placebo-pm-listing
+    kind: placebo
+    label: "Placebo: the winning repo's skill list, empty skills"
+    path: controls/placebo-pm-listing
+    plugins: [plugins/pm-essentials, plugins/pm-discovery, plugins/pm-planning, plugins/pm-delivery,
+              plugins/pm-data, plugins/pm-strategy, plugins/pm-gtm]

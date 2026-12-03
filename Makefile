@@ -1,4 +1,5 @@
-EDITION ?= $(shell python3 -c "import yaml;print(yaml.safe_load(open('config.yaml'))['edition'])")
+# The edition from config.yaml; read with a plain pattern so it works before `make install`.
+EDITION ?= $(shell sed -n 's/^edition: *"\{0,1\}\([^"]*\)"\{0,1\} *$$/\1/p' config.yaml)
 PY ?= python3
 
 .PHONY: help install claude-pinned fonts banner lint format test check ci fetch build pilot bench add-repo
