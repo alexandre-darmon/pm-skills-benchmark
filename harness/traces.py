@@ -82,6 +82,10 @@ def parse(path: Path | str) -> dict:
         "retry_statuses": [],
         "retry_delay_ms": 0,
         "permission_denials": [],  # tools the agent asked for and was refused
+        "cwd": None,  # the run's working folder (a tools-enabled run's files are collected from it)
+        "tools_offered": [],
+        "tool_calls": {},  # {tool name: calls}, every tool
+        "files_written": [],  # paths given to Write or Edit, in order (without duplicates)
     }
     if not path.is_file():
         out["error"] = "trace missing"
@@ -99,7 +103,14 @@ def parse(path: Path | str) -> dict:
             out["init_plugins"] = [p.get("name") if isinstance(p, dict) else str(p) for p in event.get("plugins") or []]
             out["init_skills"] = [str(s) for s in event.get("skills") or []]
             out["init_agents"] = [str(a) for a in event.get("agents") or []]
+            out["cwd"] = event.get("cwd")
+            out["tools_offered"] = [str(t) for t in event.get("tools") or []]
         for name, args in _tool_uses(event):
+            out["tool_calls"][name] = out["tool_calls"].get(name, 0) + 1
+            if name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+                fp = str(args.get("file_path") or args.get("notebook_path") or "")
+                if fp and fp not in out["files_written"]:
+                    out["files_written"].append(fp)
             if name == "Skill":
                 out["skills"].append(str(args.get("skill", "")))  # as called: "plugin:skill" or "skill"
             elif name == "Read" and str(args.get("file_path", "")).endswith("SKILL.md"):

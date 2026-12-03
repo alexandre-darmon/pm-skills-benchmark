@@ -28,8 +28,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import blind, claude_judge, jev, openrouter, run, stats, suites
-from .data import BASELINE, ROOT, Task, machine_met, outputs_root, runs_root
+from . import artifacts, blind, claude_judge, jev, openrouter, run, stats, suites
+from .data import BASELINE, ROOT, Task, arm_executors, machine_met, outputs_root, read_yaml, runs_root
 from .tables import write_csv
 
 JUDGE_DIR = ROOT / "judge"
@@ -198,6 +198,14 @@ def kept(
     The judge, the summary and calibration all read runs through this function.
     """
     exec_fp = run.executor_fingerprint(executor) if executor else None
+    # Control arms with an executor profile (tools enabled) carry their own executor fingerprint.
+    config_file = root / "config.yaml"
+    profiled = (
+        arm_executors({**read_yaml(config_file), "executor": executor}, root)
+        if executor and config_file.is_file()
+        else {}
+    )
+    exec_fps = {arm: run.executor_fingerprint(ex) for arm, ex in profiled.items()}
     out: dict = {}
     skipped = 0
     hashes = {t.id: suites.task_hash(t) for t in (tasks or {}).values()}
@@ -220,7 +228,7 @@ def kept(
         stale = (
             (hashes and meta.get("task_hash") != hashes.get(task))
             or (model and meta.get("model") != model)
-            or (exec_fp and meta.get("executor_fingerprint") != exec_fp)
+            or (exec_fp and meta.get("executor_fingerprint") != exec_fps.get(arm, exec_fp))
             or (exec_fp and fps[arm] and meta.get("arm_fingerprint") != fps[arm])
         )
         if stale:
@@ -230,6 +238,9 @@ def kept(
             continue
         answer_file = root / outputs_root(held) / edition / arm / task / f"{n}.md"
         answer = answer_file.read_text(encoding="utf-8") if answer_file.is_file() else ""
+        files = answer_file.with_suffix(".files")
+        if files.is_dir():  # a tools-enabled run: the reply and the files it wrote are one answer
+            answer = artifacts.deliverable(answer, files)
         out.setdefault(arm, {}).setdefault(task, []).append((n, meta, answer))
     if skipped:
         print(

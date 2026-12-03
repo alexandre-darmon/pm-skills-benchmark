@@ -213,7 +213,7 @@ Each task's criteria are in its folder (`rubric.md`), next to the brief.
 - **Runs were cut short.** None was: all 675 ended normally, using at most 13 of 15 turns and 263 of 600 seconds, and no tool call was refused. But Bash and Write were never offered, so a skill that needs them ran without them; that handicap is not measured.
 - **Everything hangs on analysis choices.** Under 18 combinations of judge, criteria and length correction, the winning repo is better than Claude alone at 95% in 13; the 5 others are all under Jev. Gemini's 6 rest on 72 answers. None varies the rubric's calibration, the tools or the executor.
 
-**Not yet settled.** Whether any plugin of that size would do as well (a placebo test, pre-registered in [`docs/controls-2026-12.md`](docs/controls-2026-12.md), waiting for its runs); whether the Claude judge is stricter on some repos' answers (a re-grading of every answer); Gemini on the nine other repos; the tightening of the rubrics while some answers existed; how a PM would grade the same answers (no human labels); an outside review of the briefs and criteria; and the cost of withholding Bash and Write.
+**Not yet settled.** Whether any plugin of that size would do as well (a placebo test, pre-registered in [`docs/controls-2026-12.md`](docs/controls-2026-12.md), waiting for its runs); whether the Claude judge is stricter on some repos' answers (a re-grading of every answer); Gemini on the nine other repos; the tightening of the rubrics while some answers existed; how a PM would grade the same answers (no human labels); an outside review of the briefs and criteria; and the cost of withholding Bash and Write (a tools-enabled test, pre-registered in [`docs/tools-2026-12.md`](docs/tools-2026-12.md), waiting for its runs).
 
 **Why no head-to-head judging.** Asking a judge "which of these two answers is better" is more swayed by length, tone and position than checking criteria one by one, and it costs more calls. The harness keeps it as an off-by-default diagnostic ([PRD §5.4](PRD.md#54-grading-quality)).
 
@@ -271,7 +271,7 @@ Diagnostics:
 | `python -m harness proxy-check --arm <id> --task T01` | Whether the generated proxy plugin changes triggering |
 | `python -m harness judge --retest 2 --first-runs 1`, then `python -m harness retest` | Whether the judge agrees with itself |
 | `python -m harness robustness` | The robustness checks of section 6, on existing runs and verdicts |
-| `python -m harness run --controls`, then `judge --arms …` and `python -m harness controls` | The pre-registered control arms (placebos, repeats) |
+| `python -m harness run --controls`, then `judge --arms …` and `python -m harness controls` | The pre-registered control arms: placebos, repeats, and the tools-enabled arms (Bash, Write and Edit in Claude Code's sandbox; the files each run writes are judged with its reply) |
 | `python -m harness run --baseline-from <edition>` | Reuses matching baseline runs from another edition |
 
 Every task is also a valid `claude plugin eval` case, so a maintainer can rerun one with the official command.
@@ -294,7 +294,7 @@ Maintainers of the 10 repos are told about this edition through an issue on thei
 - Rubrics were frozen after part of this edition's answers existed (section 6).
 - The human calibration was dropped on 2026-11-27; judges from two other vendors check the main judge instead.
 - Added after the main results were published, and labelled as such: the skills-forced test (2026-11-25/26), the PM-quality score, and the judges from other vendors (2026-11-26/27). None changes Table 1.
-- Also added afterwards: the robustness checks (2026-12-01, section 6), on the existing data, and the control arms (placebos and repeats), pre-registered on 2026-11-28 before any of their runs and not yet run.
+- Also added afterwards: the robustness checks (2026-12-01, section 6), on the existing data, and the control arms, pre-registered before any of their runs and not yet run: placebos and repeats (2026-11-28), tools enabled (2026-12-03).
 - The check that the generated plugin wrapper triggers like a plain install (PRD §5.2) was not run.
 
 ## 12. Disclosure

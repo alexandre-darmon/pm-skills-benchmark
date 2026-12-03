@@ -15,6 +15,7 @@ from .data import (
     ROOT,
     RUBRIC_SETS,
     DataError,
+    executor_for,
     load_config,
     load_contestants,
     load_controls,
@@ -139,11 +140,16 @@ def cmd_run(args) -> int:
         suffix = arms.SKILLS_ONLY if args.skills_only else arms.FORCED if args.forced else ""
         name = (c.id + suffix) if c else BASELINE
         print(f"== {name}", file=sys.stderr)
+        executor = executor_for(c, config)
+        if "Bash" in (executor.get("allow_tools") or []) and not run.sandbox_ready():
+            print(f"{name}: Bash needs Claude Code's sandbox (bubblewrap and socat on Linux): not run", file=sys.stderr)
+            incomplete = True
+            continue
         report = run.run_arm(
             c,
             tasks,
             edition,
-            config["executor"],
+            executor,
             runs,
             cache=CACHE,
             build=BUILD,

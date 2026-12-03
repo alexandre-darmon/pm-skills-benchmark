@@ -348,3 +348,30 @@ def control_ids(path: Path | None = None) -> set[str]:
     if not path.is_file():
         return set()
     return {e.get("id") for e in ((read_yaml(path) or {}).get("controls") or []) if isinstance(e, dict)}
+
+
+def executor_for(c: Contestant | None, config: dict) -> dict:
+    """The executor settings of an arm: the edition's, or, for a control arm that names an
+    ``executor`` profile (controls.yaml), those settings overridden by config.yaml's
+    ``executor_profiles.<name>``. A profile gets its own run fingerprint."""
+    name = (c.raw or {}).get("executor") if c is not None else None
+    if not name:
+        return config["executor"]
+    profiles = config.get("executor_profiles") or {}
+    if name not in profiles:
+        raise DataError(f"{c.id}: executor profile {name!r} is not in config.yaml executor_profiles")
+    return {**config["executor"], **profiles[name]}
+
+
+def arm_executors(config: dict, root: Path | None = None) -> dict[str, dict]:
+    """{arm: executor settings} for the control arms that use a profile (read without validating
+    the rest of controls.yaml, so a reader of runs never fails on it)."""
+    path = (root or ROOT) / "controls.yaml"
+    if not path.is_file():
+        return {}
+    out = {}
+    profiles = config.get("executor_profiles") or {}
+    for e in (read_yaml(path) or {}).get("controls") or []:
+        if isinstance(e, dict) and e.get("executor") in profiles:
+            out[e["id"]] = {**config["executor"], **profiles[e["executor"]]}
+    return out

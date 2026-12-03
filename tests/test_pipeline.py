@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -1564,3 +1565,63 @@ def test_child_env_hands_prefixed_credentials_to_the_child_only():
     assert "ANTHROPIC_API_KEY" not in child_env(base=base, drop_api_key=True)  # the judge: subscription only
     assert child_env(base={**base, "PMSB_JUDGE_ON_API_KEY": "1"}, drop_api_key=True)["ANTHROPIC_API_KEY"] == "k"
     assert child_env(base={**base, "ANTHROPIC_API_KEY": "own"})["ANTHROPIC_API_KEY"] == "own"
+
+
+# ── tools-enabled control arms ────────────────────────────────────────────────
+
+
+def test_artifacts_collected_only_from_the_eval_run_folder(tmp_path):
+    from harness import artifacts
+
+    root = tmp_path / "claude-eval-abc"
+    cwd = root / "home" / "cwd"
+    (cwd / "docs").mkdir(parents=True)
+    (cwd / "docs" / "prd-template.md").write_text("# PRD\nThe plan.\n")
+    (cwd / ".claude").mkdir()
+    (cwd / ".claude" / "state.json").write_text("{}")
+    (cwd / "chart.bin").write_bytes(b"\xff\xfe\x00")
+    trace = root / "out" / "trace.jsonl"
+    trace.parent.mkdir(parents=True)
+    trace.write_text("")
+    assert artifacts.run_folder(str(cwd), str(trace)) == cwd
+    assert artifacts.run_folder(".", str(trace)) is None  # never the machine's own folder
+    assert artifacts.run_folder(str(tmp_path), str(trace)) is None  # outside the eval folder
+    assert artifacts.run_folder(str(cwd), str(tmp_path / "elsewhere" / "out" / "trace.jsonl")) is None
+    dest = tmp_path / "out" / "1.files"
+    entries = artifacts.collect(cwd, dest)
+    assert [e["path"] for e in entries] == ["chart.bin", "docs/prd-template.md"]  # tool folders skipped
+    assert [e["kept"] for e in entries] == [False, True]  # binary listed, not judged
+    text = artifacts.deliverable("My reply.", dest)
+    assert text.startswith("My reply.") and "The plan." in text and "Attached file 1 (md)" in text
+    assert "prd-template" not in text  # names withheld from the judge
+    assert artifacts.deliverable("My reply.", tmp_path / "none") == "My reply."
+
+
+def test_tools_profile_keeps_the_ranking_fingerprint_and_grants_tools(tmp_path):
+    from harness import data, run
+
+    base = {"model": "m", "max_turns": 15, "timeout_seconds": 600, "allowed_tools": ["Read"], "env": {"A": "1"}}
+    legacy = hashlib.sha256(
+        json.dumps({k: base.get(k) for k in run.EXECUTOR_KEYS}, sort_keys=True).encode()
+    ).hexdigest()
+    assert run.executor_fingerprint(base) == legacy  # runs made before profiles existed stay valid
+    config = {"executor": base, "executor_profiles": {"tools": {"allow_tools": ["Bash", "Write"], "max_turns": 30}}}
+    c = Contestant(id="x--tools", repo="r", url="", commit="", mode="baseline", raw={"executor": "tools"})
+    ex = data.executor_for(c, config)
+    assert ex["max_turns"] == 30 and ex["model"] == "m" and run.executor_fingerprint(ex) != legacy
+    cmd = run.command(tmp_path, "t01", 3, tmp_path / "raw.json", ex)
+    assert cmd[cmd.index("--allow-tools") + 1 :][:2] == ["Bash", "Write"]
+    assert "--allow-tools" not in run.command(tmp_path, "t01", 3, tmp_path / "raw.json", base)
+    with pytest.raises(data.DataError, match=r"not in config\.yaml"):
+        data.executor_for(dataclasses.replace(c, raw={"executor": "nope"}), config)
+
+
+def test_tools_change_is_a_difference_of_gains():
+    from harness import controls
+
+    off_repo = {f"T{i:02d}": [5.0] for i in range(1, 13)}
+    off_base = {t: [4.0] for t in off_repo}
+    on_repo = {t: [7.0 + (0.1 if i % 2 else -0.1)] for i, t in enumerate(off_repo)}
+    on_base = {t: [4.0] for t in off_repo}
+    d = controls.tools_change(off_repo, off_base, on_repo, on_base)
+    assert d["tasks"] == 12 and abs(d["change"] - 2.0) < 1e-9 and d["verdict"] == "yes"

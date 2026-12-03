@@ -35,6 +35,20 @@ executor:
     - cc-plugin-privacy
     - cc-plugin-plugin-authoring
 
+# Executor profiles for control arms (controls.yaml `executor: <name>`), never for the ranking.
+# A profile overrides the settings above for its arms only and gives their runs their own
+# fingerprint; the ranking's runs are unchanged. Pre-registered in docs/tools-2026-12.md.
+executor_profiles:
+  tools:
+    # Bash, Write and Edit are granted on the command line (claude plugin eval --allow-tools): a
+    # case's frontmatter can only list read-only tools. Granted Bash runs in Claude Code's
+    # sandbox: writes confined to the run's folder, no network (no domain is granted), the
+    # machine's home and configuration unreadable. On Linux it needs bubblewrap and socat.
+    allow_tools: [Bash, Write, Edit]
+    max_turns: 30                 # running a script or writing a file takes turns
+    timeout_seconds: 1200
+    max_cost_usd_per_call: 40
+
 judge:
   # For now the judge runs on the author's Claude account (claude -p, no API key). Executor and
   # judge are then the same family: a self-preference risk, reported as such. Before publication
