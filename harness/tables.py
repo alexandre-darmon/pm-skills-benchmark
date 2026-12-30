@@ -12,7 +12,8 @@ def write_csv(path: Path, rows: list[dict]) -> None:
         path.write_text("")
         return
     with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        fields = list(dict.fromkeys(k for r in rows for k in r))  # every row's keys, first seen first
+        w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
 

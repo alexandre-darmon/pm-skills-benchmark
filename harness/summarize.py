@@ -32,9 +32,14 @@ README_START = "<!-- results:start -->"
 README_END = "<!-- results:end -->"
 
 
-def collect_runs(edition: str, config: dict, root: Path = ROOT, tasks: list[Task] | None = None) -> list[dict]:
+def collect_runs(
+    edition: str, config: dict, root: Path = ROOT, tasks: list[Task] | None = None, *, with_files: bool = True
+) -> list[dict]:
     """One row per kept run (ok or failed), the arm's own skills and agents told apart from Claude Code's."""
-    runs = kept(edition, root, {t.id: t for t in tasks or []}, config["executor"].get("model"), config["executor"])
+    runs = kept(
+        edition, root, {t.id: t for t in tasks or []}, config["executor"].get("model"), config["executor"],
+        with_files=with_files,
+    )  # fmt: skip
     pairs = [(m, a) for tasks_ in runs.values() for items in tasks_.values() for _n, m, a in items]
     metas = [m for m, _a in pairs]
     builtin_skills, builtin_agents = set(), set()

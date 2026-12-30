@@ -15,6 +15,7 @@ from .data import (
     ROOT,
     RUBRIC_SETS,
     DataError,
+    executor_for,
     load_config,
     load_contestants,
     load_controls,
@@ -139,11 +140,16 @@ def cmd_run(args) -> int:
         suffix = arms.SKILLS_ONLY if args.skills_only else arms.FORCED if args.forced else ""
         name = (c.id + suffix) if c else BASELINE
         print(f"== {name}", file=sys.stderr)
+        executor = executor_for(c, config)
+        if "Bash" in (executor.get("allow_tools") or []) and not run.sandbox_ready():
+            print(f"{name}: Bash needs Claude Code's sandbox (bubblewrap and socat on Linux): not run", file=sys.stderr)
+            incomplete = True
+            continue
         report = run.run_arm(
             c,
             tasks,
             edition,
-            config["executor"],
+            executor,
             runs,
             cache=CACHE,
             build=BUILD,
@@ -199,6 +205,7 @@ def cmd_judge(args) -> int:
     result = judge.judge_edition(
         edition, load_tasks(rubric_set=args.rubric), config, model=args.model, dry_run=args.dry_run,
         retest=args.retest, first_runs=args.first_runs, rubric_set=args.rubric, arms=args.arms,
+        reply_only=args.reply_only,
     )  # fmt: skip
     print(json.dumps(result))
     return 1 if result.get("errors") else 0
@@ -215,7 +222,7 @@ def cmd_retest(args) -> int:
 def cmd_controls(args) -> int:
     config = load_config()
     edition = args.edition or config["edition"]
-    result = controls.report(edition, config, load_tasks(), judge_model=args.model)
+    result = controls.report(edition, config, load_tasks(), judge_model=args.model, reply_only=args.reply_only)
     print(json.dumps(result, indent=2, default=str))
     return 0
 
@@ -309,6 +316,8 @@ def main(argv=None) -> int:
     j.add_argument("--arms", nargs="+", metavar="ID", help="judge only these arms (e.g. baseline and one repo)")
     j.add_argument("--rubric", choices=sorted(RUBRIC_SETS), default="main",
                    help="main: the 10-criterion rubric; quality: the 3 PM-quality criteria (quality.md)")  # fmt: skip
+    j.add_argument("--reply-only", action="store_true",
+                   help="tools-enabled arms: the reply alone, without the files, into <judge>--reply/")  # fmt: skip
     j.set_defaults(func=cmd_judge)
     rt = sub.add_parser("retest", help="judge consistency: compare a --retest pass with the main pass")
     rt.add_argument("--edition")
@@ -318,6 +327,7 @@ def main(argv=None) -> int:
     co = sub.add_parser("controls", help="the control arms' report (controls.yaml), apart from Table 1")
     co.add_argument("--edition")
     co.add_argument("--model", help="whose scores (default: config judge.model)")
+    co.add_argument("--reply-only", action="store_true", help="scores from a --reply-only judging pass")
     co.set_defaults(func=cmd_controls)
 
     ro = sub.add_parser("robustness", help="robustness checks on existing runs and verdicts (no new call)")
